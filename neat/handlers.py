@@ -22,6 +22,7 @@ class Runtime:
     ranker: object = None
     proposal: object = None
     expand: bool = True
+    previous: bool = False  # Evaluation injection only, never accepted from a request.
 
 
 @contextmanager

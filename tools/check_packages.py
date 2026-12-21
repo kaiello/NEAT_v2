@@ -1,4 +1,4 @@
-"""R09. Exercise prebuilt Lambda artifacts locally, without credentials or uploads."""
+"""R09, R17, R20. Exercise prebuilt Lambda artifacts locally, without credentials or uploads."""
 import base64
 import json
 import os
@@ -25,13 +25,13 @@ archive = sys.argv[1]
 sys.path.insert(0, archive)
 import boto3
 import neo4j
-from neat import handlers
+from neat import facets, handlers
 
-for module in (boto3, neo4j, handlers):
+for module in (boto3, neo4j, facets, handlers):
     loader = module.__loader__
     if not isinstance(loader, zipimporter) or not os.path.samefile(loader.archive, archive):
         raise RuntimeError("module outside ZIP")
-for name in ("extract", "rank", "router", "demo", "local", "fixtures"):
+for name in ("extract", "rank", "router", "demo", "local", "fixtures", "bench"):
     if find_spec("neat." + name) is not None:
         raise RuntimeError("unexpected reader module")
 runtime = handlers.Runtime(store=None, scope="stage", graph=None, issuer="local", audience="local")
@@ -48,34 +48,70 @@ import json
 import re
 import sys
 
-from neat import handlers
+from neat import core, facets, handlers
 from neat.store import LocalStore
 
-if find_spec("neat.router") is not None:
-    raise RuntimeError("router packaged with ingest")
-fixture = json.load(sys.stdin)
+for name in ("router", "fixtures", "bench"):
+    if find_spec("neat." + name) is not None:
+        raise RuntimeError("unexpected ingest module")
+
 store = LocalStore("/tmp/work")
-source = store.put("sources/stage/r1.pdf", base64.b64decode(fixture["pdf"], validate=True))
-manifest = dict(schema=1, scope="stage", edition="r1", source=source,
-                labels=fixture["labels"], assets=fixture["assets"])
-manifest_ref = store.put("manifests/stage/r1.json", json.dumps(manifest).encode())
-runtime = handlers.Runtime(store=store, scope="stage")
+
+
+def document(key, item):
+    source = store.put(key, base64.b64decode(item["pdf"], validate=True))
+    return dict(source=source, labels=item["labels"], assets=item["assets"])
+
+
+fixture = json.load(sys.stdin)
+schema = int(sys.argv[1])
+if schema == 1:
+    scope = "stage"
+    body = document("sources/stage/r1.pdf", fixture)
+elif schema == 2 and set(fixture) == {"guide", "atlas"}:
+    scope = "bench"
+    body = {"documents": {name: document(f"sources/bench/r1/{name}.pdf", item)
+                          for name, item in fixture.items()}}
+else:
+    raise RuntimeError("invalid package fixture")
+manifest = dict(schema=schema, scope=scope, edition="r1", **body)
+manifest_ref = store.put(f"manifests/{scope}/r1.json", json.dumps(manifest).encode())
+runtime = handlers.Runtime(store=store, scope=scope)
 result = handlers.ingest({"manifest": manifest_ref}, None, runtime=runtime)
-if not re.fullmatch("[a-f0-9]{64}", result.get("build", "")):
-    raise RuntimeError("invalid build ID")
+if not re.fullmatch("[a-f0-9]{64}", result.get("build", "")) or result["edition"] != "r1":
+    raise RuntimeError("invalid build or edition")
 if handlers.ingest({"manifest": manifest_ref}, None, runtime=runtime) != result:
     raise RuntimeError("ingest retry changed the result")
-print("ingest-ok")
+if schema == 2:
+    index, originals = core.load(store, scope, result["build"])
+    for name, item in fixture.items():
+        if (index["sources"][name] != manifest["documents"][name]["source"]
+                or originals[name] != base64.b64decode(item["pdf"], validate=True)):
+            raise RuntimeError("bundle source mismatch")
+    assets = {asset["key"]: asset for asset in index["assets"]}
+    redirect = assets["latch service"]
+    if (redirect["document"] != "guide" or redirect["see"] != "F21A"
+            or assets["F21A"]["document"] != "atlas"):
+        raise RuntimeError("cross-document reference mismatch")
+print(f"ingest-schema{schema}-ok")
 """
 
 
-def fixture() -> bytes:
-    sys.path.insert(0, str(ROOT))
-    from neat.fixtures import sample
+def fixture(schema: int = 1) -> bytes:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from neat import bench, fixtures
 
-    raw, labels, assets = sample("r1")
-    return json.dumps({"pdf": base64.b64encode(raw).decode("ascii"),
-                       "labels": labels, "assets": assets}).encode("ascii")
+    def encode(raw, labels, assets):
+        return {"pdf": base64.b64encode(raw).decode("ascii"), "labels": labels, "assets": assets}
+
+    if schema == 1:
+        data = encode(*fixtures.sample("r1"))
+    elif schema == 2:
+        data = {name: encode(*doc) for name, doc in bench.sample("r1").items()}
+    else:
+        raise ValueError("invalid fixture schema")
+    return json.dumps(data).encode("ascii")
 
 
 def check(name: str, args: list[str], data: bytes = b"", env: dict | None = None) -> None:
@@ -99,10 +135,12 @@ def main() -> None:
                AWS_SHARED_CREDENTIALS_FILE=os.devnull)
     check("reader", [sys.executable, "-I", "-S", "-B", "-c", READER, str(archive)], env=env)
     print("Reader ZIP passed isolated imports and anonymous search denial (404).", flush=True)
-    check("ingest", ["podman", "run", "--rm", "--pull=never", "--read-only", "--tmpfs",
-                     "/tmp:rw,size=192m", "--network", "none", "--http-proxy=false", "--cap-drop=all",
-                     "-i", "--entrypoint", "python", IMAGE, "-B", "-c", INGEST], fixture())
-    print("Ingest image passed synthetic r1 ingestion and identical retry.")
+    command = ["podman", "run", "--rm", "--pull=never", "--read-only", "--tmpfs",
+               "/tmp:rw,size=192m", "--network", "none", "--http-proxy=false", "--cap-drop=all",
+               "-i", "--entrypoint", "python", IMAGE, "-B", "-c", INGEST]
+    for schema in (1, 2):
+        check(f"ingest-schema{schema}", [*command, str(schema)], fixture(schema))
+        print(f"Ingest image passed synthetic r1 schema {schema} ingestion and identical retry.", flush=True)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ RUN python -m pip install --disable-pip-version-check --no-cache-dir --only-bina
 
 FROM dependencies AS ingest
 COPY neat/__init__.py neat/core.py neat/store.py neat/extract.py neat/handlers.py neat/query.py \
-     neat/connection.py neat/graph.py neat/discovery.py ./neat/
+     neat/connection.py neat/graph.py neat/discovery.py neat/facets.py ./neat/
 USER 65534:65534
 ENTRYPOINT ["/usr/local/bin/python", "-m", "awslambdaric"]
 CMD ["neat.handlers.ingest"]

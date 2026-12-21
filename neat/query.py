@@ -3,7 +3,7 @@ import math
 import re
 from urllib.parse import urlencode
 
-from .discovery import select
+from . import discovery, facets
 from .core import grants, identify, load, require, shape
 
 
@@ -42,6 +42,8 @@ def snapshot(rt, head):
 
 def _link(head, part):
     params = {k: head[k] for k in ("edition", "generation", "build")}
+    if "document" in part:
+        params["document"] = part["document"]
     page = part["page"]
     return f"/pilot/v1/source/{part['id']}?{urlencode(params)}&page={page}#page={page}"
 
@@ -106,7 +108,8 @@ def lookup(rt, subject, body):
         if not prefix or asset["kind"] == prefix[1]:
             status, seeds = "verified", [(asset["key"], "exact")]
     elif rt.expand:
-        status, seeds = select(question, assets, ranker)
+        selector = discovery if rt.previous else facets
+        status, seeds = selector.select(question, assets, ranker)
     else:
         # R16 comparator retains the original key-only result for non-exact hits.
         if prefix:
@@ -137,9 +140,14 @@ def lookup(rt, subject, body):
                     evidence[part["id"]] = item
         result = dict(status=status, scope=rt.scope, edition=head["edition"],
                       build=head["build"], generation=head["generation"],
-                      source={k: index["source"][k] for k in ("version", "sha256")},
                       candidates=[h["seed"] for h in hits], evidence=list(evidence.values()),
                       view="original_page_only")
+        pins = ("version", "sha256")
+        if "sources" in reopened:
+            docs = sorted({p["document"] for p in evidence.values()})
+            result["sources"] = {d: {k: reopened["sources"][d][k] for k in pins} for d in docs}
+        else:
+            result["source"] = {k: reopened["source"][k] for k in pins}
         if status == "verified":
             result["path"] = hits[0]["path"]
         else:
@@ -150,13 +158,17 @@ def lookup(rt, subject, body):
 
 def reopen(rt, subject, eid, params):
     head = current(rt, subject, source=True)
-    shape(params, "edition generation build page")
     require(all(params[k] == str(head[k]) for k in ("edition", "generation", "build")))
     index, raw = snapshot(rt, head)
+    bundle = "sources" in index
+    shape(params, "edition generation build page" + (" document" if bundle else ""))
     found = [(a, p) for a in index["assets"] for p in a["parts"] if p["id"] == eid]
     require(len(found) == 1)
     asset, part = found[0]
     require(params["page"] == str(part["page"]))
+    if bundle:
+        require(params["document"] == asset["document"] == part["document"])
+        raw = raw[part["document"]]
     authorized_path(rt, head, subject, index, asset["key"])
     require(current(rt, subject, source=True) == head)
     return raw, head

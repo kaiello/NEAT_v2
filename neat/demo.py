@@ -20,7 +20,11 @@ def check(condition):
 
 
 def build(rt, edition):
-    ref = stage(rt.store, edition)
+    if rt.scope == "bench":
+        from . import bench
+        ref = bench.stage(rt.store, edition, rt.scope)
+    else:
+        ref = stage(rt.store, edition)
     result = handlers.ingest({"manifest": ref}, None, runtime=rt)
     check(result == handlers.ingest({"manifest": ref}, None, runtime=rt))
     return result["build"]
@@ -38,7 +42,8 @@ def inspect(rt, result):
         response = open_source(rt, link)
         check(response["statusCode"] == 200)
         raw = b64decode(response["body"], validate=True)
-        check(sha256(raw).hexdigest() == result["source"]["sha256"])
+        pin = result["sources"][part["document"]] if "document" in part else result["source"]
+        check(sha256(raw).hexdigest() == pin["sha256"])
         check(part["index"] + 1 == part["page"])
         links.append(link)
     return links
@@ -125,6 +130,8 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     query = commands.add_parser("query")
     query.add_argument("question")
+    query.add_argument("--corpus", choices=["stage", "bench"], default="stage")
+    commands.add_parser("bench-eval", help="paired guide and atlas retrieval with pinned E5")
     query.add_argument("--semantic", action="store_true", help="add pinned local E5 candidates")
     query.add_argument("--edition", help="expected active edition, never selects a different one")
     query.add_argument("--generation", type=int)
@@ -134,7 +141,8 @@ def main():
     commands.add_parser("live-route", help="one separately approved synthetic API request")
     args = parser.parse_args()
     with TemporaryDirectory() as root, local_graph() as graph:
-        rt = handlers.Runtime(LocalStore(root), "stage", graph, "local", "local")
+        scope = "bench" if args.action == "bench-eval" else getattr(args, "corpus", "stage")
+        rt = handlers.Runtime(LocalStore(root), scope, graph, "local", "local")
         first = build(rt, "r1")
         promote(rt, first, 0, access={"read": ["reader", "limited"], "source": ["reader"]})
         if args.action == "query":
@@ -145,6 +153,9 @@ def main():
             report = ask(rt, args.question, **pins)
             if "evidence" in report:
                 inspect(rt, report)
+        elif args.action == "bench-eval":
+            from tests.bench_gate import evaluate
+            report = evaluate(rt, semantic_rank)
         elif args.action == "evaluate":
             from tests.semantic_gate import evaluate
             report = evaluate(rt, args.split, semantic_rank)
