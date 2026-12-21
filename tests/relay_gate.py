@@ -1,14 +1,14 @@
-"""R24. Independent r1 path and byte checks across three synthetic corpora."""
+"""R24/R28. Independent r1 path and byte checks across four synthetic corpora."""
 from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from neat import bench, core, fixtures, relay
+from neat import bench, core, fixtures, relay, valve
 from neat.extract import extract
 from neat.local_client import ask, open_source
-from . import bench_cases, bench_gate, relay_cases, semantic_cases, semantic_gate
+from . import bench_cases, bench_gate, relay_cases, semantic_cases, semantic_gate, valve_cases
 
 
 MATRIX_SHA256 = "974ed79caa1a11695963eb49186283fbe536534727715356f44fe26726ecf757"
@@ -16,6 +16,7 @@ MATRICES = {
     "stage": (semantic_cases, "7282d737436b678a8132855e73039e53e5dfb6f5cb98c3e1da1e7ee0a7614245"),
     "bench": (bench_cases, "9ba1664f33dc1438635e028fab9253dd99d74c655afcd8d16b7d43617405708e"),
     "relay": (relay_cases, MATRIX_SHA256),
+    "valve": (valve_cases, "5fafb4c8205da75fbc7db64df2582ee62b15f75823b13d0991caa41f67e4eb69"),
 }
 PINS = {
     "stage": {
@@ -31,8 +32,19 @@ PINS = {
                "diagrams": "b204da53654e13ec0672e1a2e58fd1472b9906d55d79e7760bf08fb428dd99d1",
                "schedule": "7a11a7479ab81c0222b2e2a0a475d0f6631a272d4f0fa7cac54188afda0d943b"},
     },
+    "valve": {
+        "r1": {"guide": "10f57a6d4ec2ffd989e155d810332f9a060569254caee2e6bc4d0c4b683486ca",
+               "schematics": "9469b4a219364da747f4fc7bc6608cfc1d81de6073947e58dacf376b826b7c10",
+               "parts": "a8d7625ff2f6c682b3e3cd1cd3a0157124c175f2499e0fa87a9afae9d0eb5070",
+               "bulletin": "1f2e80f80d12cacdf746a6f9c34dbe0a1f2905a47be3d13531938507cda93cd8"},
+        "r2": {"guide": "10f57a6d4ec2ffd989e155d810332f9a060569254caee2e6bc4d0c4b683486ca",
+               "schematics": "bee2fb762b79d0804dae4ff5ab83ac7f085b44473b54af0cdb479adf5014873c",
+               "parts": "053ea479d5b02c6011dc1e467469bba4796aab653dfd1cccb3b3afb297892625",
+               "bulletin": "1f2e80f80d12cacdf746a6f9c34dbe0a1f2905a47be3d13531938507cda93cd8"},
+    },
 }
-OCR_PAGE = {"stage": (None, 6), "bench": ("atlas", 5), "relay": ("diagrams", 4)}
+OCR_PAGE = {"stage": (None, 6), "bench": ("atlas", 5), "relay": ("diagrams", 4),
+            "valve": ("schematics", 4)}
 
 
 def check(condition, case):
@@ -46,7 +58,7 @@ def originals(scope):
         if scope == "stage":
             docs = {None: fixtures.sample(edition)}
         else:
-            docs = (bench if scope == "bench" else relay).sample(edition)
+            docs = {"bench": bench, "relay": relay, "valve": valve}[scope].sample(edition)
         check({d: sha256(row[0]).hexdigest() for d, row in docs.items()} == pins, "originals")
         generated[edition] = {d: row[0] for d, row in docs.items()}
     return generated["r1"]

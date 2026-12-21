@@ -1,4 +1,4 @@
-"""R09, R17, R20, R24. Exercise prebuilt Lambda artifacts locally, without credentials or uploads."""
+"""R09, R17, R20, R24, R27. Exercise prebuilt Lambda artifacts locally, without credentials or uploads."""
 import base64
 import json
 import os
@@ -10,7 +10,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "localhost/neat-ingest:pilot1"
 SEARCH_IMAGE = "localhost/neat-search:pilot1"
-MODEL_DIR = ROOT / "out" / "models"
 
 READER = r"""
 from importlib.util import find_spec
@@ -33,9 +32,11 @@ for module in (boto3, neo4j, facets, handlers, nlp):
     loader = module.__loader__
     if not isinstance(loader, zipimporter) or not os.path.samefile(loader.archive, archive):
         raise RuntimeError("module outside ZIP")
-for name in ("extract", "rank", "router", "demo", "local", "fixtures", "bench", "relay"):
+for name in ("extract", "rank", "router", "demo", "local", "fixtures", "bench", "relay", "valve"):
     if find_spec("neat." + name) is not None:
         raise RuntimeError("unexpected reader module")
+if not all(callable(getattr(handlers, name)) for name in ("source", "index", "search")):
+    raise RuntimeError("missing ZIP handler")
 runtime = handlers.Runtime(store=None, scope="stage", graph=None, issuer="local", audience="local")
 result = handlers.search({"requestContext": {}}, None, runtime=runtime)
 if result.get("statusCode") != 404:
@@ -53,7 +54,7 @@ import sys
 from neat import core, facets, handlers, nlp
 from neat.store import LocalStore
 
-for name in ("router", "fixtures", "bench", "relay"):
+for name in ("rank", "router", "demo", "local", "fixtures", "bench", "relay", "valve"):
     if find_spec("neat." + name) is not None:
         raise RuntimeError("unexpected ingest module")
 
@@ -70,8 +71,11 @@ schema = int(sys.argv[1])
 if schema == 1:
     scope = "stage"
     body = document("sources/stage/r1.pdf", fixture)
-elif schema == 2 and set(fixture) in ({"guide", "atlas"}, {"manual", "diagrams", "schedule"}):
-    scope = "bench" if "guide" in fixture else "relay"
+elif schema == 2:
+    bundles = {frozenset(("guide", "atlas")): "bench",
+               frozenset(("manual", "diagrams", "schedule")): "relay",
+               frozenset(("guide", "schematics", "parts", "bulletin")): "valve"}
+    scope = bundles[frozenset(fixture)]
     body = {"documents": {name: document(f"sources/{scope}/r1/{name}.pdf", item)
                           for name, item in fixture.items()}}
 else:
@@ -96,7 +100,7 @@ if schema == 2:
         if (redirect["document"] != "guide" or redirect["see"] != "F21A"
                 or assets["F21A"]["document"] != "atlas"):
             raise RuntimeError("cross-document reference mismatch")
-    else:
+    elif scope == "relay":
         brush = assets["lint brush"]
         fault, = assets["fault lamp"]["parts"]
         if (brush["document"] != "manual" or brush["see"] != "D14B"
@@ -104,25 +108,33 @@ if schema == 2:
                 or (fault["document"], fault["page"], fault["label"], fault["method"])
                 != ("diagrams", 4, "9", "ocr")):
             raise RuntimeError("relay reference or stamped scan mismatch")
+    elif scope == "valve":
+        cloth = assets["chamois cloth"]
+        beacon, = assets["fault beacon"]["parts"]
+        if (cloth["document"] != "parts" or cloth["see"] != "V32B"
+                or assets["V32B"]["document"] != "schematics"
+                or [part["quote"] for part in assets["P8"]["parts"]]
+                != ["Table P8: Seal kit.", "Retainer rings 4", "Wave springs 6"]
+                or (beacon["document"], beacon["page"], beacon["label"], beacon["method"])
+                != ("schematics", 4, "11", "ocr")):
+            raise RuntimeError("valve reference, table or stamped scan mismatch")
 print(f"ingest-schema{schema}-ok")
 """
 
 
-def fixture(schema: int = 1, *, use_relay: bool = False) -> bytes:
+def fixture(scope: str = "stage") -> bytes:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from neat import bench, fixtures, relay
+    from neat import bench, fixtures, relay, valve
 
     def encode(raw, labels, assets):
         return {"pdf": base64.b64encode(raw).decode("ascii"), "labels": labels, "assets": assets}
 
-    if schema == 1:
+    if scope == "stage":
         data = encode(*fixtures.sample("r1"))
-    elif schema == 2:
-        corpus = relay if use_relay else bench
-        data = {name: encode(*doc) for name, doc in corpus.sample("r1").items()}
     else:
-        raise ValueError("invalid fixture schema")
+        corpus = {"bench": bench, "relay": relay, "valve": valve}[scope]
+        data = {name: encode(*doc) for name, doc in corpus.sample("r1").items()}
     return json.dumps(data).encode("ascii")
 
 
@@ -132,18 +144,26 @@ from importlib.util import find_spec
 import json
 import os
 import sys
-from unittest.mock import Mock
+from contextlib import nullcontext
+from pathlib import Path
+from stat import S_IMODE
+from unittest.mock import patch, Mock
 
 import boto3
 import neo4j
-from neat import core, handlers, nlp
+from neat import core, handlers, nlp, rank
 from neat.store import LocalStore
 
-for name in ("router", "fixtures", "bench", "relay", "extract"):
+for name in ("router", "demo", "local", "fixtures", "bench", "relay", "valve", "extract"):
     if find_spec("neat." + name) is not None:
         raise RuntimeError("unexpected search module")
 if os.environ.get("NEAT_MODEL_DIR") != "/var/task/models":
     raise RuntimeError("model directory missing")
+models = Path(os.environ["NEAT_MODEL_DIR"])
+core.require(not models.is_symlink() and {p.name for p in models.iterdir()} == {"model.onnx", "tokenizer.json"})
+for path in models.iterdir():
+    core.require(path.is_file() and not path.is_symlink() and S_IMODE(path.stat().st_mode) == 0o444)
+    rank._read(path)
 
 # Host-generated Stagecraft extraction, projected again inside the reader.
 data = json.load(sys.stdin)
@@ -171,18 +191,35 @@ class Direct:
         return [dict(id=asset["id"], via="DIRECT", evidence=[p["id"] for p in asset["parts"]])]
 
 
-ranker = handlers._default_ranker()
-core.require(callable(ranker))
-observed = Mock(wraps=ranker)
-rt = handlers.Runtime(store, "stage", Direct(), "local", "local", ranker=observed)
-core.publish(store, "stage", rt.graph, dict(build=build, expected=0,
-                                          access=dict(read=["reader"], source=["reader"])))
+graph = Direct()
+core.publish(store, "stage", graph, dict(build=build, expected=0,
+                                       access=dict(read=["reader"], source=["reader"])))
 event = dict(requestContext={}, body=json.dumps({"question": "Where is the blue pen kept?"}))
-core.require(handlers.search(event, None, runtime=rt)["statusCode"] == 404)
-observed.assert_not_called()
-event["requestContext"]["authorizer"] = {"claims": dict(
-    iss="local", aud="local", token_use="id", sub="reader")}
-response = handlers.search(event, None, runtime=rt)
+config = dict(NEAT_BUCKET="test", NEAT_TABLE="test", NEAT_SCOPE="stage",
+              NEAT_ISSUER="local", NEAT_AUDIENCE="local")
+# Replace only the external services. The production loader and scorer run in the image.
+observed = Mock()
+factory = handlers._default_ranker
+
+
+def track_ranker():
+    scorer = factory()
+    core.require(callable(scorer))
+    observed.side_effect = scorer
+    return observed
+
+
+with (patch.dict(os.environ, config),
+      patch.object(handlers, "AWSStore", return_value=store),
+      patch.object(handlers, "remote_graph", side_effect=lambda: nullcontext(graph)),
+      patch.object(handlers, "_default_ranker", side_effect=track_ranker) as load):
+    core.require(handlers.search(event, None)["statusCode"] == 404)
+    load.assert_not_called()
+    observed.assert_not_called()
+    event["requestContext"]["authorizer"] = {"claims": dict(
+        iss="local", aud="local", token_use="id", sub="reader")}
+    response = handlers.search(event, None)
+    load.assert_called_once_with()
 result = json.loads(response["body"])
 core.require(response["statusCode"] == 200 and observed.called and result["status"] == "candidates")
 hit, = result["hits"]
@@ -199,25 +236,6 @@ def search_fixture() -> bytes:
     from neat.extract import extract
     data["pages"] = extract(base64.b64decode(data["pdf"], validate=True))
     return json.dumps(data).encode("ascii")
-
-
-def search_available() -> bool:
-    state = subprocess.run(["podman", "image", "exists", SEARCH_IMAGE], capture_output=True, timeout=60)
-    if state.returncode == 1:
-        print("SKIP search image is absent.", flush=True)
-        return False
-    if state.returncode:
-        raise SystemExit("Search image inspection failed")
-    files = {"model.onnx", "tokenizer.json"}
-    if not MODEL_DIR.is_dir() or not all((MODEL_DIR / f).is_file() for f in files):
-        print("SKIP local E5 files are absent.", flush=True)
-        return False
-    # Avoid mounting unrelated files or linked paths from a developer cache.
-    paths = [MODEL_DIR.parent, MODEL_DIR, *(MODEL_DIR / f for f in files)]
-    if (any(p.is_symlink() or p.is_junction() for p in paths)
-            or {p.name for p in MODEL_DIR.iterdir()} != files):
-        raise SystemExit("Expected a dedicated two-file E5 directory")
-    return True
 
 
 def check(name: str, args: list[str], data: bytes = b"", env: dict | None = None) -> None:
@@ -244,14 +262,13 @@ def main() -> None:
     command = ["podman", "run", "--rm", "--pull=never", "--read-only", "--tmpfs",
                "/tmp:rw,size=192m", "--network", "none", "--http-proxy=false", "--cap-drop=all",
                "-i", "--entrypoint", "python"]
-    for scope, schema in (("stage", 1), ("bench", 2), ("relay", 2)):
+    for scope, schema in (("stage", 1), ("bench", 2), ("relay", 2), ("valve", 2)):
         check(f"ingest-schema{schema}", [*command, IMAGE, "-B", "-c", INGEST, str(schema)],
-              fixture(schema, use_relay=scope == "relay"))
+              fixture(scope))
         print(f"Ingest passed {scope} r1 schema {schema} and identical retry.", flush=True)
-    if search_available():
-        check("search", [*command, "-v", f"{MODEL_DIR}:/var/task/models:ro", SEARCH_IMAGE,
-                         "-B", "-c", SEARCH], search_fixture())
-        print("Search passed anonymous denial and authorized E5 lookup with a test graph.", flush=True)
+    check("search", [*command, SEARCH_IMAGE, "-B", "-c", SEARCH], search_fixture())
+    print("Search passed baked E5 verification, anonymous denial and authorized lookup with a test graph.",
+          flush=True)
 
 
 if __name__ == "__main__":

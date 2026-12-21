@@ -25,7 +25,11 @@ RUN python -m pip install --no-index --find-links=/opt/wheels --no-cache-dir \
     --only-binary=:all: -r requirements-search.txt && python -m pip check
 COPY neat/__init__.py neat/core.py neat/store.py neat/connection.py neat/graph.py \
      neat/discovery.py neat/facets.py neat/nlp.py neat/rank.py neat/query.py neat/handlers.py ./neat/
+# Only the two approved files enter this stage from --build-context models=out/models.
+RUN install -d -m 0755 /var/task/models
+COPY --from=models --chmod=0444 tokenizer.json model.onnx /var/task/models/
 USER 65534:65534
+RUN python -B -c "from pathlib import Path; from neat import rank; root = Path('/var/task/models'); rank._read(root / 'tokenizer.json'); rank._read(root / 'model.onnx')"
 ENTRYPOINT ["/usr/local/bin/python", "-m", "awslambdaric"]
 CMD ["neat.handlers.search"]
 

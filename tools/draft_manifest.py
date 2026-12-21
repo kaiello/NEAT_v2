@@ -1,10 +1,11 @@
-"""R23. Draft a canonical manifest from local PDFs for operator review only.
+"""R23/R26. Draft a canonical manifest from local PDFs for operator review only.
 
 Object versions belong to a disposable LocalStore. Replace those pins with
 real immutable versions before use. Review inferred headings, table row
 boundaries, OCR transcriptions, prose keys and references against the PDFs.
 """
 import argparse
+from collections import Counter
 import os
 from pathlib import Path
 import re
@@ -23,6 +24,8 @@ from neat.store import LocalStore, MAX_BYTES
 MARKER = re.compile(r"Page ([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)")
 CAPTION = re.compile(r"(Figure|Image|Table) (.+?)( \(continued\))?: .+")
 
+PROSE = re.compile(r"[.!?]$|;|\b(?:see|figure|image|table)\s+\w", re.I)
+
 
 def _text_key(line):
     """Use a short literal phrase before a clause boundary, never a generated label."""
@@ -35,6 +38,36 @@ def _text_key(line):
         tail = re.search(r"\b([A-Za-z0-9]+)\b", line)
     core.require(tail)
     return tail[1]
+
+
+def _other_keys(line):
+    """Offer short, exact spans, preferring pairs within a phrase."""
+    words = list(re.finditer(r"\b[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\b", line))
+    glue = {"a", "an", "the", "of", "on", "in", "to", "with", "under", "and", "see"}
+    for size in (2, 1, 3):
+        for i in reversed(range(len(words) - size + 1)):
+            span = words[i:i + size]
+            if any(word[0].lower() in glue for word in span):
+                continue
+            key = line[span[0].start():span[-1].end()]
+            if len(key) <= 80 and key == " ".join(word[0] for word in span):
+                yield key
+
+
+def _assign_keys(assets):
+    # Reserve typed names and unique defaults before considering any fallback.
+    counts = Counter(a["key"].lower() for a in assets)
+    used = {a["key"].lower() for a in assets if a["kind"] != "text"}
+    for asset in assets:
+        if asset["kind"] != "text":
+            continue
+        key = asset["key"]
+        if counts[key.lower()] > 1 or len(key) > 80:
+            options = _other_keys(asset["parts"][0]["quote"])
+            key = next((k for k in options if k.lower() not in counts and k.lower() not in used), key)
+        core.require(key.lower() not in used and len(key) <= 80)
+        asset["key"] = key
+        used.add(key.lower())
 
 
 def _inventory(pages, source):
@@ -72,11 +105,11 @@ def _inventory(pages, source):
                 if redirect:
                     asset["see"] = redirect[1]
                 assets.append(asset)
-            elif table is not None:
-                # Within this profile a table continues to the next typed header
-                # or page break. An operator must check the inferred last row.
+            elif table is not None and not PROSE.search(line):
                 table["parts"].append(part)
             else:
+                # Do not resume row inference below a prose instruction.
+                table = None
                 assets.append(dict(kind="text", key=_text_key(line), parts=[part]))
             core.require(len(assets) <= 128)
         labels.append(label)
@@ -86,7 +119,8 @@ def _inventory(pages, source):
 def _references(documents):
     # A later document may bind an earlier prose citation. Never choose
     # arbitrarily between two destinations on a single text asset.
-    assets = [a for doc in documents.values() for a in doc["assets"]]
+    assets = [a for name in sorted(documents) for a in documents[name]["assets"]]
+    _assign_keys(assets)
     captions = [a for a in assets if a["kind"] in ("figure", "image", "table")]
     for asset in assets:
         if asset["kind"] != "text":

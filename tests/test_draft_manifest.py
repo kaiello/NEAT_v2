@@ -1,4 +1,4 @@
-"""R23. Exercise the actual draft CLI, then re-pin local originals and ingest."""
+"""R23/R26. Exercise the actual draft CLI, then re-pin local originals and ingest."""
 from contextlib import redirect_stderr
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from neat import bench, core, fixtures, relay
+from neat import bench, core, fixtures, relay, valve
 from neat.store import LocalStore
 
 
@@ -64,6 +64,53 @@ class DraftManifest(unittest.TestCase):
         self.assertEqual(index["pages"]["diagrams"][-1]["method"], "ocr")
         asset = next(a for a in index["assets"] if a["key"] == "lint brush")
         self.assertEqual((asset["document"], asset["see"]), ("manual", "D14B"))
+
+    def test_valve_four_originals(self):
+        index = self.round_trip("valve", valve.sample("r1"))
+        assets = {a["key"]: a for a in index["assets"]}
+        self.assertEqual(len(assets), 18)
+        self.assertEqual([p["quote"] for p in assets["P8"]["parts"]],
+                         ["Table P8: Seal kit.", "Retainer rings 4", "Wave springs 6"])
+        cloth = assets["chamois cloth"]
+        self.assertEqual((cloth["kind"], cloth["document"], cloth["see"]),
+                         ("text", "parts", "V32B"))
+        self.assertEqual(assets[cloth["see"]]["document"], "schematics")
+        for key, doc in (("guide pin", "guide"), ("test probe", "bulletin")):
+            self.assertEqual(assets[key]["document"], doc)
+            self.assertTrue(assets[key]["parts"][0]["quote"].endswith("silver pad."))
+
+    def test_literal_keys_do_not_steal_later_names(self):
+        lines = ["Slide the left lever under the brass cover.",
+                 "Lock the right handle under the brass cover."]
+        docs = {"notes": relay._draw([(None, lines)]),
+                "terms": relay._draw([(None, ["BRASS COVER: a shield.", "LEFT LEVER: the release."])])}
+        results = []
+        for order in (docs, dict(reversed(docs.items()))):
+            bundle = draft.draft("case", "r1", order)["documents"]
+            keys = [a["key"].casefold() for doc in bundle.values() for a in doc["assets"]]
+            self.assertEqual(len(set(keys)), 4)
+            self.assertIn("brass cover", keys)
+            self.assertIn("left lever", keys)
+            text = bundle["notes"]["assets"]
+            for line, asset in zip(lines, text, strict=True):
+                self.assertEqual(asset["kind"], "text")
+                self.assertIn(asset["key"], line)
+            results.append(text)
+        self.assertEqual(results[0], results[1])
+
+    def test_prose_ends_inferred_rows(self):
+        for line, target in (("Oil the spindle.", None), ("Oil the spindle; repeat", None),
+                             ("Oil the spindle per Figure K9", "K9")):
+            with self.subTest(line=line):
+                rows = ["Table Q4: Inventory.", "Iron clips 3", line, "Loose note"]
+                doc = draft.draft("case", "r1", {
+                    "list": relay._draw([(None, rows)]),
+                    "plates": relay._draw([(None, ["Figure K9: Axle."])])})
+                table, instruction, note = doc["documents"]["list"]["assets"]
+                self.assertEqual([p["quote"] for p in table["parts"]], rows[:2])
+                self.assertEqual(instruction["kind"], "text")
+                self.assertEqual(instruction.get("see"), target)
+                self.assertEqual(note["kind"], "text")
 
     def test_draft_output_fence(self):
         for bad in (draft.ROOT / "draft.json", draft.ROOT / "tests" / "draft.json",

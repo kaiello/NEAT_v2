@@ -40,7 +40,7 @@ def _default_ranker():
 
 
 @contextmanager
-def _runtime(injected, needs_graph=True):
+def _runtime(injected, needs_graph=True, *, ranker=None):
     if injected is not None:
         yield injected
         return
@@ -49,7 +49,7 @@ def _runtime(injected, needs_graph=True):
     if needs_graph:
         with remote_graph() as graph:
             yield Runtime(store, scope, graph, os.getenv("NEAT_ISSUER"), os.getenv("NEAT_AUDIENCE"),
-                          ranker=_default_ranker())
+                          ranker=ranker)
     else:
         yield Runtime(store, scope)
 
@@ -66,8 +66,10 @@ def index(event, context, *, runtime=None):
 
 def _subject(event, rt):
     claims = event["requestContext"]["authorizer"]["claims"]
-    core.require(rt.issuer and rt.audience and claims["iss"] == rt.issuer
-                 and claims["aud"] == rt.audience and claims["token_use"] == "id"
+    issuer = rt.issuer if rt is not None else os.getenv("NEAT_ISSUER")
+    audience = rt.audience if rt is not None else os.getenv("NEAT_AUDIENCE")
+    core.require(issuer and audience and claims["iss"] == issuer
+                 and claims["aud"] == audience and claims["token_use"] == "id"
                  and core.matches(r"[a-zA-Z0-9-]{1,96}", claims["sub"]))
     return claims["sub"]
 
@@ -98,12 +100,18 @@ _BAD = (KeyError, ValueError, TypeError, RecursionError)
 
 def search(event, context, *, runtime=None):
     try:
-        with _runtime(runtime) as rt:
-            subject = _subject(event, rt)
-            try:
-                body = _body(event)
-            except _BAD:
-                return _json(400, "invalid")
+        subject = _subject(event, runtime)
+        try:
+            body = _body(event)
+        except _BAD:
+            return _json(400, "invalid")
+        # Only Search needs local weights. Keep model pin failures distinct
+        # from invalid identities, and leave the ZIP's lexical path intact.
+        try:
+            ranker = _default_ranker() if runtime is None else None
+        except Exception:
+            return _json(503, "unavailable")
+        with _runtime(runtime, ranker=ranker) as rt:
             return _json(200, query.lookup(rt, subject, body))
     except _BAD:
         return _json(404, "withheld")

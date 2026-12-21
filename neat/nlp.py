@@ -30,7 +30,8 @@ i me my you can could does do did should what which where who how many when does
 show shows find please about called
 """.split())
 STATES = {"upstream": "before", "ahead": "before", "downstream": "after", "behind": "after",
-          "shut": "closed", "bolted": "closed", "unlatched": "open", "stationary": "rest"}
+          "shut": "closed", "bolted": "closed", "unlatched": "open", "stationary": "rest",
+          "lamp": "light", "beacon": "light"}
 
 
 def words(text):
@@ -99,21 +100,30 @@ class Inventory:
                 if {n, n + "s", plural(n)} & tokens]
 
     def pool(self, text, shared):
-        tokens = words(text)
-        docs = {slug for slug in self.docs if re.search(r"\b(?:in|within|from) (?:the )?" + re.escape(slug) + r"\b", text)}
+        # A direction belongs to a particular endpoint. A scoped document
+        # name such as "drawings" isn't itself an asset type restriction.
+        sources, destinations = set(), set()
+        for direction, slug in re.findall(r"\b(from|in|within|to|into) (?=(?:the )?([a-z0-9-]+)\b)", text):
+            if slug in self.docs:
+                (sources if direction == "from" else destinations).add(slug)
+        if len(sources) > 1 or len(destinations) > 1:
+            return []
+        tokens = words(text) - sources - destinations
         # Context like "the glossary sends me to" identifies the source.
         types = {MODES[t] for t in tokens & MODES.keys()} | shared
         if REDIRECT.search(text) and "glossary" in tokens:
             types.discard("definition")
-        if len(types) > 1 or len(docs) > 1:
+        if len(types) > 1:
             return []
-        destination = REDIRECT.search(text) or docs
+        destination = REDIRECT.search(text) or destinations
         pool = []
         for a in self.assets:
             node = self.chains[a["key"]][-1] if destination else a
             if types and node["kind"] not in types:
                 continue
-            if docs and node.get("document") not in docs:
+            if sources and a.get("document") not in sources:
+                continue
+            if destinations and node.get("document") not in destinations:
                 continue
             pool.append(a)
         return pool
@@ -133,12 +143,66 @@ UNITS = {
 }
 
 
+COUNT_SUBJECT = re.compile(
+    r"\b(?:how many(?: of)?|(?:count|quantity) of) (.+?)"
+    r"(?= (?:are|is|do|does|in|of|come|for|on|with|per|from|listed|and)\b|[.?!,;]|$)"
+)
+COLLECTIVE = {"each", "every", "item", "part", "piece", "unit", "component"}
+# The symbol A is case-sensitive. An article in a rate like "twice a
+# day" must not turn a count into a current rating.
+CURRENT = r"mA|A|(?i:amps?|amperes?)"
+
+
+def singular(word):
+    if len(word) > 3 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith(("ches", "shes", "xes", "zes", "sses")):
+        return word[:-2]
+    return word[:-1] if word.endswith("s") and not word.endswith(("ss", "us", "is")) else word
+
+
+def count_support(text, chain):
+    # Keep attributes with their noun. A match on "brass" in one row and
+    # "screws" in another cannot support a count of brass screws.
+    rows = []
+    for asset in chain:
+        for part in asset["parts"]:
+            line = CODE.sub("", part["quote"].lower())
+            if re.search(NUMBER, line):
+                rows.append(({singular(w) for w in words(line)}, asset["kind"]))
+    if not rows:
+        return False
+    for match in COUNT_SUBJECT.finditer(text):
+        subject = {singular(w) for w in words(match[1]) - {"the", "a", "an", "these", "those"}}
+        if not subject:
+            return False
+        if subject <= COLLECTIVE:
+            if not any(kind == "table" for _, kind in rows):
+                return False
+        elif not any(subject <= row for row, _ in rows):
+            return False
+    return True
+
+
+def electrical(text):
+    # Keep "the current inventory" temporal. Questions about a current
+    # value, draw or rating still require an explicit electrical unit.
+    stripped = re.sub(r"\b(?:the|this|show|list|find) current "
+                      r"(?!(?:rating|value|limit|level|flow|draw|for|of|in|is|does|at|on|through)\b)"
+                      r"(?=[a-z0-9])", " ", text)
+    return re.search(r"\bcurrent\b", stripped)
+
+
 def supports(text, chain):
     """Require compatible dimensions on the selected evidence, not elsewhere."""
-    body = "\n".join(p["quote"].lower() for a in chain for p in a["parts"])
+    original = "\n".join(p["quote"] for a in chain for p in a["parts"])
+    body = original.lower()
 
     def measured(units):
-        return re.search(NUMBER.removesuffix(r"\b") + r"[ \t]*(?:" + units + r")\b", body)
+        prefix = NUMBER.removesuffix(r"\b")
+        if units == UNITS["current"]:
+            return re.search(r"(?i:" + prefix + r")[ \t]*(?:" + CURRENT + r")\b", original)
+        return re.search(prefix + r"[ \t]*(?:" + units + r")\b", body)
 
     if re.search(r"\bwhen (?:is|does|do|will|did)\b", text):
         if not re.search(r"\b(?:\d{1,2}:\d{2}|\d{4}-\d{2}-\d{2}|(?:mon|tues|wednes|thurs|fri|satur|sun)day"
@@ -162,15 +226,13 @@ def supports(text, chain):
     if not duration and "how long" in text and not measured(LENGTH):
         return False
     for attr, units in UNITS.items():
+        if attr == "current" and not electrical(text):
+            continue
         if re.search(r"\b(?:" + attr + r")\b", text) and not measured(units):
             if attr != "cost|price|fee" or not re.search(r"[$€]\s*\d+", body):
                 return False
     if not duration and not explicit and re.search(r"\b(?:how many|quantity|count)\b", text):
-        subject = re.search(r"\bhow many (.+?)(?= (?:are|is|do|does|in|of|come|for|on|with)\b|[.?!]|$)", text)
-        named = concepts(subject[1]) - {"items", "parts", "units", "pieces"} if subject else set()
-        count_lines = [line for line in body.splitlines() if re.search(NUMBER, CODE.sub("", line))]
-        if not any(not named or named & concepts(line) for line in count_lines):
-            return False
+        return count_support(text, chain)
     return True
 
 
@@ -182,13 +244,22 @@ def ranked(text, pool, inventory, ranker):
     scores = ranker(text, quotes) if ranker else [0.] * len(pool)
     require(isinstance(scores, (list, tuple)) and len(scores) == len(pool)
             and all(type(s) in (int, float) and math.isfinite(s) and -1 <= s <= 1 for s in scores))
+    # An explicit noun can match both an inventory head and the printed
+    # wording. Limit this second lexical anchor to a unique, specific head.
+    # Every competitor still participates in the semantic margin.
+    head = re.search(r"\b(?:which|what) ([a-z]+)\b", text)
+    named = []
+    if head and head[1] not in FUNCTION and singular(head[1]) not in COLLECTIVE:
+        named = [a["key"] for a in pool if a["key"].lower().split()[-1] == head[1]]
     lexical, hybrid = [], []
     for a, q, score in zip(pool, quotes, scores):
         key = a["key"]
         overlap = len(tokens & concepts(q.lower()))
         if overlap == len(tokens) or (overlap >= 2 and overlap * 3 >= len(tokens) * 2):
             lexical.append((-overlap, -score, key, "hybrid" if score >= .8 else "lexical"))
-        bonus = .025 if score >= .79 and overlap else 0.
+        if head and named == [key] and head[1] in words(q):
+            overlap += 1
+        bonus = .025 * min(overlap, 2) if score >= .79 else 0.
         hybrid.append((-(score + bonus), key, "hybrid" if overlap else "semantic"))
     if lexical:
         best = min(lexical)[0]
@@ -254,6 +325,13 @@ def contrast(text, inv, marker):
 
 def component(text, pool, inv, owners):
     for noun, group in inv.family(text):
+        # A complete table title containing the component (e.g. "door
+        # parts") is a compound name, not a bare request for a sibling.
+        for asset in pool:
+            if asset["kind"] == "table":
+                title = asset["parts"][0]["quote"].partition(":")[2].split(".")[0].strip().lower()
+                if noun in words(title) and len(words(title)) > 1 and literal(text, title):
+                    return None
         modifiers = words(text) & group.keys()
         members = [a for a in group.values() if a in pool]
         if len(modifiers) == 1:
@@ -266,7 +344,7 @@ def component(text, pool, inv, owners):
         # Retain a possessive owner as context. Reject unknown adjectival
         # lookups rather than reassigning them to some existing sibling.
         adjacent = re.search(r"\b(?:the|a|show|find) ([a-z]+) " + noun + r"s?\b", text)
-        if adjacent and adjacent[1] not in owners | FUNCTION:
+        if adjacent and adjacent[1] not in owners | FUNCTION | {"current"}:
             return EMPTY
         key = unique_cue(concepts(text), members)
         if key:
@@ -357,13 +435,8 @@ def select(question, assets, ranker):
             choices = [(key, "reference")]
         else:
             result = component(piece, pool, inv, owners)
-            # An interrogative noun can narrow the requested item class. It
-            # still needs a lexical match or a strong semantic result.
-            subject = re.search(r"\b(?:which|what) ([a-z]+)\b", piece)
-            if subject and not result and subject[1] not in FUNCTION:
-                members = [a for a in pool if a["key"].lower().split()[-1] == subject[1]]
-                if members:
-                    pool = members
+            # An interrogative noun alone is not a verified entity.
+            # Keep the complete eligible pool for lexical and E5 scoring.
             if result and result[0] != "candidates":
                 return result if len(pieces) == 1 else EMPTY
             choices = result[1] if result else None

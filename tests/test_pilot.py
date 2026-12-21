@@ -3,6 +3,7 @@ from base64 import b64decode
 from dataclasses import replace
 import json
 import os
+from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -65,6 +66,75 @@ class Build(unittest.TestCase):
                 core.project(copy, pages, self.ref, "stage")
         with self.assertRaises(ValueError):
             core.decode(b'{"k": "1", "k": 2}')
+
+
+class SearchRuntime(unittest.TestCase):
+    """R27. Exercise non-injected handlers without opening remote connections."""
+    def setUp(self):
+        self.models = Path(self.enterContext(TemporaryDirectory()))
+        settings = dict(NEAT_BUCKET="test", NEAT_TABLE="test", NEAT_SCOPE="stage",
+                        NEAT_ISSUER="local", NEAT_AUDIENCE="local", NEAT_MODEL_DIR=str(self.models))
+        self.enterContext(patch.dict(os.environ, settings, clear=True))
+        self.store = self.enterContext(patch.object(handlers, "AWSStore"))
+        self.graph = self.enterContext(patch.object(handlers, "remote_graph"))
+        self.event = dict(request("reader"), body='{"question":"Where is the blue pen kept?"}')
+        handlers._scorer.cache_clear()
+        self.addCleanup(handlers._scorer.cache_clear)
+
+    def test_bad_claims_never_initialize_search(self):
+        with patch.object(handlers, "_default_ranker", side_effect=ValueError("bad model")) as load:
+            for claims in (None, {}, {"sub": "reader"},
+                           dict(iss="wrong", aud="local", token_use="id", sub="reader")):
+                event = dict(requestContext={"authorizer": {"claims": claims}}, body="{")
+                self.assertEqual(handlers.search(event, None)["statusCode"], 404)
+            for event in ({}, None, dict(requestContext=None, body=self.event["body"])):
+                self.assertEqual(handlers.search(event, None)["statusCode"], 404)
+            self.assertEqual(handlers.search(dict(self.event, body="{"), None)["statusCode"], 400)
+            load.assert_not_called()
+        self.store.assert_not_called()
+        self.graph.assert_not_called()
+
+    def test_model_failure_is_operational_only_for_authenticated_requests(self):
+        with patch.object(handlers.query, "lookup") as lookup:
+            for broken in (None, b"corrupt weights"):
+                if broken:
+                    for name in ("model.onnx", "tokenizer.json"):
+                        (self.models / name).write_bytes(broken)
+                result = handlers.search(self.event, None)
+                self.assertEqual(result["statusCode"], 503)
+                self.assertEqual(json.loads(result["body"]), {"status": "unavailable"})
+            with patch.object(handlers, "_default_ranker", side_effect=ValueError("pin mismatch")):
+                self.assertEqual(handlers.search(self.event, None)["statusCode"], 503)
+            lookup.assert_not_called()
+
+    def test_only_configured_search_loads_ranker(self):
+        with patch.object(handlers.query, "lookup", return_value={"status": "abstained"}) as lookup:
+            for configured in (False, True):
+                if configured:
+                    os.environ["NEAT_MODEL_DIR"] = str(self.models)
+                else:
+                    del os.environ["NEAT_MODEL_DIR"]
+                with patch.object(handlers, "_scorer") as load:
+                    self.assertEqual(handlers.search(self.event, None)["statusCode"], 200)
+                    rt, subject, _ = lookup.call_args.args
+                    self.assertEqual(subject, "reader")
+                    self.assertIs(rt.ranker, load.return_value if configured else None)
+                    if configured:
+                        load.assert_called_once_with(self.models.resolve())
+                    else:
+                        load.assert_not_called()
+
+    def test_index_and_source_never_initialize_search(self):
+        with patch.object(handlers, "_default_ranker", side_effect=AssertionError) as load:
+            with patch.object(core, "publish", return_value={"generation": 1}):
+                self.assertEqual(handlers.index({}, None), {"generation": 1})
+            event = dict(request("reader"), pathParameters={"evidence": "0" * 64},
+                         queryStringParameters={})
+            head = {"generation": 1}
+            with patch.object(handlers.query, "reopen", return_value=(b"%PDF-", head)), \
+                    patch.object(handlers.query, "current", return_value=head):
+                self.assertEqual(handlers.source(event, None)["statusCode"], 200)
+            load.assert_not_called()
 
 
 @unittest.skipUnless(os.getenv("NEAT_GRAPH_TEST") == "1", "requires local Neo4j Community")
@@ -238,3 +308,42 @@ class Reader(unittest.TestCase):
             self.assertEqual(ask(rt, "How long does the hold coil take?"), {"status": "abstained"})
             self.assertEqual(ask(rt, "How many seconds for cooldown delay?")["candidates"],
                              ["cooldown delay"])
+
+    def test_valve_edition_scoped_redirects_and_measurements(self):
+        from neat import valve
+
+        rt = replace(self.rt, scope="valve")
+        builds = []
+        for edition in ("r1", "r2"):
+            event = {"manifest": valve.stage(rt.store, edition)}
+            first = handlers.ingest(event, None, runtime=rt)
+            self.assertEqual(first, handlers.ingest(event, None, runtime=rt))
+            builds.append(first["build"])
+        previous = None
+        for n, build in enumerate([*builds, builds[0]]):
+            policy = {} if n else dict(access={"read": ["reader", "limited"], "source": ["reader"]})
+            handlers.index(dict(build=build, expected=n, **policy), None, runtime=rt)
+            edition, offset = ("r2", 1) if n == 1 else ("r1", 0)
+            result = ask(rt, "From the guide, where does seat check point in the schematics?",
+                         generation=n + 1, edition=edition)
+            self.assertEqual([(p["document"], p["page"]) for p in result["evidence"]],
+                             [("guide", 1), ("schematics", 1 + offset), ("schematics", 2 + offset)])
+            self.assertEqual(ask(rt, "From the schematics, where does seat check point in the guide?"),
+                             {"status": "abstained"})
+            part = ask(rt, "chamois cloth")["evidence"][-1]
+            self.assertEqual((part["asset"], part["page"]), ("V32B", 3 + offset))
+            link = part["link"]
+            raw = b64decode(open_source(rt, link)["body"], validate=True)
+            self.assertEqual(raw, valve.sample(edition)["schematics"][0])
+            self.assertEqual(open_source(rt, link, "bytes=0-4", "limited")["statusCode"], 404)
+            if previous:
+                self.assertEqual(open_source(rt, previous)["statusCode"], 404)
+            previous = link
+            self.assertEqual(ask(rt, "P8")["evidence"][-1]["quote"],
+                             "Wave springs 8" if offset else "Wave springs 6")
+            for question in ("What is the quantity of gaskets in P8?",
+                             "What current is inspection note rated for?"):
+                self.assertEqual(ask(rt, question), {"status": "abstained"})
+            self.assertIn("250 mA", ask(rt, "What current for solenoid rating?")["evidence"][0]["quote"])
+            stamp = ask(rt, "fault beacon")["evidence"][0]
+            self.assertEqual((stamp["method"], stamp["page"], stamp["label"]), ("ocr", 4 + offset, "11"))

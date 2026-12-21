@@ -21,7 +21,10 @@ def check(condition):
 
 
 def build(rt, edition):
-    if rt.scope == "relay":
+    if rt.scope == "valve":
+        from . import valve
+        ref = valve.stage(rt.store, edition, rt.scope)
+    elif rt.scope == "relay":
         from . import relay
         ref = relay.stage(rt.store, edition, rt.scope)
     elif rt.scope == "bench":
@@ -139,9 +142,10 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     query = commands.add_parser("query")
     query.add_argument("question")
-    query.add_argument("--corpus", choices=["stage", "bench", "relay"], default="stage")
+    query.add_argument("--corpus", choices=["stage", "bench", "relay", "valve"], default="stage")
     commands.add_parser("bench-eval", help="paired guide and atlas retrieval with pinned E5")
     commands.add_parser("relay-eval", help="paired retrieval on the three Relay originals")
+    commands.add_parser("valve-eval", help="paired retrieval on the four Valve originals")
     query.add_argument("--semantic", action="store_true", help="add pinned local E5 candidates")
     query.add_argument("--edition", help="expected active edition, never selects a different one")
     query.add_argument("--generation", type=int)
@@ -150,11 +154,11 @@ def main():
     commands.add_parser("compare")
     commands.add_parser("live-route", help="one separately approved synthetic API request")
     args = parser.parse_args()
-    if args.action in ("evaluate", "bench-eval", "relay-eval", "compare") or getattr(args, "semantic", False):
+    bundles = {"bench-eval": "bench", "relay-eval": "relay", "valve-eval": "valve"}
+    if args.action in bundles or args.action in ("evaluate", "compare") or getattr(args, "semantic", False):
         _semantic()  # Initialize before Docling on Windows. No question or evidence scored here.
     with TemporaryDirectory() as root, local_graph() as graph:
-        scope = {"bench-eval": "bench", "relay-eval": "relay"}.get(
-            args.action, getattr(args, "corpus", "stage"))
+        scope = bundles.get(args.action, getattr(args, "corpus", "stage"))
         rt = handlers.Runtime(LocalStore(root), scope, graph, "local", "local")
         first = build(rt, "r1")
         promote(rt, first, 0, access={"read": ["reader", "limited"], "source": ["reader"]})
@@ -166,7 +170,7 @@ def main():
             report = ask(rt, args.question, **pins)
             if "evidence" in report:
                 inspect(rt, report)
-        elif args.action in ("evaluate", "bench-eval", "relay-eval"):
+        elif args.action == "evaluate" or args.action in bundles:
             from tests.relay_gate import evaluate
             report = evaluate(rt, semantic_rank, split=getattr(args, "split", None))
         elif args.action == "smoke":

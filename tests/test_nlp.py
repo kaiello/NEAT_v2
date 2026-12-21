@@ -136,3 +136,79 @@ with patch.object(rank, '_read', wraps=rank._read) as read:
         raise RuntimeError("scorer verification or reuse")
 """
         subprocess.run([sys.executable, "-B", "-c", code], check=True, timeout=120)
+
+
+class EvidenceRequirements(unittest.TestCase):
+    """R25. A genuine value elsewhere cannot support the requested attribute."""
+
+    def test_named_quantity_must_match_one_numbered_line(self):
+        table = dict(key="Z7", kind="table", parts=[dict(quote=t) for t in (
+            "Table Z7: Dock supplies.", "Brass hooks 4", "Steel pegs 2", "Nylon ropes",
+            "Pins Z123", "Safety boxes 8", "Pulleys 3", "Spare parts 1")])
+        for form in ("How many", "How many of the", "What is the quantity of", "Count of"):
+            for subject in ("brass hook", "steel pegs", "safety box", "pulley"):
+                q = f"{form} {subject} in Z7?"
+                self.assertTrue(nlp.select(q, [table], None)[1], q)
+            for subject in ("brass pegs", "steel hooks", "brass parts", "nylon ropes",
+                            "dock supplies", "pins", "nylon pegs", "plates"):
+                q = f"{form} {subject} in Z7?"
+                self.assertEqual(nlp.select(q, [table], None), EMPTY, q)
+        for q in ("How many of each component are in Z7?", "What is the count of each item in Z7?",
+                  "List Z7 and the quantity of each part."):
+            self.assertTrue(nlp.select(q, [table], None)[1], q)
+        self.assertEqual(nlp.select("How many of each item in Z7?", [dict(
+            table, parts=[dict(quote="Table Z7: Dock supplies."), dict(quote="Pins Z12")])], None), EMPTY)
+
+    def test_current_symbol_and_adjective_are_distinct(self):
+        for current in ("2 a day", "250 ma", "7 MA", "10 volts", "8 mA", "2.5A", "4 amperes", "6 amps"):
+            inventory = [item("note", "note: " + current + ".")]
+            valid = current in ("8 mA", "2.5A", "4 amperes", "6 amps")
+            for q in ("What current for note?", "What current is note rated for?",
+                      "What is the current of note?", "How many amps does note draw?"):
+                self.assertEqual(bool(nlp.select(q, inventory, None)[1]), valid, (q, current))
+            self.assertTrue(nlp.select("Show the current note.", inventory, None)[1])
+        inventory = POOL + [item("P3", "Table P3: Gate kit. Bolts 4", "table")]
+        self.assertEqual(nlp.select("Show the current gate kit.", inventory, None)[1], [("P3", "lexical")])
+        self.assertEqual(nlp.select("Show the current gate.", inventory, None)[0], "ambiguous")
+
+    def test_document_boundary_applies_to_the_correct_end(self):
+        for prep in ("in", "within", "to", "into"):
+            for q in (f"From the handbook, where does door control point {prep} the plates?",
+                      f"Which figure does door control from handbook refer {prep} plates?"):
+                self.assertEqual(nlp.select(q, POOL, None), ("sources", [("door control", "reference")]), q)
+            for q in (f"From plates where does door control point {prep} plates?",
+                      f"From handbook where does door control point {prep} handbook?",
+                      f"Which figure does door control reference {prep} handbook?"):
+                self.assertEqual(nlp.select(q, POOL, None), EMPTY, q)
+        for q in ("From handbook from plates where does door control point?",
+                  "Where does door control point in plates within handbook?"):
+            self.assertEqual(nlp.select(q, POOL, None), EMPTY, q)
+        self.assertTrue(nlp.select("show door control from handbook", POOL, None)[1])
+
+    def test_generic_interrogative_preserves_competitors(self):
+        assets = [item("replacement part", "replacement part: the brass pin."),
+                  item("seal", "seal: protects the deck.")]
+        # Generic "part" overlaps the distractor. It gets the ordinary
+        # .025 bonus, so a raw .05 advantage is still too small.
+        self.assertEqual(nlp.select("Which part covers the floor?", assets, lambda *_: [.81, .86]), EMPTY)
+        score = Mock(return_value=[.81, .88])
+        self.assertEqual(nlp.select("Which part covers the floor?", assets, score)[1], [("seal", "semantic")])
+        self.assertEqual(len(score.call_args.args[1]), 2)
+
+    def test_grounded_head_does_not_exclude_a_stronger_competitor(self):
+        assets = [item("fuel gauge", "fuel gauge: displays the remaining oil."),
+                  item("meter", "meter: displays the water level.")]
+        question = "Which gauge tells me the amount left?"
+        rank = Mock(return_value=[.808, .805])
+        self.assertEqual(nlp.select(question, assets, rank)[1], [("fuel gauge", "hybrid")])
+        self.assertEqual(len(rank.call_args.args[1]), 2)
+        self.assertEqual(nlp.select(question, assets, lambda *_: [.80, .87]), EMPTY)
+        self.assertEqual(nlp.select(question, assets, lambda *_: [.78, .70]), EMPTY)
+
+    def test_light_synonym_and_bounded_anchor_credit(self):
+        assets = [item("signal", "signal: red beacon."), item("label", "label: red tag.")]
+        q = "what warns at the red lamp near a crossing"
+        self.assertEqual(nlp.select(q, assets, lambda *_: [.81, .80])[1], [("signal", "hybrid")])
+        self.assertEqual(nlp.select(q, assets, lambda *_: [.78, .72]), EMPTY)
+        self.assertEqual(nlp.select(q, assets, lambda *_: [.81, .81]), EMPTY)
+        self.assertEqual(nlp.concepts("lamp beacon light"), {"light"})
