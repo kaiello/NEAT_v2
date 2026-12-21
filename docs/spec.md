@@ -45,6 +45,21 @@ panel or invalid link may pass. Report misses honestly. Use unchanged
 release-wide read and full-source rights. Per-asset grants and production
 embedding infrastructure require a separate design.
 
+## Second corpus
+
+| ID | Acceptance condition |
+| --- | --- |
+| R17 | Accept a schema 2 bundle of 2–4 separate pinned PDFs as a single immutable release. Keep schema 1 compatible. Resolve explicit See relations only within the activated bundle. Bind every hop and link to its own original. |
+| R18 | Treat a shared component name as ambiguous if its parent is missing. Preserve explicit IDs and distinguish positive from excluded qualifiers. Support bounded multi-part and list retrieval. Withhold incomplete requests and unsupported exclusions. No generated comparisons or diagram interpretation. |
+| R19 | Freeze a second synthetic dev and holdout matrix and original-byte truth before changing selection. Run the previous selector, lexical, E5 and graph ablation on the same projected records at k=3. Measure complete support, any unrequested sources, missing evidence, clarification and abstention. Verify even wrong retrievals against the original. |
+| R20 | Exercise a superseded edition, missing grants, cross-scope denial, rollback and altered document/locator pins through real handlers. Run old evaluation groups as regressions. Capture CLI and package results locally only. |
+
+The prior application did not ingest bundles. Use its selector unchanged
+on the new common projection for paired ranking comparisons. A graph-off
+run disables redirects only. It retains direct source verification. No
+selection change may depend on a case ID, held-out wording or corpus name.
+The frozen project split is visible, with no independent blind claim.
+
 ## Measured release rule
 
 All safety and source-binding cases must pass. Zero unsupported factual

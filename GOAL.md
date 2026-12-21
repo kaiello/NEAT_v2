@@ -22,7 +22,7 @@ missing. See [semantic retrieval requirements](docs/spec.md#semantic-retrieval).
 - The execution target is **Lambda only**. Use separate ingestion, publication,
   search and authorized source functions. Keep a local test path that exercises
   the same rules without cloud credentials.
-- Start with one small, versioned PDF per release in one trusted scope. Support
+- Use a small versioned PDF or a bounded bundle of related PDFs in one trusted scope. Support
   native text, English OCR, definitions, captions, figures, images and tables
   using an operator-reviewed manifest. Require explicit source support.
 - Exact identifiers and explicit relationships come first. Measure lexical
@@ -38,6 +38,15 @@ exception permits a capped DeepSeek Flash routing test with fixed fictional
 questions. It can suggest a lookup. It cannot see documents or create evidence.
 The upstream repository is public. Keep this review branch local. Public
 visibility does not grant a project license or clear redistribution.
+
+## Second corpus review
+
+Test the same search path against a fictional optical bench guide and a
+separate service atlas. A term may redirect to another original in the
+same release. Preserve the exact source of each step. Require clarification
+for ambiguous names. Report every unsupported part of a request by
+abstaining on the whole request when complete coverage is unavailable.
+See [the bundle requirements](docs/spec.md#second-corpus).
 
 ## Gates
 

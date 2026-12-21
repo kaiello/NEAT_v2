@@ -126,3 +126,23 @@ Cap originals and checked artifacts at 3 MiB each. Enforce 1–16 pages,
 64,000 line characters per page, 128 assets, 16 parts per asset and
 1,024 characters per quote. Mixed pages with a native text layer do not
 receive region OCR. Review every scan against its trusted transcription.
+
+## Schema 2 bundle
+
+Keep one scope, edition, build ticket, generation and access policy.
+The manifest at `manifests/{scope}/{edition}.json` has exactly `schema`
+(integer 2), `scope`, `edition` and `documents`. Each of two to four
+document slugs maps to a separate `source`, `labels` and `assets`.
+Use the immutable key `sources/{scope}/{edition}/{document}.pdf` with
+an exact version and SHA-256. All schema 1 PDF verification rules
+apply per original. Keep at most 128 assets in total.
+
+Require globally unique qualified asset keys and validate all explicit
+references as one graph. For example a guide entry may point to an atlas
+caption. A repeated short component name may require qualification.
+Each part is bound to the document slug and its local page numbering.
+A bundle result lists pins by document. Every link carries its document
+in addition to build, edition, generation, evidence ID and physical page.
+A different document must never be substituted, even when page labels
+match. Read and source grants cover the entire bundle. Never bundle
+documents with different reader populations.
