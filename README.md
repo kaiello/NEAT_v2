@@ -11,6 +11,7 @@ document from a linked figure's document. Both search modes correctly
 withheld all 60 new unsupported requests. These checks used visible
 synthetic examples. A fresh evaluation, native graph replay and offline
 image checks remain open.
+[Rebuild and verify Card 6b](docs/card6b-replay.md) before scoring a sealed pack.
 
 **[Card 6 baseline](docs/acceptance.md#card-6-results)**. Ask for an original
 figure, its printed caption or its continuation. The reader checks the
