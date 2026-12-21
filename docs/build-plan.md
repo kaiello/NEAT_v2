@@ -81,3 +81,18 @@ The held set has nine supported requests, so eight complete recoveries
 are required. Its five negatives and two clarifications are separate gates.
 The project authors used supplied scenarios. This is a first-run project
 holdout only.
+
+## Card 5e
+
+1. Freeze [review probes](../tests/paraphrase_cases.py), the
+   [invariant generator](../tests/invariants.py) and [baseline](acceptance.md#card-5e-baseline)
+   before any selector or verifier changes.
+2. Implement R29–R32 and test the reviewed defects. Calibrate only on
+   review and development cases. Keep generated families and earlier
+   holdouts fixed. Rehearse the CLI and both package paths locally.
+3. Record gates, residual misses and offline prerequisites. Tag the local
+   documentation commit `card5e-freeze` even if a gate remains open.
+
+A separate, later docs-only step may record the unchanged verifier reports
+once per lane on an externally authored sealed pack. Any misses inform
+a subsequent card. No sealed input is needed for these three commits.

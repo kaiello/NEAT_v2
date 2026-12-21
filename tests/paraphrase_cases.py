@@ -1,0 +1,81 @@
+"""R29. Visible regression questions from review, distinct from independent testing."""
+
+# The supplied probe list contains 31 entries. Preserve its order for reproducibility.
+VALVE_REVIEW = (
+    ("What is the gasket count in P8?", None),
+    ("What's the gasket quantity in the seal kit?", None),
+    ("Gasket count for P8?", None),
+    ("What quantity is listed for gaskets in P8?", None),
+    ("How many gaskets are in P8?", None),
+    ("What amperage does the inspection note specify?", None),
+    ("What is the inspection note rating in milliamps?", None),
+    ("How many milliamps for the inspection note?", None),
+    ("In the parts list, which figure does the chamois cloth reference?", "chamois cloth"),
+    ("In the guide, where does seat check point?", "seat check"),
+    ("In the guide, where should I rest the guide pin?", "guide pin"),
+    ("Which figure does the chamois cloth in the parts point to?", "chamois cloth"),
+    ("Is the inspection note still current?", "inspection note"),
+    ("How many wave springs are in P8?", "P8"),
+    ("What is the retainer ring count in P8?", "P8"),
+    ("What number of gaskets are in P8?", None),
+    ("Count the gaskets in P8.", None),
+    ("Count the wave springs in P8.", "P8"),
+    ("What is the count for P8?", "P8"),
+    ("Gasket qty in P8?", None),
+    ("What is the solenoid rating in milliamps?", "solenoid rating"),
+    ("What voltage does the solenoid rating use?", "solenoid rating"),
+    ("How many volts does the inspection note list?", None),
+    ("What wattage is the solenoid rating?", None),
+    ("Show the current seal kit.", "P8"),
+    ("What current for solenoid rating?", "solenoid rating"),
+    ("What current is inspection note rated for?", None),
+    ("Which drawing does seat check lead to in the guide?", None),
+    ("From the bulletin, where does seat check point?", None),
+    ("In the bulletin, where does seat check point?", None),
+    ("Show the guide pin in the bulletin.", None),
+)
+# Four additional development probes complete the requested 35-case run.
+VALVE_ADDED = (
+    ("What number is given for gaskets in P8?", None),
+    ("What is the inspection note rating in volts?", None),
+    ("What quantity of retainer rings is listed in P8?", "P8"),
+    ("What amperage does the solenoid rating specify?", "solenoid rating"),
+)
+VALVE = VALVE_REVIEW + VALVE_ADDED
+POOL_CASES = (
+    ("What is the spacer count in W9?", None),
+    ("Spacer quantity in W9?", None),
+    ("What quantity is listed for spacers in W9?", None),
+    ("What number of spacers are in W9?", None),
+    ("Count the spacers in W9.", None),
+    ("Spacer qty in W9?", None),
+    ("What is the towel count in W9?", "W9"),
+    ("Count the towels in W9.", "W9"),
+    ("What is the count for W9?", "W9"),
+    ("What amperage does the brake interval specify?", None),
+    ("What is the brake interval rating in milliamps?", None),
+    ("What wattage is the brake interval?", None),
+    ("Is the brake interval still current?", "brake interval"),
+    ("In the handbook, where does door control point?", "door control"),
+    ("Which drawing does the door control in the handbook point to?", "door control"),
+    ("In the plates, where does door control point?", "door control"),
+    ("In the plates, what is brake interval?", None),
+    ("which drawing does door control lead to in the handbook?", None),
+    ("Where does the handbook's door control point in the plates?", "door control"),
+)
+ROWS = (
+    "Retainer rings 4",
+    "Wave springs 6",
+    "Wave springs 6.",
+    "Torque 5 N.m.",
+    "Image sensor 1",
+    "Table clamp 2",
+    "Figure-eight strap 3",
+    "O-ring, nitrile 2",
+)
+PROSE = (
+    "Wipe the stem with a dry chamois cloth; see Figure V32B.",
+    "Keep the kit dry.",
+    "Store spares in the bin, see Table P9 for sizes",
+    "Rest the guide pin on the silver pad.",
+)

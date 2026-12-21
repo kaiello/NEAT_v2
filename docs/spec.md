@@ -109,3 +109,17 @@ Record first results even if any target is missed. The acceptance threshold
 for a handoff pack is stricter. Every operator expectation and every source
 and permission check must pass. No synthetic run establishes production
 readiness.
+
+## Paraphrase safety and handoff replay
+
+| ID | Acceptance condition |
+| --- | --- |
+| R29 | Match every named count subject and its modifiers on one numbered evidence row. Cover “how many”, count, quantity, qty and number with of/for, imperative and pre-nominal forms. Collective counts need a numbered table. Unit names imply their dimension. Distinguish electrical ratings from “still current” and “current edition”. Leading “In X,” may frame either endpoint. “from X” and “key in X” qualify the seed. Other in/within/to/into qualifiers constrain the destination. Draft tables end at semicolons, explicit cross-references or digit-free sentences. |
+| R30 | Compare clarification choices as sets. Every positive, denial, source check and revocation remains mandatory. Accept an explicit local model directory. Report only counts, stage and lane, case number/mode/status, model and input SHA-256s, Git commit and dirty state, plus bounded failure codes. Suppress inputs and paths. |
+| R31 | Generate at most 800 deterministic examples across the four frozen inventories covering absent and present count subjects, unsupported units, document roles and temporal wording. Require every negative to abstain in both lanes and at least 95% positive coverage with E5. List misses. Sample every tenth case through Neo4j and reopen every returned link. |
+| R32 | Export two private OCI archives, reader ZIP, allow-listed offline dependencies, checksums, pack examples and operator instructions under ignored storage. Replay from a separate local clone at the recorded revision with no Git hardlinks. Require both no-cache, network-disabled builds and package checks. Report image ID equality separately. A missing prerequisite leaves the gate open. |
+
+Keep the four earlier matrices as regressions. Require exact E5 outcomes
+on all 135, and zero unsupported returns on negatives in both lanes across
+the matrices, review probes and generated cases. A later, sealed external
+evaluation has its own receipt and may run only after the local freeze.

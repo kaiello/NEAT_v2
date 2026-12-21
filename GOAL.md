@@ -83,3 +83,12 @@ and [operator pack](docs/asset-contract.md#handoff-pack) to check these
 requirements. Count an unmet required positive as a failed handoff even
 when every returned link is correct. An engineering rehearsal still
 leaves the second operator's independent Gate 3 review outstanding.
+
+## Card 5e local freeze
+
+Measure whether ordinary changes in wording preserve evidence boundaries.
+A supported handoff requires complete expected results, exact authorized
+reopens and revocation. Preserve failed measurements and distinguish a
+local archive replay from a clean offline rebuild. The [R29–R32 gates](docs/spec.md#paraphrase-safety-and-handoff-replay)
+use synthetic regressions. Independent evaluation awaits a separately
+supplied sealed pack after the local freeze.

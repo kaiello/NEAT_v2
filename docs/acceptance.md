@@ -850,3 +850,41 @@ navigation, reliable region cropping, visual interpretation or independent
 handoff is implied. Follow the [console gates](aws-console-checklist.md)
 before any cloud work. Enforceable reader isolation on the proposed graph
 service is a blocking pilot decision.
+
+## Card 5e baseline
+
+R29–R32 before changes, local application revision
+`08449ddba97d7670e3e44e1b688178398e889c22`. Python 3.12.7, graph tests
+off, rank tests on. `python -B -m unittest discover -s tests -v` ran 129
+with 24 skips and zero failures. Fresh r1 extraction and exact-first
+selector replay gave 108/135 lexical and 135/135 E5, zero negative returns.
+These are visible project regressions.
+
+The supplied Valve list actually contains 31 questions. Its 62 trials
+reproduced 25 failures, of which 17 were failures to abstain. The reported
+35-question denominator and 15 leaks could not be reproduced. Preserve
+the list in order, with four explicitly separate development probes for
+the requested 35. [Probe file](../tests/paraphrase_cases.py) SHA-256
+`4a70dc5e9b5ec53f581200cab1fd04c14869f72350624cc4901305df862e840c`.
+
+| Baseline | Lexical | E5 |
+| --- | ---: | ---: |
+| Valve review | 19/31 | 18/31 |
+| Additional Valve development | 2/4 | 2/4 |
+| POOL | 8/19 | 8/19 |
+| Correct negative abstentions across 475 generated cases | 172/354 | 172/354 |
+| Positive support across 475 generated cases | 59/121 | 59/121 |
+
+[Generator](../tests/invariants.py) SHA-256
+`c243c1d00c22dda7fbeebe351d810f0122da24f6a9a84586ecdf7a7ba21a8c3e`.
+`python -B -m tests.invariants` produced case SHA-256
+`1a64b5f36da5ddeb07b9a1db558acf0c18281ec7625f73eeefc434dd41393a81`.
+Both lanes gave 19/133 COUNT_NEG, 49/49 COUNT_POS, 139/207 UNIT_NEG,
+19/29 SCOPE (5/15 positive, 14/14 negative) and 5/57 CURRENCY.
+All five families are project-authored. No independent prediction is implied.
+
+The drafting boundary classified 8/12 review lines correctly.
+`python -B tools/verify_handoff.py --pack out/operator5e-reordered --semantic`
+exited 1 after reversing only the workshop ambiguity choices. It reported
+4/4 complete, 1/1 abstained, 0/1 clarified, 9 reopens, zero extras and
+successful revocation.
