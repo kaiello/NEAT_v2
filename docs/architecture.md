@@ -40,6 +40,15 @@ document. Rollback retains current grants. The small pilot can read a whole
 verified index in memory. Larger corpora need measured storage, latency
 and indexing work.
 
+A [schema 2 bundle](asset-contract.md#schema-2-bundle) shares one ticket
+and one reader population. Ingest validates each original separately,
+then resolves explicit links over the combined inventory. Two different
+PDFs may both have a page 1. Their asset and evidence IDs include the
+document binding. Reopening a bundle verifies **all** original digests,
+checks the requested document against the evidence and returns bytes
+from that document alone. The added cost is bounded by four PDFs per
+bundle. This approach assumes the full bundle can be read on each request.
+
 ## Native graph
 
 The application graph port prepares one immutable projection and resolves
@@ -100,7 +109,7 @@ and [Tesseract](https://github.com/tesseract-ocr/tesseract) interfaces.
 
 The unit of authorization is the entire active edition. Readers first
 pass the scope, edition, generation and grant checks. Exact matches retain
-priority. The [selector](../neat/discovery.py) can identify literal terms in
+priority. The [original selector](../neat/discovery.py) can identify literal terms in
 a bounded lookup phrase and split up to three references joined with
 `and`, `&`, `vs` or `versus`. Kind constraints restrict each clause.
 An explicit destination request must agree with a declared relation.
@@ -112,10 +121,23 @@ words and compare the remaining distinct tokens to the approved quotes.
 Require complete coverage or at least two matches covering two thirds of
 the content words. Return only the strongest overlap, at most three seeds.
 With local E5 enabled, cosine breaks ties before stable key order. Without
-a qualifying lexical match, require at least two query tokens, cosine
-of at least 0.80 and a lead of 0.03 over any runner-up. These thresholds
-were selected on the synthetic development exercise. They are neither
-calibrated probabilities nor a general answerability test.
+a qualifying lexical match, the original selector requires two or
+more content tokens, cosine of at least 0.80 and a 0.03 lead over any
+runner-up. These development thresholds are uncalibrated. They do not
+establish whether the source can answer the question.
+
+The [facet layer](../neat/facets.py) runs after the direct lookup.
+It derives sibling names from two-word keys with a shared final noun.
+A bare component can trigger clarification. It completes a shared noun
+in a coordinated lookup only when both distinct entries exist. Comma
+lists require two or three literal references. If a recognized clause
+fails, the whole request abstains. Explicit exclusions in the forms
+`X, not Y` and `X rather than Y` need two different, uniquely matched
+items of the same type. Either a literal key or a contiguous phrase in
+the caption can qualify. A similarity score cannot decide an exclusion.
+For a one-subject `list of …` request, the table must beat the full
+competitor set at the same cosine and margin before semantic fallback.
+The parser does not resolve arbitrary negation, pronouns or implicit joins.
 
 Only a known key advances to graph resolution. Recheck authorization
 before and after each model invocation, reopen the same immutable original

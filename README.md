@@ -28,7 +28,7 @@ The CLI starts one loopback-only Neo4j Community instance per command.
 Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
-Run from the root of the local `review/semantic-evidence-v1` checkout.
+Run from the root of the local `review/semantic-evidence-v2` checkout.
 The expansion is under local review and is absent from public main.
 
 ```sh
@@ -74,6 +74,25 @@ python -B -m neat.demo query "Compare pull angle and drag angle"
   system lacks sufficient support. A stale or unauthorized request is
   `withheld`.
 
+## Two-document example
+
+Use `--corpus bench` for the fictional Lumen optical bench guide and
+service atlas. Each request uses both r1 originals in one local release.
+
+```sh
+python -B -m neat.demo query "latch service" --corpus bench
+python -B -m neat.demo query "Compare the inlet and outlet filters." --corpus bench
+python -B -m neat.demo query "Find F21B, T7 and I8." --corpus bench
+python -B -m neat.demo query "Show the filter." --corpus bench
+```
+
+The first request should show a guide entry on page 1 (G-1), then a
+`REFERENCES` hop to F21A on atlas pages 1 and 2 (S-1 and S-2).
+Read `evidence[].document` alongside the page. Each link opens only its
+own pinned original. The comparison presents both definitions, the list
+keeps all three table lines and the last request offers two choices
+without evidence. Resolve the ambiguity by specifying the inlet or outlet.
+
 ## Optional comparison and complete suite
 
 The following PowerShell sequence adds CPU ranking. The first preparation
@@ -84,6 +103,8 @@ The suite uses real Neo4j and E5 and **mocks all hosted requests**.
 python -m pip install -r requirements-rank.txt
 python -B -m neat.rank prepare
 python -B -m neat.demo query "Where is the blue pen kept?" --semantic --edition r1 --generation 1
+python -B -m neat.demo query "Find latch service and where is the red maintenance warning?" --corpus bench --semantic --edition r1 --generation 1
+python -B -m neat.demo bench-eval
 python -B -m neat.demo evaluate dev
 python -B -m neat.demo evaluate holdout
 python -B -m neat.demo compare
@@ -97,7 +118,13 @@ no remote fallback. Edition and generation are expected values only.
 The original four-probe `compare` command is retained for regression.
 The two `evaluate` commands compare the previous retrieval rules, expanded
 lexical lookup and lexical plus E5 on a frozen [matrix](tests/semantic_cases.py).
+The `bench-eval` command runs both [Lumen groups](tests/bench_cases.py)
+through the previous and current selectors, with and without E5. It also
+removes redirect traversal and independently checks the PDF links.
 Read [the gate and limitations](docs/acceptance.md) before interpreting the scores.
+The Lumen holdout recovered complete evidence for 4/10 supported queries.
+A duration question returned a related passage that gives no duration.
+Treat related excerpts as suggestions for inspection.
 
 ## Local Lambda rehearsal
 

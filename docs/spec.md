@@ -2,9 +2,10 @@
 
 [Intent](../GOAL.md) · [Data contract](asset-contract.md) · [Tests](acceptance.md)
 
-The first release is a bounded English reference lookup. An operator
-authors a trusted manifest for a single PDF per edition. A reader asks a
-question or follows a citation. Every factual response is extractive.
+This pilot provides bounded English reference lookup. An operator supplies
+a trusted manifest for one PDF (schema 1) or a small bundle covering the
+same edition and reader population (schema 2). A reader asks a question or
+follows a citation. Every factual response is extractive.
 
 | ID | Observable requirement |
 | --- | --- |

@@ -1,4 +1,4 @@
-# Asset contract 1
+# Asset contracts
 
 This [specification](spec.md) distinguishes the operator's manifest,
 the machine-checked index and the response seen by a reader. All text and
@@ -6,9 +6,9 @@ illustrations in the tests are fictional.
 
 ## Immutable inputs
 
-A manifest has `schema` equal to 1, `scope`, `edition`, `source`, `labels`
-and `assets`. Scope and edition are bounded lower-case slugs. Source is
-a reference with `key`, `version` and lower-case hexadecimal `sha256`. For
+The single-document manifest has `schema` equal to 1, `scope`, `edition`,
+`source`, `labels` and `assets`. Scope and edition are bounded lower-case slugs.
+Source is a reference with `key`, `version` and lower-case hexadecimal `sha256`. For
 S3 the version is its exact VersionId. Resolve inputs under the configured
 bucket and scope. Reject unversioned or null versions. Hash original
 bytes before decoding. A different edition or different byte identity
@@ -67,11 +67,13 @@ locators, ambiguity, access changes and rollback independently.
 
 ## Operator and reader interfaces
 
-Use [the synthetic pack builder](../neat/fixtures.py) for the exact object
-shapes. The reviewed deployment fixes the bucket and scope. A trusted operator
-pins `manifests/{scope}/{edition}.json` and the manifest pins
-`sources/{scope}/{edition}.pdf`. The ingest event contains only `manifest`
-with the three reference fields above. The returned build identifies
+Use the [single-PDF builder](../neat/fixtures.py) or the
+[bundle builder](../neat/bench.py) for the exact object shapes.
+A deployment fixes the bucket and scope. A trusted operator pins
+`manifests/{scope}/{edition}.json` and the manifest pins
+`sources/{scope}/{edition}.pdf` or each [bundle member](#schema-2-bundle).
+The ingest event contains only `manifest` with the three reference fields
+above. The returned build identifies
 `artifacts/{scope}/{build}.json` through a completed build record.
 
 Use this first Index event shape with a real build digest and approved
@@ -141,7 +143,9 @@ Require globally unique qualified asset keys and validate all explicit
 references as one graph. For example a guide entry may point to an atlas
 caption. A repeated short component name may require qualification.
 Each part is bound to the document slug and its local page numbering.
-A bundle result lists pins by document. Every link carries its document
+A bundle result uses `sources` keyed only by the returned document
+slugs, each carrying `version` and `sha256`. A schema 1 result keeps its
+original singular `source` field. Every bundle link carries its document
 in addition to build, edition, generation, evidence ID and physical page.
 A different document must never be substituted, even when page labels
 match. Read and source grants cover the entire bundle. Never bundle
