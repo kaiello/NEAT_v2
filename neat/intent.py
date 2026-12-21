@@ -38,7 +38,8 @@ def tokens(text):
             word = word[:-3] + "y"
         elif word.endswith("s") and len(word) > 3 and not word.endswith(("ss", "us", "is")):
             word = word[:-1]
-        yield NORMAL.get(word, word)
+        if word not in STOP:
+            yield NORMAL.get(word, word)
 
 
 def _add_ranks(out, scores, floor):
@@ -228,7 +229,16 @@ def group_labels(text):
     return {f"{n} {v}" for n, v in ORDINAL.findall(text) if n not in STOP | BINDERS}
 
 
-def table_evidence(text, chain, check_units, unit_request):
+# Restrict removals to question framing. A "record" or "measure" may
+# itself name the requested object. Never drop an arbitrary subject noun.
+TABLE_FRAME = re.compile(
+    r"\bhow (?:many|much)\b|\b(?:count|quantity|qty|number) (?:of|for)\b"
+    r"|\b(?:listed|recorded|reported|measured|specified|given|shown|supplied)"
+    r"(?= (?:for|by|in|on|at|as)\b)"
+    r"|^(?:please )?(?:list|report|give|specify)\b")
+
+
+def table_evidence(text, chain, check_units, unit_request, dimensions):
     """Test a whole measured request on one row, including literal-ID routes."""
     table = chain[-1]
     parts = table["parts"]
@@ -242,12 +252,19 @@ def table_evidence(text, chain, check_units, unit_request):
         content = re.sub(r"(?<![\w(-])" + re.escape(asset["key"].lower()) + r"(?![\w()-])",
                          " ", content)
     labels = group_labels(content)
-    needed = set(tokens(content)) - BINDERS - {"more", "less", "them"}
+    # These dimensions still have to pass check_units on this exact row.
+    # Never infer a spatial axis from a length unit.
+    needed = set(tokens(TABLE_FRAME.sub(" ", content))) - BINDERS - dimensions - {"more", "less", "them"}
     counted = re.search(r"\b(?:counted|recorded) the (?:most|fewest) ([a-z]+)", text)
     for part in parts[1:]:
         for line in part["quote"].splitlines():
             row = line.lower()
-            if not NUMERIC.search(row) or not needed <= header | set(tokens(row)):
+            if not NUMERIC.search(row):
+                continue
+            pool = header | set(tokens(row))
+            if any(len(word) < 4 or not {word + ("d" if word.endswith("e") else "ed"),
+                                        word.removesuffix("e") + "ing"} & pool
+                   for word in needed - pool):
                 continue
             if any(not re.search(r"\b" + re.escape(label) + r"\b", row) for label in labels):
                 continue
@@ -332,6 +349,9 @@ def _missing_field(text, mentioned, inv):
         return False
     # Quantities and units have their own check, including written unit aliases.
     requested = set(tokens(field[1]))
+    if (inv.chains[mentioned[0]][-1]["kind"] == "table" and
+            requested in ({"amperage"}, {"wattage"}, {"mass"}, {"torque"})):
+        return False
     if requested & {"count", "quantity", "number", "qty", "current", "reading", "voltage",
                    "temperature", "pressure", "price", "weight", "length"}:
         return False

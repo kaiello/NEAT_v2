@@ -154,12 +154,16 @@ class Inventory:
 
 
 NUMBER = r"(?<![\w.])(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
-TIME = r"(?:s|secs?|seconds?|mins?|minutes?|hr|hrs|hours?|ms|milliseconds?|days?|cycles?)"
+TIME_UNITS = (r"s|secs?|seconds?", r"ms|milliseconds?", r"mins?|minutes?",
+              r"hr|hrs|hours?", r"days?", r"cycles?")
+TIME = "(?:" + "|".join(TIME_UNITS) + ")"
+SCALES = {"celsius": r"°\s*c|degrees? (?:celsius|c)|celsius",
+          "fahrenheit": r"°\s*f|degrees? (?:fahrenheit|f)|fahrenheit", "kelvin": "kelvin"}
 LENGTH = r"mm|cm|m|km|inches|inch|feet|ft|(?:milli|centi|kilo)?met(?:re|er)s?"
 AMPS = r"(?:milli)?(?:amps?|amperes?)"
 UNITS = {
     "pressure": r"pa|kpa|mpa|bars?|psi|(?:kilo|mega)?pascals?",
-    "temperature": r"°[cf]|degrees?(?: [cf])?|kelvin|celsius|fahrenheit",
+    "temperature": "|".join(SCALES.values()),
     "torque": r"n[ .·-]?m|newton[ -]met(?:re|er)s?",
     "voltage": r"mv|v|kv|(?:milli|kilo)?volts?", "current": "ma|a|" + AMPS,
     "wattage": r"mw|w|kw|(?:milli|kilo)?watts?",
@@ -257,7 +261,9 @@ def electrical(text):
 
 # A requested unit is verified against the original row by _supports.
 # Do not also require its spelled-out form when the row uses a symbol.
-UNIT_REQUEST = re.compile(r"\bhow many (?:" + "|".join([TIME, *UNITS.values()]) + r")\b")
+IN_UNITS = "|".join([TIME, *(v for k, v in UNITS.items() if k != "current"), "ma|" + AMPS])
+UNIT_REQUEST = re.compile(r"\b(?:how many|in) (?:" + IN_UNITS + r")\b|\bin a$")
+ROW_FIELDS = {"voltage", "wattage", "pressure", "temperature", "torque", "weight", "mass"}
 
 
 def _requested(text, attr, units):
@@ -273,7 +279,8 @@ def supports(text, chain):
             intent.METRIC.search(text) or intent.MEASURE.search(text) or intent.THRESHOLD.search(text)
             or re.search(r"\b(?:duration|elapsed time|how long)\b", text) or UNIT_REQUEST.search(text)
             or any(_requested(text, attr, units) for attr, units in UNITS.items())):
-        return intent.table_evidence(text, chain, _supports, UNIT_REQUEST)
+        fields = ROW_FIELDS | {"current", "amperage"} if electrical(text) else ROW_FIELDS
+        return intent.table_evidence(text, chain, _supports, UNIT_REQUEST, fields)
     return _supports(text, chain)
 
 
@@ -295,8 +302,9 @@ def _supports(text, chain):
     # A count of cycles is not an elapsed time. A request naming a unit
     # must not fall back to an arbitrary count (including a figure ID).
     explicit = False
-    for units in (r"s|secs?|seconds?", r"ms|milliseconds?", r"mins?|minutes?",
-                  r"hr|hrs|hours?", r"days?", r"cycles?", *UNITS.values()):
+    for units in (*TIME_UNITS, *UNITS.values()):
+        if units in TIME_UNITS and re.search(r"\bin (?:" + units + r")\b", text) and not measured(units):
+            return False
         if re.search(r"\bhow many (?:" + units + r")\b", text):
             explicit = True
             if not measured(units):
@@ -309,6 +317,10 @@ def _supports(text, chain):
         return False
     if not duration and "how long" in text and not measured(LENGTH):
         return False
+    # Do not satisfy an explicit scale with a different one or a bare angle.
+    for scale, forms in SCALES.items():
+        if re.search(r"\b" + scale + r"\b", text) and not measured(forms):
+            return False
     for attr, units in UNITS.items():
         if _requested(text, attr, units) and not measured(units):
             if attr != "cost|price|fee" or not re.search(r"[$€]\s*\d+", body):
@@ -327,11 +339,15 @@ def _supports(text, chain):
 
 
 def ranked(text, pool, inventory, ranker):
-    tokens = concepts(PAGE_HOST.sub("which", text))
+    normalized = PAGE_HOST.sub("which", text)
+    tokens = concepts(normalized)
     if not tokens or not pool:
         return []
     quotes = [quote(a) for a in pool]
     scores = ranker(text, quotes) if ranker else [0.] * len(pool)
+    # "in volts" can be printed as "V". Rank the named table subject,
+    # then require the unit on that subject's row in supports().
+    table_tokens = concepts(UNIT_REQUEST.sub(" ", normalized)) or tokens
     require(isinstance(scores, (list, tuple)) and len(scores) == len(pool)
             and all(type(s) in (int, float) and math.isfinite(s) and -1 <= s <= 1 for s in scores))
     # An explicit noun can match both an inventory head and the printed
@@ -344,8 +360,9 @@ def ranked(text, pool, inventory, ranker):
     lexical, hybrid = [], []
     for a, q, score in zip(pool, quotes, scores):
         key = a["key"]
-        overlap = len(tokens & concepts(q.lower()))
-        if overlap == len(tokens) or (overlap >= 2 and overlap * 3 >= len(tokens) * 2):
+        terms = table_tokens if a["kind"] == "table" else tokens
+        overlap = len(terms & concepts(q.lower()))
+        if overlap == len(terms) or (overlap >= 2 and overlap * 3 >= len(terms) * 2):
             lexical.append((-overlap, -score, key, "hybrid" if score >= .8 else "lexical"))
         if head and named == [key] and head[1] in words(q):
             overlap += 1
@@ -498,7 +515,7 @@ def select(question, assets, ranker):
         scoped = text
         for doc in sorted(inv.docs):
             location = r"(?:in|within|from) (?:the )?" + re.escape(doc)
-            scoped = re.sub(r"^" + location + r",\s*|\s+" + location + r"$", "", scoped)
+            scoped = re.sub(r"^" + location + r",\s*|\s+" + location + r"(?=\s+mean$|$)", "", scoped)
         meaning = intent.MEANING.fullmatch(scoped)
         if meaning:
             term = inv.by_lower.get(meaning[1].strip("\"'"))

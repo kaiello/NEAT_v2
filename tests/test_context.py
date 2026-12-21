@@ -225,3 +225,86 @@ class MeasuredEvidence(unittest.TestCase):
             self.assertEqual(nlp.select(q, table, None), nlp.EMPTY)
         for q in ("What is the voltage of chamber 4?", "What is the pressure of chamber 8 in R4?"):
             self.assertEqual([k for k, _ in nlp.select(q, table, None)[1]], ["R4"])
+
+
+class RowLanguage(unittest.TestCase):
+    """R42-R44. Spelling and framing may change, the required evidence may not."""
+
+    def check(self, inventory, question, expected=None):
+        for ranker in (None, lambda _, rows: [1.] * len(rows)):
+            with self.subTest(question=question, ranked=ranker is not None):
+                answer = nlp.select(question, inventory, ranker)
+                if expected is None:
+                    self.assertEqual(answer, nlp.EMPTY)
+                else:
+                    self.assertIn(answer[0], ("sources", "candidates"))
+                    self.assertEqual([key for key, _ in answer[1]], [expected])
+
+    def test_numbered_subject_and_compatible_unit_on_same_row(self):
+        for heading in ("Electrical ratings", "Voltage and pressure by chamber"):
+            table = [record("R4", f"Table R4: {heading}.", "Chamber 4: 5 V.",
+                            "Chamber 8: 8 psi.", kind="table")]
+            for ending in ("", " in volts", " in volts in R4"):
+                self.check(table, f"What is the voltage of chamber 4{ending}?", "R4")
+                self.check(table, f"What is the voltage of chamber 8{ending}?")
+            self.check(table, "What is the voltage of chamber 4 in milliamps?")
+            self.check(table, "What is the pressure of chamber 4 in R4?")
+
+    def test_dimension_aliases_and_articles(self):
+        for header, value, prop in (("Pump current", "2 A", "amperage"),
+                                    ("Pump weight", "7 kg", "mass")):
+            table = [record("R4", f"Table R4: {header}.", f"Green pump {value}.",
+                            "White pump inspected 2 a day.", kind="table")]
+            self.check(table, f"What is the {prop} of the green pump?", "R4")
+            self.check(table, f"What is the {prop} of the white pump in R4?")
+        table = [record("R5", "Table R5: Electrical ratings.", "Green pump: 250 mA.",
+                        "Gray pump: 9 V.", kind="table")]
+        self.check(table, "What is the current of the green pump in milliamps?", "R5")
+        self.check(table, "What is the current of the gray pump in milliamps in R5?")
+        self.check(table, "What is the voltage of the green pump in R5?")
+        self.check(table, "What is the current of the green pump in a cellar in R5?")
+
+    def test_direct_measurement_needs_the_requested_dimension(self):
+        table = [record("R7", "Table R7: Electrical ratings.", "Sensor 5 A.", kind="table")]
+        self.check(table, "What is the amperage of R7?", "R7")
+        self.check(table, "What is the torque of R7?")
+        self.check(table, "What is the wattage of R7?")
+        self.check(table, "What is the mass of R7?")
+
+    def test_same_unit_does_not_prove_an_axis_or_temperature(self):
+        for axis in ("length", "dimensions", "width"):
+            table = [record("K2", f"Table K2: Shelf {axis}.", "Oak shelf 30 cm.", kind="table")]
+            self.check(table, "What is the length of the oak shelf in centimeters?",
+                       "K2" if axis == "length" else None)
+            self.check(table, "What is the depth of the oak shelf in centimeters in K2?")
+        table = [record("K2", "Table K2: Tray angles.", "Gray tray 30 degrees.", kind="table")]
+        self.check(table, "What is the temperature of the gray tray in K2?")
+
+        table = [record("K2", "Table K2: Tray readings.", "Gray tray 30 degrees Fahrenheit.",
+                        "Blue tray 20 degrees Celsius.", kind="table")]
+        self.check(table, "What is the temperature of the gray tray in Celsius in K2?")
+        self.check(table, "What is the temperature of the blue tray in Celsius in K2?", "K2")
+
+    def test_framing_and_row_inflections(self):
+        table = [record("P8", "Table P8: Seal kit.", "Retainer rings 4",
+                        "Wave springs 6", kind="table")]
+        self.check(table, "How many retainer rings are in P8 in total?", "P8")
+        self.check(table, "How many gaskets are in P8 in total?")
+        self.check(table, "How many wave rings are in P8 in total?")
+        self.check(INVENTORY, "Which tray can reach above 30 degrees Celsius at midday?", "T9")
+        self.check(INVENTORY, "What temperature is listed for the clay tray at midday?", "T9")
+        self.check(INVENTORY, "What temperature is listed for the copper tray at midday?")
+        self.check(INVENTORY, "Which plant shows the shortest average proof cycle?", "T8")
+
+    def test_time_units_and_counted_objects_are_not_interchangeable(self):
+        rows = [record("M9", "Table M9: Batch checks.", "Bay one reported 6 fans in 3 trays.",
+                       "Bay two reported 1 fan in 4 seconds.", kind="table")]
+        self.check(rows, "How many trays did bay one report in M9?")
+        self.check(rows, "What is the value for bay one in seconds in M9?")
+        self.check(rows, "What is listed for bay one in seconds in M9?")
+        self.check(rows, "How many seconds for bay two in M9?", "M9")
+
+    def test_mid_clause_definition_scope(self):
+        self.check(INVENTORY, "What does the term tray in the ledger mean?", "tray")
+        for doc in ("atlas", "unknown"):
+            self.check(INVENTORY, f"What does the term tray in the {doc} mean?")
