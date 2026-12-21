@@ -212,3 +212,72 @@ class EvidenceRequirements(unittest.TestCase):
         self.assertEqual(nlp.select(q, assets, lambda *_: [.78, .72]), EMPTY)
         self.assertEqual(nlp.select(q, assets, lambda *_: [.81, .81]), EMPTY)
         self.assertEqual(nlp.concepts("lamp beacon light"), {"light"})
+
+
+class Paraphrase(unittest.TestCase):
+    """R29. Visible review probes and additional independent boundary checks."""
+
+    def test_review_pool(self):
+        from tests.paraphrase_cases import POOL_CASES
+
+        self.assertEqual(len(POOL_CASES), 19)
+        for q, key in POOL_CASES:
+            with self.subTest(q=q):
+                expected = EMPTY if key is None else ("sources", [(key, "reference")])
+                self.assertEqual(nlp.select(q, POOL, None), expected)
+
+    def test_quantity_subjects_must_share_a_numbered_row(self):
+        stock = dict(key="T7", kind="table", parts=[dict(quote=t) for t in (
+            "Table T7: Tool stock.", "Large cotter pins 3\nSmall hooks 8",
+            "Red hooks", "Washers R19", "Stainless blue tie rods 4")])
+        for pattern in ("{} qty in T7", "What is the {} number in T7?",
+                        "What number is given for {} in T7?", "Please count the {} in T7.",
+                        "What quantity is recorded for {} in T7?", "Qty of {} in T7",
+                        "What is the count for {} in T7?", "{} count for T7"):
+            for name in ("large cotter pins", "small hooks", "stainless blue tie rod"):
+                q = pattern.format(name)
+                self.assertEqual(nlp.select(q, [stock], None), ("sources", [("T7", "reference")]), q)
+            for name in ("large hooks", "cotter hooks", "red hooks", "washers",
+                         "copper blue tie rods", "oversize stainless blue tie rods"):
+                q = pattern.format(name)
+                self.assertEqual(nlp.select(q, [stock], None), EMPTY, q)
+        for q in ("What is the count for brake interval?", "How many items in brake interval?",
+                  "Qty in brake interval?", "What number is given for brake interval?"):
+            self.assertEqual(nlp.select(q, POOL, None), EMPTY, q)
+        self.assertEqual(nlp.select("What is the count for T7?", [stock], None)[0], "sources")
+
+    def test_units_and_temporal_language(self):
+        for unit, fact in (("milliamperes", "9 mA"), ("milliamps", "two milliamperes"),
+                           ("amperage", "0.2A"), ("kilowatts", "12 watts"),
+                           ("millivolts", "two volts"), ("kilopascals", "2 kPa"),
+                           ("centimeters", "5 mm"), ("celsius", "20 °C")):
+            q = f"What is the reading in {unit}?"
+            self.assertEqual(nlp.select(q, [item("reading", "reading: " + fact)], None)[0], "sources", q)
+            self.assertEqual(nlp.select(q, [item("reading", "reading: 2 a day.")], None), EMPTY, q)
+        for q in ("What amperage for brake interval?", "How many milliamps for brake interval?",
+                  "What is the current rating for brake interval?"):
+            self.assertEqual(nlp.select(q, POOL, None), EMPTY, q)
+        for q in ("Is brake interval still current?", "Show brake interval in the current edition.",
+                  "Does the brake interval remain current?"):
+            self.assertEqual(nlp.select(q, POOL, None)[0], "sources", q)
+
+    def test_qualifier_boundaries(self):
+        for q, key in (("In the plates, show L5A.", "L5A"),
+                       ("From the plates, show L5A.", "L5A"),
+                       ("Where does door control in handbook lead into plates?", "door control"),
+                       ("Which figure does door control point to within the plates?", "door control")):
+            self.assertEqual(nlp.select(q, POOL, None), ("sources", [(key, "reference")]), q)
+        for q in ("In the handbook, show L5A.", "From plates, show door control.",
+                  "Where does door control in plates point?",
+                  "Where does door control in handbook point into handbook?"):
+            self.assertEqual(nlp.select(q, POOL, None), EMPTY, q)
+
+    def test_polite_and_document_framed_counts(self):
+        inventory = [dict(POOL[-1], document="store")]
+        for template in ("Can you count the {} in W9?", "In the store, count the {} in W9.",
+                         "What quantity is provided for {} in W9?", "Which number is noted for {} in W9?"):
+            for subject, expected in (("spacers", EMPTY), ("towels", ("sources", [("W9", "reference")]))):
+                q = template.format(subject)
+                self.assertEqual(nlp.select(q, inventory, None), expected, q)
+        self.assertTrue(nlp.select("Count in W9?", inventory, None)[1])
+        self.assertEqual(nlp.select("What is the current supplied by brake interval?", POOL, None), EMPTY)

@@ -1,16 +1,19 @@
-"""R23/R26. Exercise the actual draft CLI, then re-pin local originals and ingest."""
+"""R23/R26/R29. Exercise the actual draft CLI, then re-pin local originals and ingest."""
 from contextlib import redirect_stderr
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from reportlab.pdfgen.canvas import Canvas
+
 from neat import bench, core, fixtures, relay, valve
 from neat.store import LocalStore
+from tests.paraphrase_cases import PROSE, ROWS
 
 
 # Load the repository CLI by path even when a package named tools is installed.
@@ -97,6 +100,56 @@ class DraftManifest(unittest.TestCase):
                 self.assertIn(asset["key"], line)
             results.append(text)
         self.assertEqual(results[0], results[1])
+
+    def test_frozen_draft_boundaries(self):
+        self.assertEqual((len(ROWS), len(PROSE)), (8, 4))
+        for line in ROWS:
+            with self.subTest(row=line):
+                self.assertIsNone(draft.PROSE.search(line))
+        for line in PROSE:
+            with self.subTest(prose=line):
+                self.assertIsNotNone(draft.PROSE.search(line))
+                rows = ["Table Q4: Inventory.", *ROWS]
+                doc = draft._inventory([{"lines": [*rows, line]}], {})
+                table, instruction = doc["assets"]
+                self.assertEqual([part["quote"] for part in table["parts"]], rows)
+                self.assertEqual(instruction["kind"], "text")
+                self.assertEqual(instruction["parts"][0]["quote"], line)
+
+    def test_all_review_rows_in_one_pdf_table(self):
+        lines = ["Table Q4: Inventory.", *ROWS]
+        output = BytesIO()
+        pdf = Canvas(output, pagesize=(480, 400), invariant=1)
+        for n, line in enumerate(["Page Q-1", *lines, "Keep the kit dry."]):
+            pdf.drawString(28, 360 - 28 * n, line)
+        pdf.showPage()
+        pdf.save()
+        table = dict(key="Q4", kind="table", parts=[dict(index=0, quote=line) for line in lines])
+        index = self.round_trip("case", {None: (output.getvalue(), ["Q-1"], [table])})
+        rows, prose = index["assets"]
+        self.assertEqual([p["quote"] for p in rows["parts"]], lines)
+        self.assertEqual(prose["parts"][0]["quote"], "Keep the kit dry.")
+
+    def test_table_cannot_claim_caption_or_broken_continuation(self):
+        title = "Table Q4: Inventory."
+        for row in ("Figure X8: Diagram.", "Image X4 (continued): Crop.",
+                    "Table Q4 (continued)", "Figure Q9 (continued) Missing colon"):
+            with self.subTest(row=row):
+                lines = [title, row]
+                pages = [{"method": "native", "lines": lines}]
+                item = dict(key="Q4", kind="table", parts=[dict(index=0, quote=s) for s in lines])
+                with self.assertRaises(ValueError):
+                    core._asset(item, "build", pages, [None])
+
+    def test_numbered_rows_and_citation_after_table(self):
+        rows = ["Table X5: Inventory.", "Seal strips 6.", "Torque 5 N.m."]
+        instruction = "Store spares in the bin, see Table P9 for sizes"
+        doc = draft.draft("case", "r1", {None: relay._draw([
+            ("L-1", [*rows, instruction]), ("L-2", ["Table P9: Sizes.", "Small 2"])])})
+        table, prose, sizes = doc["assets"]
+        self.assertEqual([part["quote"] for part in table["parts"]], rows)
+        self.assertEqual((prose["kind"], prose["parts"][0]["quote"]), ("text", instruction))
+        self.assertEqual(prose["see"], sizes["key"])
 
     def test_prose_ends_inferred_rows(self):
         for line, target in (("Oil the spindle.", None), ("Oil the spindle; repeat", None),

@@ -1,4 +1,4 @@
-"""R23/R26. Draft a canonical manifest from local PDFs for operator review only.
+"""R23/R26/R29. Draft a canonical manifest from local PDFs for operator review only.
 
 Object versions belong to a disposable LocalStore. Replace those pins with
 real immutable versions before use. Review inferred headings, table row
@@ -24,7 +24,11 @@ from neat.store import LocalStore, MAX_BYTES
 MARKER = re.compile(r"Page ([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)")
 CAPTION = re.compile(r"(Figure|Image|Table) (.+?)( \(continued\))?: .+")
 
-PROSE = re.compile(r"[.!?]$|;|\b(?:see|figure|image|table)\s+\w", re.I)
+# A period can terminate a quantity or unit. Bare references such as
+# "per Figure K9" use a code, unlike stock names such as "Image sensor 1".
+PROSE = re.compile(
+    r";|\bsee\s+(?:figure|image|table)\s+\w|\b(?:see|figure|image|table)\s+[a-z]*[0-9]"
+    r"|^(?=.*\s)[^0-9]*[.!?]$", re.I)
 
 
 def _text_key(line):

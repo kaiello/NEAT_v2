@@ -1,4 +1,4 @@
-"""R28. Check an operator-supplied synthetic pack against fresh local services."""
+"""R28/R30. Check an operator-supplied synthetic pack against fresh local services."""
 import argparse
 from base64 import b64decode
 from dataclasses import replace
@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -21,6 +22,24 @@ from neat.core import require
 from neat.extract import extract
 from neat.local_client import open_source, request
 from neat.store import LocalStore, MAX_BYTES, validate_ref
+
+
+def revision():
+    """Record the checkout state without ever returning Git diagnostics or paths."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(ROOT), *args], check=True, timeout=10,
+                              env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip()
+
+    result = dict(commit="unknown", dirty=None)
+    try:
+        commit = git("rev-parse", "HEAD").decode("ascii")
+        if core.matches(r"[0-9a-f]{40}", commit):
+            result["commit"] = commit
+            result["dirty"] = bool(git("status", "--porcelain"))
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        pass
+    return result
 
 
 def read(path):
@@ -53,7 +72,7 @@ def transport(pin, default, key):
     return pin.get("file", default), pin["sha256"]
 
 
-def read_pack(root):
+def read_pack(root, *, inputs=None):
     # In particular reject links on the pack root before listing anything.
     root = destination(Path(root) / "manifest.json").parent
     require(root.is_dir() and {p.name for p in root.iterdir()} == {"manifest.json", "cases.json", "pdfs"})
@@ -62,7 +81,8 @@ def read_pack(root):
     names = {p.name for p in folder.iterdir()}
     require(1 <= len(names) <= 4 and all(core.matches(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\.pdf", n)
                                        for n in names))
-    doc = core.decode(read(root / "manifest.json"))
+    manifest_bytes = read(root / "manifest.json")
+    doc = core.decode(manifest_bytes)
     require(isinstance(doc, dict) and type(doc.get("schema")) is int and doc["schema"] in (1, 2))
     single = doc["schema"] == 1
     core.shape(doc, "scope edition schema " + ("source labels assets" if single else "documents"))
@@ -84,7 +104,8 @@ def read_pack(root):
         names.remove(file)
     require(not names)
 
-    cases = core.decode(read(root / "cases.json"))
+    case_bytes = read(root / "cases.json")
+    cases = core.decode(case_bytes)
     require(isinstance(cases, list) and 1 <= len(cases) <= 256)
     keys = {a["key"] for d in docs.values() for a in d["assets"]}
     for case in cases:
@@ -98,6 +119,10 @@ def read_pack(root):
                 or (mode == "ambiguous" and 2 <= len(expected) <= 3)
                 or (mode == "abstain" and not expected))
     require(any(c["mode"] == "support" for c in cases))
+    if inputs is not None:
+        # Hash the exact bytes decoded above, before staging replaces transport pins.
+        inputs.update({"manifest.json": sha256(manifest_bytes).hexdigest(),
+                       "cases.json": sha256(case_bytes).hexdigest()})
     return doc, originals, cases
 
 
@@ -199,12 +224,24 @@ def verify_result(rt, got, assets, pins, originals, sources, links, stats, requi
     require(got["source"] == docs[None] if None in docs else got["sources"] == docs)
     return set(keys)
 
+
 def next_generation(link):
     url = urlsplit(link)
     params = parse_qs(url.query, strict_parsing=True)
     require(params.get("generation") == ["1"])
     params["generation"] = ["2"]
     return url._replace(query=urlencode(params, doseq=True)).geturl()
+
+
+def matches_case(case, got, found):
+    """Compare complete verified seeds or the exact unordered set of alternatives."""
+    expected = case["expected"]
+    if case["mode"] == "support":
+        return found == set(expected)
+    if case["mode"] == "ambiguous":
+        return (got["status"] == "ambiguous" and len(got["candidates"]) == len(expected)
+                and set(got["candidates"]) == set(expected))
+    return got == {"status": "abstained"}
 
 
 def exercise(rt, index, cases, originals, stats):
@@ -216,22 +253,29 @@ def exercise(rt, index, cases, originals, stats):
     assets = {a["key"]: a for a in index["assets"]}
     sources = index["sources"] if "sources" in index else {None: index["source"]}
     links = set()
-    for case in cases:
+    stats["stage"] = "search"
+    counters = {"support": "complete", "ambiguous": "clarified", "abstain": "abstained"}
+    for n, case in enumerate(cases, 1):
         mode = case["mode"]
-        expected = case["expected"]
         event = dict(request("reader"), httpMethod="POST",
                      body=json.dumps(dict(question=case["question"], edition=head["edition"], generation=1)))
-        response = handlers.search(event, None, runtime=rt)
-        require(response["statusCode"] == 200)
-        got = json.loads(response["body"])
-        found = verify_result(rt, got, assets, pins, originals, sources, links, stats,
-                              expected if mode == "support" else [])
-        if mode == "support":
-            stats["complete"] += int(set(expected) == found)
-        elif mode == "ambiguous":
-            stats["clarified"] += int(got == dict(status="ambiguous", candidates=expected))
-        else:
-            stats["abstained"] += int(got == {"status": "abstained"})
+        # Never echo an unvalidated status, even when the handler or a readback fails.
+        status = "error"
+        matched = False
+        try:
+            response = handlers.search(event, None, runtime=rt)
+            require(response["statusCode"] == 200)
+            got = json.loads(response["body"])
+            require(got["status"] in ("verified", "sources", "candidates", "ambiguous", "abstained"))
+            status = got["status"]
+            found = verify_result(rt, got, assets, pins, originals, sources, links, stats,
+                                  case["expected"] if mode == "support" else [])
+            matched = matches_case(case, got, found)
+            stats[counters[mode]] += int(matched)
+        finally:
+            if not matched:
+                stats["failed_cases"].append(dict(n=n, mode=mode, status=status))
+    stats["stage"] = "revocation"
     revoked = handlers.index(dict(build=build, expected=1, access={"read": [], "source": []}),
                              None, runtime=rt)
     require(revoked == dict(head, generation=2))
@@ -247,15 +291,19 @@ def exercise(rt, index, cases, originals, stats):
     stats["revocation_checked"] = bool(links)
 
 
-def verify(root, semantic, stats):
-    doc, originals, cases = read_pack(root)
+def verify(root, models, stats):
+    stats.update(stage="pack", lane="v3_e5" if models is not None else "v3_lexical")
+    doc, originals, cases = read_pack(root, inputs=stats["inputs"])
     stats.update(support=sum(c["mode"] == "support" for c in cases),
                  negatives=sum(c["mode"] == "abstain" for c in cases),
                  ambiguous=sum(c["mode"] == "ambiguous" for c in cases))
     ranker = None
-    if semantic:
-        from neat.rank import scorer
-        ranker = scorer(ROOT / "out/models")
+    if models is not None:
+        from neat import rank
+        ranker = rank.scorer(models)
+        # scorer constructs its session from the verified bytes of this exact pair.
+        stats["model"] = {name: pin[2] for name, pin in rank.FILES.items()}
+    stats["stage"] = "ingest"
     with TemporaryDirectory() as tmp:
         store = LocalStore(tmp)
         ref = staged(store, doc, originals)
@@ -268,9 +316,11 @@ def verify(root, semantic, stats):
         pages = {k: extract(raw) for k, raw in originals.items()}
         index = core.project(doc, pages[None] if None in pages else pages, ref, rt.scope)
         require(result == dict(build=index["build"], edition=doc["edition"]))
+        stats["stage"] = "graph"
         with local_graph() as graph:
             exercise(replace(rt, graph=graph), index, cases, originals, stats)
-    stats["passed"] = (stats["complete"] == stats["support"] > 0
+    stats["stage"] = "done"
+    stats["passed"] = (not stats["failed_cases"] and stats["complete"] == stats["support"] > 0
                        and stats["negatives"] == stats["abstained"]
                        and stats["ambiguous"] == stats["clarified"]
                        and stats["extra_links"] == 0 and stats["revocation_checked"])
@@ -279,17 +329,21 @@ def verify(root, semantic, stats):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--pack", type=Path, required=True)
-    parser.add_argument("--semantic", action="store_true", help="use the pinned local E5 encoder")
+    lane = parser.add_mutually_exclusive_group()
+    lane.add_argument("--models", type=Path, metavar="DIR")
+    lane.add_argument("--semantic", dest="models", action="store_const", const=ROOT / "out/models")
     stats = dict(passed=False, support=0, complete=0, negatives=0, abstained=0, ambiguous=0,
-                 clarified=0, extra_links=0, reopened_links=0, revocation_checked=False)
+                 clarified=0, extra_links=0, reopened_links=0, revocation_checked=False,
+                 stage="args", lane="v3_lexical", failed_cases=[], inputs={}, model={})
     # Suppress native extractor and subprocess diagnostics as well as Python
-    # messages. Only this aggregate report is safe to share with an operator.
+    # messages. Emit only fixed fields, counters, validated enums and digests.
     with os.fdopen(os.dup(1), "w", encoding="ascii") as report, open(os.devnull, "w") as sink:
         os.dup2(sink.fileno(), 1)
         os.dup2(sink.fileno(), 2)
         try:
+            stats["revision"] = revision()
             args = parser.parse_args()
-            verify(args.pack, args.semantic, stats)
+            verify(args.pack, args.models, stats)
         except (Exception, SystemExit):
             stats["passed"] = False
             stats["error"] = "verification_failed"
@@ -299,6 +353,6 @@ def main():
 
 if __name__ == "__main__":
     if sys.argv[1:] in (["--help"], ["-h"]):
-        print("Usage: python -B tools/verify_handoff.py --pack DIRECTORY [--semantic]")
+        print("Usage: python -B tools/verify_handoff.py --pack DIRECTORY [--models DIR | --semantic]")
     else:
         raise SystemExit(main())

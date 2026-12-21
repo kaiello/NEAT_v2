@@ -14,6 +14,7 @@ BLOCK = re.compile(
 NEGATION = re.compile(r"\b(?:not|rather than|instead of|excluding|except|without)\b")
 JOIN = re.compile(r"\s*(?:\band\b|\bversus\b|\bvs\.?(?=\s)|&)\s*")
 REDIRECT = re.compile(r"\b(?:point|refer|reference|link|send|lead)s?\b")
+DOCUMENT = re.compile(r"\b(from|in|within|to|into) (?=(?:the )?([a-z0-9-]+)\b)")
 CODE = re.compile(r"(?<!\w)[a-z]+\d+[a-z0-9_()/-]*")
 MODALITY_TYPES = {
     "figure": "figure figures fig figs illustration illustrations drawing drawings diagram diagrams schematic schematics",
@@ -102,13 +103,22 @@ class Inventory:
     def pool(self, text, shared):
         # A direction belongs to a particular endpoint. A scoped document
         # name such as "drawings" isn't itself an asset type restriction.
-        sources, destinations = set(), set()
-        for direction, slug in re.findall(r"\b(from|in|within|to|into) (?=(?:the )?([a-z0-9-]+)\b)", text):
-            if slug in self.docs:
-                (sources if direction == "from" else destinations).add(slug)
+        sources, destinations, frames = set(), set(), set()
+        for match in DOCUMENT.finditer(text):
+            direction, slug = match.groups()
+            if slug not in self.docs:
+                continue
+            before = text[:match.start()].rstrip()
+            if direction == "in" and not before and "," in text:
+                frames.add(slug)  # A leading frame can name either endpoint.
+            elif direction == "from" or (direction == "in" and any(
+                    re.search(r"(?<![\w(-])" + re.escape(k) + r"$", before) for k in self.by_lower)):
+                sources.add(slug)
+            else:
+                destinations.add(slug)
         if len(sources) > 1 or len(destinations) > 1:
             return []
-        tokens = words(text) - sources - destinations
+        tokens = words(text) - sources - destinations - frames
         # Context like "the glossary sends me to" identifies the source.
         types = {MODES[t] for t in tokens & MODES.keys()} | shared
         if REDIRECT.search(text) and "glossary" in tokens:
@@ -125,32 +135,47 @@ class Inventory:
                 continue
             if destinations and node.get("document") not in destinations:
                 continue
+            if frames and not frames & {a.get("document"), self.chains[a["key"]][-1].get("document")}:
+                continue
             pool.append(a)
         return pool
 
 
 NUMBER = r"(?<![\w.])(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
 TIME = r"(?:s|secs?|seconds?|mins?|minutes?|hr|hrs|hours?|ms|milliseconds?|days?|cycles?)"
-LENGTH = r"mm|cm|m|km|inches|inch|feet|ft|met(?:re|er)s?"
+LENGTH = r"mm|cm|m|km|inches|inch|feet|ft|(?:milli|centi|kilo)?met(?:re|er)s?"
+AMPS = r"(?:milli)?(?:amps?|amperes?)"
 UNITS = {
-    "pressure": r"pa|kpa|mpa|bar|psi",
-    "temperature": r"°[cf]|degrees?(?: [cf])?|kelvin",
+    "pressure": r"pa|kpa|mpa|bars?|psi|(?:kilo|mega)?pascals?",
+    "temperature": r"°[cf]|degrees?(?: [cf])?|kelvin|celsius|fahrenheit",
     "torque": r"n[ .·-]?m|newton[ -]met(?:re|er)s?",
-    "voltage": r"mv|v|kv|volts?", "current": r"ma|a|amps?|amperes?",
-    "wattage": r"mw|w|kw|watts?", "weight|mass": r"mg|g|kg|lb|lbs|ounces?|kilograms?|grams?",
+    "voltage": r"mv|v|kv|(?:milli|kilo)?volts?", "current": "ma|a|" + AMPS,
+    "wattage": r"mw|w|kw|(?:milli|kilo)?watts?",
+    "weight|mass": r"mg|g|kg|lb|lbs|ounces?|(?:kilo|milli)?grams?",
     "length|width|height|diameter|depth|distance|thickness": LENGTH,
     "cost|price|fee": r"usd|dollars?|euros?|cents?",
 }
+# Spelled units name a dimension too. Avoid interpreting isolated letters
+# and words like "bar" as requests for measurements outside a unit phrase.
+DIMENSION = {
+    "pressure": r"pressure|psi|kpa|mpa|(?:kilo|mega)?pascals?",
+    "temperature": r"temperature|celsius|fahrenheit|kelvin",
+    "voltage": r"voltage|(?:milli|kilo)?volts?",
+    "wattage": r"wattage|(?:milli|kilo)?watts?",
+}
 
 
+COUNT_INTENT = re.compile(r"\b(?:how many|quantity|qty|count|number)\b")
 COUNT_SUBJECT = re.compile(
-    r"\b(?:how many(?: of)?|(?:count|quantity) of) (.+?)"
+    r"(?:\bhow many(?: of)?|\b(?:count|quantity|qty|number)(?: (?:is|are))?"
+    r"(?: (?:[a-z]+ed|given|shown))? (?:of|for)"
+    r"|\bcount(?! (?:in|from|on|with|per|is|are|for|of)\b)) (.+?)"
     r"(?= (?:are|is|do|does|in|of|come|for|on|with|per|from|listed|and)\b|[.?!,;]|$)"
 )
 COLLECTIVE = {"each", "every", "item", "part", "piece", "unit", "component"}
-# The symbol A is case-sensitive. An article in a rate like "twice a
-# day" must not turn a count into a current rating.
-CURRENT = r"mA|A|(?i:amps?|amperes?)"
+DETERMINERS = {"total", "overall", "exact", "the", "a", "an", "these", "those", "all", "each", "every"}
+# "2 a day" isn't a current rating. Preserve case in the original evidence.
+CURRENT = r"mA|A|(?i:" + AMPS + r")"
 
 
 def singular(word):
@@ -161,21 +186,39 @@ def singular(word):
     return word[:-1] if word.endswith("s") and not word.endswith(("ss", "us", "is")) else word
 
 
+def count_subjects(text, chain):
+    phrases = [m[1] for m in COUNT_SUBJECT.finditer(text)]
+    # Pre-nominal forms ("large cotter pin count") retain every modifier.
+    for m in re.finditer(r"\b(?:count|qty|quantity|number)\b", text):
+        head = []
+        for token in reversed(re.findall(r"[a-z0-9-]+|[.,;?!]", text[:m.start()])):
+            if token in FUNCTION or token in {"list", "give", "tell", "get", "report"} or token in ".,;?!":
+                break
+            head.append(token)
+        if head:
+            phrases.append(" ".join(reversed(head)))
+    for phrase in phrases:
+        # A table ID or complete lookup key names the scope of the count.
+        # Never discard individual words just because a key shares them.
+        subject = re.sub(r"^(?:the|a|an) ", "", phrase)
+        if any(subject == a["key"].lower() for a in chain):
+            continue
+        subject = re.sub(r"\btable (?=[a-z]+\d)", "", subject)
+        tokens = words(CODE.sub("", subject)) - DETERMINERS
+        if tokens:
+            yield {singular(w) for w in tokens}
+
+
 def count_support(text, chain):
-    # Keep attributes with their noun. A match on "brass" in one row and
-    # "screws" in another cannot support a count of brass screws.
     rows = []
     for asset in chain:
         for part in asset["parts"]:
-            line = CODE.sub("", part["quote"].lower())
-            if re.search(NUMBER, line):
-                rows.append(({singular(w) for w in words(line)}, asset["kind"]))
-    if not rows:
-        return False
-    for match in COUNT_SUBJECT.finditer(text):
-        subject = {singular(w) for w in words(match[1]) - {"the", "a", "an", "these", "those"}}
-        if not subject:
-            return False
+            for line in part["quote"].lower().splitlines():
+                line = CODE.sub("", line)
+                if re.search(NUMBER, line):
+                    rows.append(({singular(w) for w in words(line)}, asset["kind"]))
+    # An unspecified or collective count still needs a numbered table.
+    for subject in list(count_subjects(text, chain)) or [set()]:
         if subject <= COLLECTIVE:
             if not any(kind == "table" for _, kind in rows):
                 return False
@@ -185,12 +228,15 @@ def count_support(text, chain):
 
 
 def electrical(text):
-    # Keep "the current inventory" temporal. Questions about a current
-    # value, draw or rating still require an explicit electrical unit.
+    # Temporal qualifiers do not imply amperage. Keep an independent
+    # electrical request even if the same question mentions an edition.
+    stripped = re.sub(r"\b(?:still|remains?|up to date and) current\b"
+                      r"|\bcurrent (?:edition|revision|version|issue|release|copy)\b", " ", text)
     stripped = re.sub(r"\b(?:the|this|show|list|find) current "
-                      r"(?!(?:rating|value|limit|level|flow|draw|for|of|in|is|does|at|on|through)\b)"
-                      r"(?=[a-z0-9])", " ", text)
-    return re.search(r"\bcurrent\b", stripped)
+                      r"(?!(?:rating|value|limit|level|flow|draw|drawn|supplied|delivered|requirement|"
+                      r"for|of|in|is|does|at|on|through)\b)"
+                      r"(?=[a-z0-9])", " ", stripped)
+    return re.search(r"\b(?:current|amperage|" + AMPS + r")\b|\bin ma\b|\bin a$", stripped)
 
 
 def supports(text, chain):
@@ -226,12 +272,15 @@ def supports(text, chain):
     if not duration and "how long" in text and not measured(LENGTH):
         return False
     for attr, units in UNITS.items():
-        if attr == "current" and not electrical(text):
-            continue
-        if re.search(r"\b(?:" + attr + r")\b", text) and not measured(units):
+        if attr == "current":
+            requested = electrical(text)
+        else:
+            requested = re.search(r"\b(?:" + DIMENSION.get(attr, attr) + r")\b"
+                                  r"|\bin (?:" + units + r")\b", text)
+        if requested and not measured(units):
             if attr != "cost|price|fee" or not re.search(r"[$€]\s*\d+", body):
                 return False
-    if not duration and not explicit and re.search(r"\b(?:how many|quantity|count)\b", text):
+    if not duration and not explicit and COUNT_INTENT.search(text):
         return count_support(text, chain)
     return True
 
@@ -415,7 +464,14 @@ def select(question, assets, ranker):
     markers = list(NEGATION.finditer(text))
     if markers:
         return contrast(text, inv, markers[0]) if len(markers) == 1 else EMPTY
-    pieces, strict = clauses(text, inv)
+    # A leading document frame is shared context, not a comma-list item.
+    prefix, comma, rest = text.partition(",")
+    frame = DOCUMENT.match(prefix)
+    if comma and frame and frame[2] in inv.docs and not inv.mentions(prefix) and not CODE.search(prefix):
+        pieces, strict = clauses(rest.strip(), inv)
+        pieces = [prefix + ", " + p for p in pieces]
+    else:
+        pieces, strict = clauses(text, inv)
     if not 1 <= len(pieces) <= LIMIT:
         return EMPTY
     shared = set()

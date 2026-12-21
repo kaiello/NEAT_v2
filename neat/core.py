@@ -170,7 +170,12 @@ def _asset(item, build, pages, labels, document=None):
             require(located == declared)
             for n, part in enumerate(parts):
                 if n and part["page"] == parts[n-1]["page"]:
-                    require(kind == "table" and not re.match(r"(?:Table|Figure|Image) ", part["quote"]))
+                    require(kind == "table")
+                    # A counted item can start with a caption noun. Keep this
+                    # exception narrow so headers and continuations stay distinct.
+                    row = part["quote"]
+                    if re.match(r"(?i)(?:Table|Figure|Image) ", row):
+                        require(re.fullmatch(r"(?:Table|Figure|Image) [a-z]+(?:[ -][a-z]+)* \d+\.?", row))
                     # Table rows must follow the previous line without gaps.
                     require(part["line"] == parts[n-1]["line"] + 1)
                     continue
