@@ -24,7 +24,7 @@ in the Windows Tesseract installation's tessdata directory or Debian's
 `TESSDATA_PREFIX` to the directory containing `eng.traineddata`.
 Allow downloads from PyPI and Docker Hub. Use a fresh virtual environment.
 The CLI starts one loopback-only Neo4j Community instance per command.
-Podman removes that instance on exit. Initial startup may take a minute.
+Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
 ```sh

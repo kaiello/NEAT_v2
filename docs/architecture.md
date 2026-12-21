@@ -95,3 +95,21 @@ and constrained-viewer requirements. No earlier Git objects, client source,
 documents, figures or answers belong in this repository. Native text and
 OCR follow the public [Docling](https://github.com/docling-project/docling-parse)
 and [Tesseract](https://github.com/tesseract-ocr/tesseract) interfaces.
+
+## Model boundary
+
+The deployed path performs deterministic lookup. In local comparisons the
+ranker sees only eligible strings and returns one score per candidate.
+An approved routing experiment may propose a literal subject. Search can
+accept that term only when it consumes the full lookup question. Other
+proposals fall back to the deterministic parser. Neither adapter is part
+of the two Lambda packages. The reader port accepts a validated proposal
+and the developer [schema validator](../neat/router.py) rejects
+unknown intent fields, nonliteral terms and malformed JSON.
+
+For a future in-boundary OpenAI-compatible endpoint, use a separate
+transport under explicit platform approval. Enforce a private endpoint
+allow-list, a vetted weight revision and a no-egress policy. Reuse the
+literal proposal parser and measure false routes before enabling it.
+There is no production transport or external fallback. Keep the
+developer-only model entirely outside that deployment.
