@@ -166,3 +166,48 @@ A fresh local clone and two functional no-cache builds are required for
 R32. Image ID equality is informational because build metadata can differ.
 No additional model, release, distribution right or cloud action follows
 from this decision.
+
+## ADR 6 - Separate relevance from evidence identity
+
+[The Turbopuffer article](https://turbopuffer.com/blog/rip-vector-database)
+describes making its vector index secondary to stable records. For this
+pilot, one immutable asset key within a verified edition remains the
+identity. Language routing uses the permitted inventory as a gazetteer.
+A literal mention can qualify a caption, a table row, or another passage.
+We do not add graph edges from similarity.
+
+The [hybrid guide](https://turbopuffer.com/docs/hybrid) describes combining
+full-text and vector rankings. Contextual requests use local BM25
+(k1 1.2, b 0.75) and optional E5 cosine scores. Each channel contributes
+up to eight ranks including ties at the boundary. Add reciprocal votes
+1 / (60 + rank). Only positive text matches and cosine scores at least
+0.79 enter these lists. A tied lead abstains. The first-stage input is
+bounded to at most 128 assets, so exact local scoring avoids approximation
+error and a service dependency. Older exact, redirect, comparison and
+general discovery paths retain their own policies. Results in E5 mode
+can still use an exact or lexical route.
+
+Measure candidate quality against source-only labels. Never promote a
+method solely for gaining matches on a reviewed corpus. Preserve mismatches
+for adjudication. A production scale case would need separate cost,
+latency, filtered recall and entitlement tests before choosing an ANN
+service. This experiment adds no remote index, network path or new model.
+Native extraction succeeded on all eight reviewed pages. Keep the
+per-page OCR fallback and immutable originals. A wholesale OCR rewrite
+would invalidate the source-byte pins and would not address these misses.
+
+## ADR 7 - Validate navigation against the original asset
+
+Keep retrieval and source validation separate. Interpret commands and
+output fields only in the request for an eligible asset. Preserve
+descriptive words for comparison with the printed caption. Apply the
+same checks on redirects, comparisons, exclusions and table lookups.
+If a requested part is unsupported, withhold the response. The precise
+meaning of an image remains outside the contract.
+
+This revision changes only the local reader rules. The earlier missed
+requests occurred after native text extraction. No new OCR layer,
+language model, embedding index, graph relationship or cloud service
+is required. Continue to measure missed support separately from wrong
+sources and denied reads. Keep first-run results even when the same
+pack becomes visible regression material.

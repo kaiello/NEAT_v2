@@ -96,3 +96,22 @@ holdout only.
 A separate, later docs-only step may record the unchanged verifier reports
 once per lane on an externally authored sealed pack. Any misses inform
 a subsequent card. No sealed input is needed for these three commits.
+
+## Card 6
+
+1. Preserve the post-freeze scores and contested labels. Freeze visible
+   examples and a separate project set before changing contextual
+   retrieval. Compare lexical search and local E5 on the same inventory.
+2. Check original-page navigation and abstention independently. Test
+   both explicit identifiers and linked figures, qualifiers, ordered
+   continuations and unsupported requests. Preserve the initial comparison
+   before further development. Use a separate synthetic set for R41.
+3. Review the [results](acceptance.md#card-6-results) against
+   [R33-R41](spec.md#card-6-contextual-evidence). Keep sealed materials
+   and detailed receipts local. The draft contains the reader, synthetic
+   development tests and aggregate scores.
+
+Outstanding work includes human adjudication, fresh examples for missed
+navigation requests, a new evaluation after the next freeze, a complete
+cold build and an uncoached operator trial. Do not tune against measured
+holdout cases. Console approval is separate.

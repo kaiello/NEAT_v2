@@ -1082,3 +1082,137 @@ run. A future independently supplied synthetic pack requires a separate
 one-run-per-lane record on that frozen revision. Do not change retrieval
 or expected answers in that record. Independent handoff and release
 approval remain open.
+
+## Card 6 results
+
+**Draft for review. The independent handoff gate is open.** The latest
+previously unseen project set reached 23/27 in each mode. All returned
+links passed readback, but four supported requests had no complete result.
+Source verification measures whether a returned citation opens the right
+page. It cannot recover a missing result or settle disputed expectations.
+
+The public reader implementation is
+`531fd21bb655652ff225d85b6bf5aa1f27e26d57`. We compared its runtime and packaging
+files byte for byte with the tested local snapshot. This review series
+omits three private evaluation modules and the private receipts. One
+development table identifier was renamed to avoid an accidental overlap.
+The following public tests ran again on the review branch.
+
+### Frozen and visible regressions
+
+| Selector check | Lexical | Local E5 |
+| --- | ---: | ---: |
+| Four existing synthetic matrices | 108/135 | 135/135 |
+| Complete support within those matrices | 56/83 | 83/83 |
+| Abstention within those matrices | 38/38 | 38/38 |
+| Clarification within those matrices | 14/14 | 14/14 |
+| Generated inventory checks | 475/475 | 475/475 |
+| Review probes | 54/54 | 54/54 |
+| Context requests | 42/42 | 42/42 |
+| Original-page requests | 53/53 | 53/53 |
+| Visual completeness checks | 44/44 | 44/44 |
+
+These are repeated selector checks, including fresh extraction of the
+pinned synthetic editions. E5 mode retains exact routes. The difference
+between columns does not isolate the contribution of rank fusion. The
+initial navigation reader recovered 19/19 supported commands and withheld
+33/33 unsupported ones in the visible navigation set, up from 9/19 and
+23/33 respectively. The remaining case was a correct clarification.
+
+### Original-page results
+
+Each row is a paired lexical and local E5 measurement, shown in that
+order. The 28-, 32- and 27-case sets were created by separate assistants
+within this project and held back from implementation until the relevant
+freeze. Each set was new only in its first paired comparison. Subsequent
+measurements on that set are regressions. No second team has signed off.
+Case text, source files, expected keys and operator records stay local.
+
+| Synthetic set and reader | Correct cases | Complete support | Clarified | Withheld correctly | Extra links |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30, separate model at Card 5e freeze | 12, 11 of 30 | 5, 5 of 18 | 0, 0 of 4 | 7, 6 of 8 | 9, 13 |
+| 30, reviewed regression on final reader | 27, 27 of 30 | 17, 17 of 18 | 2, 2 of 4 | 8, 8 of 8 | 3, 3 |
+| 28, first comparison with Card 5e | 24, 26 of 28 | 13, 15 of 17 | 3, 3 of 3 | 8, 8 of 8 | 0, 0 |
+| 28, initial contextual search | 22, 24 of 28 | 11, 13 of 17 | 3, 3 of 3 | 8, 8 of 8 | 0, 0 |
+| 28, final regression | 24, 26 of 28 | 13, 15 of 17 | 3, 3 of 3 | 8, 8 of 8 | 0, 0 |
+| 32, first comparison with contextual search | 25, 25 of 32 | 11, 12 of 16 | 1, 1 of 2 | 13, 12 of 14 | 1, 2 |
+| 32, initial navigation reader | 24, 25 of 32 | 9, 10 of 16 | 1, 1 of 2 | 14, 14 of 14 | 0, 0 |
+| 32, final regression | 29, 30 of 32 | 14, 15 of 16 | 1, 1 of 2 | 14, 14 of 14 | 0, 0 |
+| 27, first comparison with initial navigation reader | 22, 22 of 27 | 8, 8 of 13 | 3, 3 of 3 | 11, 11 of 11 | 0, 0 |
+| 27, final reader at first evaluation | 23, 23 of 27 | 9, 9 of 13 | 3, 3 of 3 | 11, 11 of 11 | 0, 0 |
+
+- The 30-case pack was written by a separate model from the public format.
+  Its original one-run-per-mode scores remain frozen. Two AI reviewers
+  agreed with 27 of the 30 labels. Two contested clarifications account
+  for the three extra links in each final run. Preserve all labels, including
+  the third disputed case, pending human adjudication. One required positive
+  was missed even apart from the two clarification disagreements.
+- The 28-case regression recovered both lost figure lookups. Two E5
+  requests still missed the expected support. Lexical search missed two
+  more. The first 32-case comparison exposed a drop in recall even as
+  unsupported returns fell to zero. Its final regression still misses a
+  clarification and at least one supported request.
+- On the newest 27 cases both modes missed the same four requests involving
+  page location in a collection, a politely phrased two-page request,
+  verbatim caption lookup and a document-qualified redirect.
+  Each mode reopened 17 links. These misses are inputs for future
+  evaluation design. The reader was frozen before seeing these results.
+
+Across the eight final verifier runs, every one of the **224 returned
+link occurrences** passed original-byte, locator, quote, full and range
+readback checks. Invalid ranges, restricted readers and revocation were
+also checked. No run satisfied every required expectation. All eight
+completed at `stage=done` with `passed=false` and exit 1 as required.
+
+### Local verification
+
+Windows, CPython 3.12.7, Docling Parse 4.7.1, PDFium bindings 4.30.0,
+ONNX Runtime 1.23.2, Tokenizers 0.21.4, Neo4j driver 6.0.3 and disposable
+Neo4j Community 5.26.12 in Podman. The public branch compiled 60 tracked
+Python files. Host discovery passed 145 tests with 27 graph tests skipped.
+The graph-enabled run on the byte-matched local implementation passed
+172/172 tests, including the real search, source and revocation paths.
+
+Use the [local setup](../README.md#local-quickstart) with the pinned E5
+files already available. Run the development checks from the checkout root.
+
+```powershell
+$env:NEAT_RANK_TEST = '1'
+$env:NEAT_GRAPH_TEST = '0'
+python -B -m py_compile @(git ls-files '*.py')
+python -B -m unittest discover -s tests -v
+python -B -m tests.invariants
+python -B -c "from neat import rank; from tests.test_navigation import evaluate; print(evaluate(None)); print(evaluate(rank.scorer()))"
+python -B -c "from neat import rank; from tests.test_visual_completeness import score; print(score(None)); print(score(rank.scorer()))"
+$env:NEAT_GRAPH_TEST = '1'
+python -B -m unittest discover -s tests -v
+python -B -m neat.demo query "Please retrieve both original pages of Figure B23(J)." --semantic --edition r1 --generation 1
+```
+
+The CLI reopened two native captions on viewer pages 3 and 4, printed
+B-1 and B-2. For a separate [operator pack](asset-contract.md#handoff-pack),
+use the commands below with the same reviewed input in both modes.
+The aggregate private comparisons above cannot be replayed from Git alone.
+
+```powershell
+python -B tools/verify_handoff.py --pack out/operator
+python -B tools/verify_handoff.py --pack out/operator --models out/models
+```
+
+The offline package checks used cached dependency layers, a pinned reader
+dependency ZIP and the local model pair. We rebuilt the ZIP on the public branch
+and verified an identical SHA-256. The ZIP loaded in isolation.
+Ingest passed four synthetic editions with identical retries. Search ran
+read-only without a model mount, checked baked E5, withheld anonymous
+requests and served an authorized lookup against a test graph. The CLI
+and integration suite exercised real Neo4j separately.
+
+| Local artifact | ZIP SHA-256 or image configuration ID |
+| --- | --- |
+| Reader | `bf9d19fb4a35264763b4a7cd5cb943130a00a73dfe1dd11d6755bb8ef71b0fbe` |
+| Ingest | `f6694008a3e4d745e6c52ca70b4796cc5bffe1011076a4508df6d3937988cf9d` |
+| Search | `d152b6cc95b2d34c075837259cebd38f294458073eeb514191303bfaf35ab0ed` |
+
+The image IDs are local configuration identifiers. The earlier missing
+offline ingest inputs still block a full cold replay. There was no new
+hosted model call, deployment, artifact distribution or cloud validation.

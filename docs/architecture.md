@@ -199,3 +199,39 @@ manifest, opens full and ranged Source responses, and verifies denials for
 limited and unrelated readers. It then publishes empty grants at the next
 generation and rechecks issued links. Emit aggregate counts only. A pack
 cannot choose its own readers, graph connection or object store.
+
+## Card 6 contextual retrieval
+
+The verified active edition supplies typed names, labels and quoted lines.
+A definition, comparison, caption or measurement request is checked against
+that inventory. When a subject is mentioned inside another passage request,
+only an eligible entry that mentions it may win. Field and row checks
+precede the [two-channel ranking](decisions.md).
+Ranking only proposes keys. The same parameterized Neo4j traversal,
+original-source reopen, reader grants and generation checks apply.
+No user-controlled ranker, model tools or generated conclusions enter the
+reader. Every link points to a physical page in a specific original.
+
+The recognizer uses bounded English patterns. It can miss paraphrases,
+qualified names, complex rows and multi-clause questions. Similarity can
+only distinguish among entries that survive the constraints. Measure the
+cost of false abstentions separately from incorrect sources.
+
+## Original-page requests
+
+The active manifest supplies asset names, kinds, documents and ordered
+evidence. Navigation language can select those fields. A request to open
+a caption is different from a claim that the caption depicts an open
+object. Recognize the command only in command position and check residual
+modifiers against the same printed caption. A real continuation requires
+a caption header on another page. Table rows are evidence within the
+table, with no independent continuation status.
+
+A redirect starts with its named source. A linked figure retains both
+the original reference and the destination evidence. The reader checks
+the complete path through Neo4j before offering links. Every source
+request still checks the active build, generation, document, physical
+page and grant. Figure lookup never grants access to an arbitrary page,
+generates text, extracts a crop or interprets a graphic. These bounded
+English rules can miss legitimate phrasing. See the
+[navigation evaluation](acceptance.md#original-page-results).
