@@ -165,3 +165,20 @@ allow-list, a vetted weight revision and a no-egress policy. Reuse the
 literal proposal parser and measure false routes before enabling it.
 There is no production transport or external fallback. Keep the
 developer-only model entirely outside that deployment.
+
+## Inventory routing
+
+The R21–R24 path recognizes only entities from one authorized snapshot.
+Structural cues may constrain types and documents. Preserve references,
+reject unresolved codes and check exclusions against actual siblings.
+Only separate independent targets. Anaphoric clauses share their source.
+Evaluate count, measurement and time requirements against the selected
+path. A numeric identifier cannot serve as a count.
+
+Compare competing terminal assets on the validated projection. Neo4j
+resolution must reproduce the selected hops and evidence before returning
+any source. No question controls graph syntax. A scorer instance reuses
+locally verified E5 weights with bounded passage caching. Only the optional
+search image loads it via a read-only model directory. The existing
+Lambda ZIP supports deterministic routing without weights. Ingest stays
+the default image. All container exercises are local.

@@ -150,3 +150,17 @@ in addition to build, edition, generation, evidence ID and physical page.
 A different document must never be substituted, even when page labels
 match. Read and source grants cover the entire bundle. Never bundle
 documents with different reader populations.
+
+## Relay extensions
+
+A single-line text asset may explicitly cite one captioned figure, image
+or table in the active build. Require a complete printed identifier and a
+matching kind if printed. Reopen the prose and the destination separately.
+A textual mention creates no edge without a validated declaration.
+
+Treat a page with only a native page marker as a scan candidate. Preserve
+the exact native marker once, reject conflicts and label the result OCR.
+Never rewrite the PDF. A draft uses private temporary object versions and
+is for operator review only. Replace its source pins with actual immutable
+versions before ingestion. Verify omissions, inferred row boundaries,
+labels, text keys and links against every page.

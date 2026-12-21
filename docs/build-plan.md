@@ -36,3 +36,23 @@ at a matched budget. Allow a separately measured, fixed synthetic Flash
 routing trial under [the model policy](decisions.md). Keep production
 inference disabled. Consider visual ranking only after documenting a
 baseline miss and obtaining a new benchmark and approval.
+
+## Card 5c sequence
+
+1. Freeze [R21–R24](spec.md#local-language-routing), two editions of the
+   [Relay PDFs](../neat/relay.py) and [20 development and 16 held questions](../tests/relay_cases.py).
+2. Pin the matrix bytes. Add routing, mixed-page ingestion, operator
+   drafting, tests and separate local search packaging. Freeze the code
+   before scoring held questions.
+3. Run paired checks and record denominators, first failure stages,
+   original-link integrity and packaging constraints. Stop for review.
+
+The [pinned Lumen run](acceptance.md) at the v2 base recorded lexical
+development 6 to 10 of 12 and hybrid development 8 to 11 of 12. Both
+hybrids recovered 4/10 held supports. The first missing stage on dev 10
+and held 3 and 7 was score separation. Held 4 and 6 failed exclusion or
+alternative parsing. Held 8 and 9 split a single target. Held 11 failed
+component clarification. Held 13 passed similarity without checking for
+a duration. All 120 links reopened. These observations predate v3.
+Only consider a second encoder on a separate approved card if a residual
+miss justifies it.

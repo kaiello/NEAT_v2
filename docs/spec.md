@@ -71,3 +71,22 @@ Synthetic success does not establish open-corpus accuracy.
 
 Run the commands in [README](../README.md#local-quickstart). See the
 [build plan](build-plan.md) for implementation order and explicit deferrals.
+
+## Local language routing
+
+| ID | Acceptance condition |
+| --- | --- |
+| R21 | Recognize names, parent qualifiers, slugs, types, exclusions and expected answer types from authorized inventory without a frame allow-list. Merge same-target clauses. Quantities need matching numbers and units or explicit timing evidence on the selected paths. |
+| R22 | Verify the pinned tokenizer and ONNX model once per scorer. Compute the lead over a different terminal asset with bounded overlap credit above a semantic floor. Preserve grant and active-head checks around scoring and independent Neo4j verification. |
+| R23 | Permit a literal text citation to a named figure, table or image in the same edition. OCR a scan under a marker-only native layer without altering original bytes. Draft offline manifests, validate the entire projection, then require operator review. |
+| R24 | Include pure Python routing in the Lambda ZIP. Exercise an optional offline E5 search image and parallel review template. Preserve the original template. Compare v1, v2 and v3 on Stagecraft, Lumen and a frozen three-document Relay evaluation. |
+
+At k=3 require all negatives to abstain, all ambiguities clarified, no
+unwanted links, and exact source checks even on wrong hits. Target complete
+support on Stagecraft (10/10, 9/9), Lumen (12/12, at least 9/10) and at
+least 85% of supported Relay holdout requests. Include a supported duration
+and missing measurements. Count v1/v2 parity and disabled redirects separately.
+Use development cases only for calibration. Preserve the first observations
+and all misses. The prior corpora are regressions. Relay is project-authored,
+with themes and examples supplied in the brief, so cannot establish blind
+or real-world accuracy.

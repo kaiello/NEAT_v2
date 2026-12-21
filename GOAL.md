@@ -63,3 +63,13 @@ See [the bundle requirements](docs/spec.md#second-corpus).
 
 Use the [requirements](docs/spec.md) and [build cards](docs/build-plan.md)
 to evaluate proposed changes. Preserve prior evidence when those change.
+
+## Card 5c review
+
+Route requests using the active inventory and printed evidence. A mention
+of an event cannot establish its duration. Analyze compatible units, linked
+evidence, repeated targets and explicit exclusions before returning a source.
+Exercise a three-original [Relay](docs/spec.md#local-language-routing)
+edition with a scanned image under a native page marker. Keep the older
+selectors and their measurements for comparison. The optional search
+image runs the approved E5 model locally. No live inference or deployment.
