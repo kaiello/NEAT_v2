@@ -5,6 +5,20 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
+**[Card 6b draft](docs/acceptance.md#card-6b-review-results)**. The reader
+checks a measurement against one table row and distinguishes the entry's
+document from a linked figure's document. Both search modes correctly
+withheld all 60 new unsupported requests. These checks used visible
+synthetic examples. A fresh evaluation, native graph replay and offline
+image checks remain open.
+
+**[Card 6 baseline](docs/acceptance.md#card-6-results)**. Ask for an original
+figure, its printed caption or its continuation. The reader checks the
+requested details against the authorized edition. For contextual matches
+it can combine a local text search with E5. That revision's unseen project
+exercise recovered 9 of 13 supported requests, clarified all 3 ambiguous
+ones and withheld all 11 unsupported ones in each mode. **Handoff remains open.**
+
 **[Card 5e results](docs/acceptance.md#card-5e-results)** · The lexical
 and local E5 selectors each passed all 475 generated checks and 54 visible
 regression probes. They describe tested English patterns on synthetic
@@ -46,8 +60,7 @@ The CLI starts one loopback-only Neo4j Community instance per command.
 Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
-Run from the root of the local `review/semantic-evidence-v4` checkout.
-This revision is for local review.
+Run from the root of the Card 6 checkout. Use a local synthetic workspace.
 
 ```powershell
 python -m pip install --no-index --find-links "$env:NEAT_WHEELS" -r requirements.txt
@@ -62,6 +75,17 @@ Expect B23(J) on viewer pages 3–4, then 4–5, then 3–4. Pull angle resolves
 through `SEE_ALSO` to drag angle. Toe temper follows `REFERENCES` to the two
 B23(J) captions. `B16` gives three alternatives. `Explain B23(J)` abstains.
 Check the evidence array for the printed labels and exact wording.
+
+With the [local E5 files](#natural-language-lookup) prepared, try a request
+for both pages of one asset.
+
+```powershell
+python -B -m neat.demo query "Please retrieve both original pages of Figure B23(J)." --semantic --edition r1 --generation 1
+```
+
+Expect two verbatim captions in order, on physical pages 3 and 4 with
+printed labels B-1 and B-2. A correct locator lets a reader inspect the
+original. It does not establish what a graphic means.
 
 **Source links are authenticated route examples.** The CLI invokes Search and
 reopens every verified link through Source before printing the result.

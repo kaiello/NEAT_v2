@@ -3,6 +3,7 @@ from collections import defaultdict
 import math
 import re
 
+from . import intent
 from .core import require
 
 
@@ -10,11 +11,16 @@ LIMIT = 3
 EMPTY = ("abstained", [])
 BLOCK = re.compile(
     r"\b(?:why|interpret|explain|meaning|mean|describe|infer|predict|estimate|crop|panel|"
-    r"zoom|enlarge|neither|nor|never)\b|\bhow\s+(?!many\b|long\b)")
+    r"zoom|enlarge|neither|nor|never)\b|\bhow\s+(?!(?:many|long|deep|small|wide|high|heavy|tall|thick|far)\b)")
 NEGATION = re.compile(r"\b(?:not|rather than|instead of|excluding|except|without)\b")
 JOIN = re.compile(r"\s*(?:\band\b|\bversus\b|\bvs\.?(?=\s)|&)\s*")
+REVERSE = re.compile(r"\b(?:referenced|cited|linked) by\b")
 REDIRECT = re.compile(r"\b(?:point|refer|reference|link|send|lead)s?\b")
-DOCUMENT = re.compile(r"\b(from|in|within|to|into) (?=(?:the )?([a-z0-9-]+)\b)")
+DOCUMENT = re.compile(r"\b(from|in|within|to|into|of(?= the )) (?=(?:the )?([a-z0-9-]+)\b)")
+ENTRY_NOUN = r"(?: (?:entry|note|term|definition|instruction))?"
+SOFT_CLAUSE = re.compile(r"please|thanks|thank you|including (?:its |the )?(?:continuation|continued)")
+MISSING_SUFFIX = re.compile(r"\bwithout (?:a |an |the )?(?:letter|suffix|character|ending)\b")
+PAGE_HOST = re.compile(r"\bwhich pages? " + intent.HOST_VERB + r"\b")
 CODE = re.compile(r"(?<!\w)[a-z]+\d+[a-z0-9_()/-]*")
 MODALITY_TYPES = {
     "figure": "figure figures fig figs illustration illustrations drawing drawings diagram diagrams schematic schematics",
@@ -104,28 +110,34 @@ class Inventory:
         # A direction belongs to a particular endpoint. A scoped document
         # name such as "drawings" isn't itself an asset type restriction.
         sources, destinations, frames = set(), set(), set()
+        modalities = text
         for match in DOCUMENT.finditer(text):
             direction, slug = match.groups()
             if slug not in self.docs:
                 continue
             before = text[:match.start()].rstrip()
-            if direction == "in" and not before and "," in text:
-                frames.add(slug)  # A leading frame can name either endpoint.
-            elif direction == "from" or (direction == "in" and any(
-                    re.search(r"(?<![\w(-])" + re.escape(k) + r"$", before) for k in self.by_lower)):
+            if direction in ("in", "within") and not before and "," in text:
+                frames.add(slug)
+            elif direction == "from" or (direction in ("in", "within") and any(
+                    re.search(r"(?<![\w(-])" + re.escape(k) + ENTRY_NOUN + r"$", before)
+                    for k in self.by_lower)):
                 sources.add(slug)
+                # A source appositive is not a request for a definition
+                # at the endpoint. "Reference" remains a redirect verb.
+                if before.endswith(" definition"):
+                    modalities = modalities.replace(before, before.removesuffix(" definition"), 1)
             else:
                 destinations.add(slug)
-        if len(sources) > 1 or len(destinations) > 1:
+        if any(len(group) > 1 for group in (sources, destinations, frames)):
             return []
-        tokens = words(text) - sources - destinations - frames
+        tokens = words(modalities) - sources - destinations - frames
         # Context like "the glossary sends me to" identifies the source.
         types = {MODES[t] for t in tokens & MODES.keys()} | shared
         if REDIRECT.search(text) and "glossary" in tokens:
             types.discard("definition")
         if len(types) > 1:
             return []
-        destination = REDIRECT.search(text) or destinations
+        destination = REDIRECT.search(text) or REVERSE.search(text) or destinations
         pool = []
         for a in self.assets:
             node = self.chains[a["key"]][-1] if destination else a
@@ -142,12 +154,16 @@ class Inventory:
 
 
 NUMBER = r"(?<![\w.])(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
-TIME = r"(?:s|secs?|seconds?|mins?|minutes?|hr|hrs|hours?|ms|milliseconds?|days?|cycles?)"
+TIME_UNITS = (r"s|secs?|seconds?", r"ms|milliseconds?", r"mins?|minutes?",
+              r"hr|hrs|hours?", r"days?", r"cycles?")
+TIME = "(?:" + "|".join(TIME_UNITS) + ")"
+SCALES = {"celsius": r"°\s*c|degrees? (?:celsius|c)|celsius",
+          "fahrenheit": r"°\s*f|degrees? (?:fahrenheit|f)|fahrenheit", "kelvin": "kelvin"}
 LENGTH = r"mm|cm|m|km|inches|inch|feet|ft|(?:milli|centi|kilo)?met(?:re|er)s?"
 AMPS = r"(?:milli)?(?:amps?|amperes?)"
 UNITS = {
     "pressure": r"pa|kpa|mpa|bars?|psi|(?:kilo|mega)?pascals?",
-    "temperature": r"°[cf]|degrees?(?: [cf])?|kelvin|celsius|fahrenheit",
+    "temperature": "|".join(SCALES.values()),
     "torque": r"n[ .·-]?m|newton[ -]met(?:re|er)s?",
     "voltage": r"mv|v|kv|(?:milli|kilo)?volts?", "current": "ma|a|" + AMPS,
     "wattage": r"mw|w|kw|(?:milli|kilo)?watts?",
@@ -217,6 +233,10 @@ def count_support(text, chain):
                 line = CODE.sub("", line)
                 if re.search(NUMBER, line):
                     rows.append(({singular(w) for w in words(line)}, asset["kind"]))
+    groups = intent.group_labels(text)
+    if groups:
+        labels = {w for g in groups for w in g.split()}
+        rows = [(row, kind) for row, kind in rows if labels <= row]
     # An unspecified or collective count still needs a numbered table.
     for subject in list(count_subjects(text, chain)) or [set()]:
         if subject <= COLLECTIVE:
@@ -239,8 +259,32 @@ def electrical(text):
     return re.search(r"\b(?:current|amperage|" + AMPS + r")\b|\bin ma\b|\bin a$", stripped)
 
 
+# A requested unit is verified against the original row by _supports.
+# Do not also require its spelled-out form when the row uses a symbol.
+IN_UNITS = "|".join([TIME, *(v for k, v in UNITS.items() if k != "current"), "ma|" + AMPS])
+UNIT_REQUEST = re.compile(r"\b(?:how many|in) (?:" + IN_UNITS + r")\b|\bin a$")
+ROW_FIELDS = {"voltage", "wattage", "pressure", "temperature", "torque", "weight", "mass"}
+
+
+def _requested(text, attr, units):
+    if attr == "current":
+        return electrical(text)
+    return re.search(r"\b(?:" + DIMENSION.get(attr, attr) + r")\b"
+                     r"|\bin (?:" + units + r")\b", text)
+
+
 def supports(text, chain):
     """Require compatible dimensions on the selected evidence, not elsewhere."""
+    if chain[-1]["kind"] == "table" and (
+            intent.METRIC.search(text) or intent.MEASURE.search(text) or intent.THRESHOLD.search(text)
+            or re.search(r"\b(?:duration|elapsed time|how long)\b", text) or UNIT_REQUEST.search(text)
+            or any(_requested(text, attr, units) for attr, units in UNITS.items())):
+        fields = ROW_FIELDS | {"current", "amperage"} if electrical(text) else ROW_FIELDS
+        return intent.table_evidence(text, chain, _supports, UNIT_REQUEST, fields)
+    return _supports(text, chain)
+
+
+def _supports(text, chain):
     original = "\n".join(p["quote"] for a in chain for p in a["parts"])
     body = original.lower()
 
@@ -258,39 +302,52 @@ def supports(text, chain):
     # A count of cycles is not an elapsed time. A request naming a unit
     # must not fall back to an arbitrary count (including a figure ID).
     explicit = False
-    for units in (r"s|secs?|seconds?", r"ms|milliseconds?", r"mins?|minutes?",
-                  r"hr|hrs|hours?", r"days?", r"cycles?", *UNITS.values()):
+    for units in (*TIME_UNITS, *UNITS.values()):
+        if units in TIME_UNITS and re.search(r"\bin (?:" + units + r")\b", text) and not measured(units):
+            return False
         if re.search(r"\bhow many (?:" + units + r")\b", text):
             explicit = True
             if not measured(units):
                 return False
     duration = (re.search(r"\bhow many " + TIME + r"\b", text)
-                or re.search(r"\bhow long\b.*\b(?:take|wait|before|after|cycle|delay|last)\b", text)
+                or re.search(r"\bhow long\b.*\b(?:takes?|wait|before|after|cycle|delay|lasts?|"
+                             r"interval|hold|period|pause|timeout|session|phase|shift)\b", text)
                 or re.search(r"\b(?:duration|elapsed time)\b", text))
     if duration and not measured(TIME):
         return False
     if not duration and "how long" in text and not measured(LENGTH):
         return False
+    # Do not satisfy an explicit scale with a different one or a bare angle.
+    for scale, forms in SCALES.items():
+        if re.search(r"\b" + scale + r"\b", text) and not measured(forms):
+            return False
     for attr, units in UNITS.items():
-        if attr == "current":
-            requested = electrical(text)
-        else:
-            requested = re.search(r"\b(?:" + DIMENSION.get(attr, attr) + r")\b"
-                                  r"|\bin (?:" + units + r")\b", text)
-        if requested and not measured(units):
+        if _requested(text, attr, units) and not measured(units):
             if attr != "cost|price|fee" or not re.search(r"[$€]\s*\d+", body):
                 return False
+    dimension = intent.MEASURE.search(text)
+    if dimension and not measured(UNITS["weight|mass"] if dimension[1] == "heavy" else LENGTH):
+        return False
+    counted = intent.count_object(text, body.splitlines())
+    if counted is not None:
+        return counted
+    if text.endswith(" called") and re.search(r"\ba count of\b", text):
+        return "count" in words(body)
     if not duration and not explicit and COUNT_INTENT.search(text):
         return count_support(text, chain)
     return True
 
 
 def ranked(text, pool, inventory, ranker):
-    tokens = concepts(text)
+    normalized = PAGE_HOST.sub("which", text)
+    tokens = concepts(normalized)
     if not tokens or not pool:
         return []
     quotes = [quote(a) for a in pool]
     scores = ranker(text, quotes) if ranker else [0.] * len(pool)
+    # "in volts" can be printed as "V". Rank the named table subject,
+    # then require the unit on that subject's row in supports().
+    table_tokens = concepts(UNIT_REQUEST.sub(" ", normalized)) or tokens
     require(isinstance(scores, (list, tuple)) and len(scores) == len(pool)
             and all(type(s) in (int, float) and math.isfinite(s) and -1 <= s <= 1 for s in scores))
     # An explicit noun can match both an inventory head and the printed
@@ -303,8 +360,9 @@ def ranked(text, pool, inventory, ranker):
     lexical, hybrid = [], []
     for a, q, score in zip(pool, quotes, scores):
         key = a["key"]
-        overlap = len(tokens & concepts(q.lower()))
-        if overlap == len(tokens) or (overlap >= 2 and overlap * 3 >= len(tokens) * 2):
+        terms = table_tokens if a["kind"] == "table" else tokens
+        overlap = len(terms & concepts(q.lower()))
+        if overlap == len(terms) or (overlap >= 2 and overlap * 3 >= len(terms) * 2):
             lexical.append((-overlap, -score, key, "hybrid" if score >= .8 else "lexical"))
         if head and named == [key] and head[1] in words(q):
             overlap += 1
@@ -325,9 +383,9 @@ def ranked(text, pool, inventory, ranker):
 
 
 def unique_cue(tokens, family):
-    owners = {a["key"]: concepts(quote(a).lower()) for a in family}
+    owners = {a["key"]: {singular(t) for t in concepts(quote(a).lower())} for a in family}
     keys = set()
-    for token in tokens:
+    for token in {singular(t) for t in tokens}:
         have = [k for k, content in owners.items() if token in content]
         if len(have) == 1:
             keys.add(have[0])
@@ -367,6 +425,13 @@ def contrast(text, inv, marker):
     if (first not in pool or second not in inv.pool(negative, set())
             or first["kind"] != second["kind"] or "see" in first or "see" in second):
         return EMPTY
+    # A scoped exclusion cannot discard a second request about a visual.
+    if first["kind"] in ("image", "figure", "table") and tail.strip(" .,?!;"):
+        return EMPTY
+    for part, asset in ((positive, first), (negative, second)):
+        if CODE.search(part) and asset["kind"] in ("figure", "image"):
+            if not intent.visual_match(part, [asset], MODES.keys(), inv.docs):
+                return EMPTY
     if not supports(text, inv.chains[a]):
         return EMPTY
     return ("sources", [(a, "reference")]) if left else ("candidates", [(a, "lexical")])
@@ -412,7 +477,11 @@ def clauses(text, inv):
         if all(len(inv.mentions(p)) == 1 for p in pieces):
             return pieces, True
         if any(CODE.search(p) for p in pieces):
-            return [], True
+            # Preserve the whole clause for modifier and continuation checks.
+            targets = [p for p in pieces if CODE.search(p) or inv.mentions(p)]
+            if (len(targets) != 1 or JOIN.search(text)
+                    or any(not SOFT_CLAUSE.fullmatch(p) for p in pieces if p not in targets)):
+                return [], True
     parts = JOIN.split(text)
     strict = bool(re.search(r"\b(?:compare|versus|vs|between)\b", text))
     if len(parts) > LIMIT or any(not p.strip(" ,") for p in parts):
@@ -436,17 +505,40 @@ def clauses(text, inv):
 def select(question, assets, ranker):
     """Plan the bounded request, then score only eligible pools. Emit no prose."""
     text = normalize(question).rstrip(".?!")
-    if BLOCK.search(text) or not assets:
+    if not assets:
         return EMPTY
     owners = set(re.findall(r"([a-z0-9]+)['’]s\b", question.lower()))
     inv = Inventory(assets)
+    if "mean" in text:
+        # Strip a recognized outer scope only for parsing the definition.
+        # The original request still determines document eligibility.
+        scoped = text
+        for doc in sorted(inv.docs):
+            location = r"(?:in|within|from) (?:the )?" + re.escape(doc)
+            scoped = re.sub(r"^" + location + r",\s*|\s+" + location + r"(?=\s+mean$|$)", "", scoped)
+        meaning = intent.MEANING.fullmatch(scoped)
+        if meaning:
+            term = inv.by_lower.get(meaning[1].strip("\"'"))
+            if (term and term in inv.pool(text, set())
+                    and all(a["kind"] == "definition" for a in inv.chains[term["key"]])):
+                return "sources", [(term["key"], "reference")]
+            return EMPTY
+    if BLOCK.search(text):
+        return EMPTY
     spans = list(CODE.finditer(text))
     codes = [m[0] for m in spans]
     if any(m.start() and text[m.start()-1] in "-/(" for m in spans):
         return EMPTY
+    if intent.VISUAL_QUESTION.search(text) and (codes or words(text) & MODES.keys()):
+        return EMPTY
     unknown = [c for c in codes if c not in inv.by_lower]
     if unknown:
-        if (len(codes) == 1 and literal(text, codes[0]) and not NEGATION.search(text)
+        field = re.search(r"\bwhat (?:is the )?([a-z]+)", text)
+        if (field and field[1] not in MODES and not intent.PAGE.fullmatch(field[1])
+                and field[1] not in ("is", "are", "does")):
+            return EMPTY
+        if (len(codes) == 1 and literal(text, codes[0])
+                and not NEGATION.search(MISSING_SUFFIX.sub("", text))
                 and not inv.mentions(text)):
             names = sorted(k for k in inv.prefix[codes[0]] if inv.by_key[k] in inv.pool(text, set()))
             if 2 <= len(names) <= LIMIT:
@@ -464,6 +556,20 @@ def select(question, assets, ranker):
     markers = list(NEGATION.finditer(text))
     if markers:
         return contrast(text, inv, markers[0]) if len(markers) == 1 else EMPTY
+    # A printed ID is resolved per clause, including on comparisons and lists.
+    # Do not let an early contextual lookup bypass the per-asset detail check.
+    visual = any(inv.by_lower[c]["kind"] in ("figure", "image") for c in codes)
+    linked = any(len(inv.chains[k]) > 1 and inv.chains[k][-1]["kind"] in ("figure", "image", "table")
+                 for k in inv.mentions(text))
+    page_lookup = (codes or linked) and intent.PAGE.search(text)
+    navigation = bool(visual or page_lookup or REVERSE.search(text) or (linked and REDIRECT.search(text)))
+    if navigation:
+        if len(codes) > 1 and intent.PAIR.search(text):
+            return EMPTY
+        text = intent.page_request(text)
+    contextual = None if navigation else intent.resolve(text, inv, ranker, supports, codes)
+    if contextual is not None:
+        return contextual
     # A leading document frame is shared context, not a comma-list item.
     prefix, comma, rest = text.partition(",")
     frame = DOCUMENT.match(prefix)
@@ -488,8 +594,17 @@ def select(question, assets, ranker):
             key = literal_keys[0]
             if inv.by_key[key] not in pool:
                 return EMPTY
+            target = inv.chains[key][-1]
+            if REVERSE.search(piece) and len(inv.chains[key]) < 2:
+                return EMPTY
+            if navigation and (target["kind"] in ("figure", "image") or intent.PAGE.search(piece)):
+                if not intent.visual_match(piece, inv.chains[key], MODES.keys(), inv.docs):
+                    return EMPTY
+                piece = re.sub(r"\bpages? numbers?\b", "page", piece)
             choices = [(key, "reference")]
         else:
+            if navigation:
+                return EMPTY
             result = component(piece, pool, inv, owners)
             # An interrogative noun alone is not a verified entity.
             # Keep the complete eligible pool for lexical and E5 scoring.

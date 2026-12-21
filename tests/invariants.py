@@ -105,6 +105,36 @@ def _generate(scope, matrix):
                 yield from _locations(scope, key, docs[key], docs[target], kind, set(docs.values()))
 
 
+def safety_cases():
+    """R45. Independent extension so the original R31 sample and digest stay fixed."""
+    checks = []
+    for field, subject, at, table in (
+            ("temperature", "tray", "at midday", "T9"),
+            ("proof cycle duration", "plant", "", "T8")):
+        for modifier in ("ceramic", "central", "copper", "harbor", "temporary"):
+            for metric in ("", "highest "):
+                for code in ("", f" in {table}"):
+                    name = f"{modifier} {subject}"
+                    q = " ".join(f"What is the {metric}{field} of the {name} {at}{code}?".split())
+                    checks.append(Case("context", "TABLE_PROP_NEG", q, ()))
+    for noun in ("entry", "note", "term", "instruction", "definition"):
+        for prep in ("in", "within"):
+            q = f"Which figure does the cabinet plan {noun} {prep} the plates point to?"
+            checks.append(Case("navigation", "NAV_SCOPE", q, ()))
+    for verb in ("carry", "contain", "hold", "have", "include"):
+        for key in ("Z7A", "Z7B"):
+            q = f"Which pages of the ledger {verb} Figure {key}?"
+            checks.append(Case("navigation", "NAV_SCOPE", q, ()))
+    return tuple(sorted(checks))
+
+
+def safety_score(ranker):
+    from tests.test_context import INVENTORY
+    from tests.test_navigation import ASSETS
+
+    return score(safety_cases(), {"context": INVENTORY, "navigation": ASSETS}, ranker)
+
+
 def cases():
     """Return a deterministic tuple. An empty expected tuple means strict abstention."""
     items = tuple(sorted(c for scope, matrix in MATRICES.items() for c in _generate(scope, matrix)))
@@ -167,7 +197,11 @@ def main():
     inventories = projections()
     report = dict(total=len(items), sha256=digest(items), lexical=score(items, inventories, None),
                   e5=score(items, inventories, ranker))
+    report["safety"] = {"lexical": safety_score(None), "e5": safety_score(ranker)}
     print(json.dumps(report, sort_keys=True, separators=(",", ":")))
+
+    if any(group["misses"] for groups in report["safety"].values() for group in groups.values()):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

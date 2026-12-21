@@ -5,7 +5,6 @@ from dataclasses import replace
 from hashlib import sha256
 from functools import lru_cache
 import json
-from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import handlers
@@ -96,7 +95,7 @@ def smoke(rt, first):
 @lru_cache(maxsize=1)
 def _semantic():
     from .rank import scorer
-    return scorer(Path("out/models"))
+    return scorer()
 
 
 def semantic_rank(question, documents):

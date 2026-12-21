@@ -96,3 +96,39 @@ holdout only.
 A separate, later docs-only step may record the unchanged verifier reports
 once per lane on an externally authored sealed pack. Any misses inform
 a subsequent card. No sealed input is needed for these three commits.
+
+## Card 6
+
+1. Preserve the post-freeze scores and contested labels. Freeze visible
+   examples and a separate project set before changing contextual
+   retrieval. Compare lexical search and local E5 on the same inventory.
+2. Check original-page navigation and abstention independently. Test
+   both explicit identifiers and linked figures, qualifiers, ordered
+   continuations and unsupported requests. Preserve the initial comparison
+   before further development. Use a separate synthetic set for R41.
+3. Review the [results](acceptance.md#card-6-results) against
+   [R33-R41](spec.md#card-6-contextual-evidence). Keep sealed materials
+   and detailed receipts local. The draft contains the reader, synthetic
+   development tests and aggregate scores.
+
+Outstanding work includes human adjudication, fresh examples for missed
+navigation requests, a new evaluation after the next freeze, a complete
+cold build and an uncoached operator trial. Do not tune against measured
+holdout cases. Console approval is separate.
+
+## Card 6b
+
+1. Keep the original 475 cases and their graph sample unchanged. Freeze
+   40 additional table-property negatives and 20 navigation scope negatives.
+   On the unchanged e9a4a6d selector, both lexical and local E5 modes
+   correctly withheld 10/40 and 14/20 respectively. The other 36 responses
+   per mode were unsupported. The extension digest is
+   `f0824982dcc5cef45ebd12a40750de565d76bfe26335ae3a9a712382f08672fb`.
+2. Enforce the row and document checks on contextual and direct paths.
+   Verify both modes, Neo4j, reader ZIP and offline images before release.
+3. Freeze code before collecting a separately authored 30-36 case pack
+   with three or four synthetic originals, a stamped scan and a continuation.
+   Record one run per mode. Keep prior scores and disputed labels intact.
+   Require all negatives and clarifications, zero extra links and at least
+   90% E5 support for review consideration. Any missed requirement fails
+   handoff. A human decision on contested labels is still required.

@@ -88,7 +88,7 @@ class LocalE5(unittest.TestCase):
         import docling_parse.pdf_parser  # noqa: F401
 
         with patch.object(e5, "urlopen", side_effect=AssertionError("offline only")):
-            scores = e5.rank("Green signal", ["Green signal", "Shipping boxes."], Path("out/models"))
+            scores = e5.rank("Green signal", ["Green signal", "Shipping boxes."], e5.model_dir())
         self.assertGreater(scores[0], scores[1])
 
     def test_local_cpu_paraphrase_with_no_shared_words(self):
@@ -97,8 +97,23 @@ class LocalE5(unittest.TestCase):
         # Exercise padding and a partial second batch with the same answer.
         quotes.extend([quotes[0]] * 6 + [quotes[1]])
         with patch.object(e5, "urlopen", side_effect=AssertionError("offline only")):
-            scores = e5.rank(query, quotes, Path("out/models"))
+            scores = e5.rank(query, quotes, e5.model_dir())
         self.assertEqual(len(scores), len(quotes))
         self.assertTrue(all(math.isfinite(s) and -1 <= s <= 1 for s in scores))
         self.assertGreater(scores[1], scores[0])
         self.assertAlmostEqual(scores[1], scores[-1], places=5)
+
+
+class LocalDirectory(unittest.TestCase):
+    def test_explicit_cache_and_default(self):
+        for setting in ("", "shared"):
+            with self.subTest(shared=bool(setting)), patch.dict(os.environ, NEAT_MODEL_DIR=setting), \
+                    patch.object(e5, "_read", return_value=b"test") as read, patch.object(e5, "_runner"), \
+                    patch.dict(e5.sys.modules, onnxruntime=None):
+                e5.scorer()
+                root = Path(setting or "out/models")
+                self.assertEqual([op.args[0] for op in read.call_args_list],
+                                 [root / "tokenizer.json", root / "model.onnx"])
+                read.reset_mock()
+                e5.scorer(Path("override"))
+                self.assertEqual(read.call_args.args[0], Path("override/model.onnx"))

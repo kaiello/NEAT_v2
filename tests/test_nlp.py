@@ -281,3 +281,20 @@ class Paraphrase(unittest.TestCase):
                 self.assertEqual(nlp.select(q, inventory, None), expected, q)
         self.assertTrue(nlp.select("Count in W9?", inventory, None)[1])
         self.assertEqual(nlp.select("What is the current supplied by brake interval?", POOL, None), EMPTY)
+
+
+class TemporalAndPlural(unittest.TestCase):
+    def test_temporal_interval(self):
+        self.assertEqual(nlp.select("How long is the brake interval?", POOL, None),
+                         ("sources", [("brake interval", "reference")]))
+        self.assertEqual(nlp.select("How long is the north gate?", POOL, None), EMPTY)
+
+    def test_singular_cue_for_printed_plural(self):
+        self.assertEqual(nlp.select("Which gate has a cedar board?", POOL, None),
+                         ("candidates", [("north gate", "lexical")]))
+        self.assertEqual(nlp.select("Which gate has a board?", POOL, None),
+                         ("candidates", [("north gate", "lexical")]))
+        self.assertEqual(nlp.unique_cue({"panel"}, POOL[1:3]), "south gate")
+        # Singular panel requests remain outside the image-routing contract.
+        self.assertEqual(nlp.select("Which gate has a panel?", POOL, None), EMPTY)
+        self.assertEqual(nlp.select("Show the gate", POOL, None), ("ambiguous", ["north gate", "south gate"]))
