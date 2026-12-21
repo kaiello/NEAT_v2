@@ -113,7 +113,10 @@ def select(question, assets, ranker):
         # Keep v1 coordinated natural-language clauses. A comma-only list
         # must consist entirely of bounded literal lookups.
         text = re.sub(r",\s+and\b", " and", text)
-        if "," in text:
+        # The comma list grammar is A, B[, C] or A, B and C. Once a
+        # conjunction has joined the clauses, keep any trailing punctuation
+        # in the original clause so its content and IDs are still validated.
+        if "," in text and not JOIN.search(text.partition(",")[0]):
             parts = re.split(r"\s*,\s*|\s+and\s+", text)
             if not 2 <= len(parts) <= base.LIMIT or not all(parts):
                 return EMPTY

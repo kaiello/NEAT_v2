@@ -56,6 +56,16 @@ class Facets(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(select(text, POOL, rank), EMPTY)
 
+    def test_trailing_punctuation_does_not_open_a_new_list(self):
+        # A comma after the last coordinated clause can introduce an adjunct.
+        # Preserve the original natural-language lookup without losing hard IDs.
+        for query in ("Show cedar boards and slate panels, please.",
+                      "Show cedar boards versus slate panels, please."):
+            self.assertEqual(select(query, POOL, None), ("candidates", [
+                ("north gate", "lexical"), ("south gate", "lexical")]))
+        for query in ("compare L5A and W9, L5X", "show cedar boards and slate panels, L5X"):
+            self.assertEqual(select(query, POOL, None), EMPTY)
+
     def test_list_intent_keeps_semantic_thresholds_and_kind(self):
         for best, second in [(.79, .5), (.85, .84)]:
             self.assertEqual(select("find the list of equipment", POOL,
