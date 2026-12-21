@@ -1340,3 +1340,41 @@ python -B tools/verify_handoff.py --pack out/operator --models out/models
 Do not change the frozen reader after seeing results. Any unmet positive,
 unwanted link or failed safety check fails handoff. The review threshold
 and handoff decision are separate.
+
+## Card 6b review follow-up
+
+The previous reader and its results above stay frozen. This follow-up
+addresses [row wording and worktree replay](spec.md#r42-r45-row-wording-and-worktree-replay).
+The new [development tests](../tests/test_context.py) check a named row
+with and without table IDs, printed symbols, spatial axes, counts, units
+of time, temperature scales and a document qualifier before "mean".
+These are reviewed regression cases. No fresh evaluation was scored.
+
+| Selector checks on 51 question and inventory combinations | Lexical | Local E5 |
+| --- | ---: | ---: |
+| Previous reader at `f3bef397a15a73527b5b194d51a0cfae09ebecf5` | 33/51 | 33/51 |
+| Updated reader | 51/51 | 51/51 |
+
+In each mode the older reader missed 16 supported cases and returned
+evidence for two unsupported requests for seconds. The update recovered
+all 18 supported cases and withheld all 33 negatives. The evidence must
+still name the requested row and a compatible measurement. A generic
+dimensions heading cannot supply a missing length or width. An unqualified
+angle in degrees cannot establish temperature.
+
+The frozen four public matrices retained 108/135 lexical and 135/135 E5
+on freshly extracted synthetic PDFs. Both modes preserved all 38 negative
+abstentions and 14 clarifications. The 475 generated checks, 54 review
+probes and 60 safety cases passed in each mode. The context and navigation
+checks also passed 42/42 and 53/53 respectively. These are selector results.
+
+The local session could read Git objects but could not update the checkout.
+We compiled and tested the candidate in memory on Windows with CPython
+3.12.7, local E5, native extraction and OCR. We verified the shared cache
+and used the pinned dependency archive to reproduce the preceding ZIP.
+The new in-memory ZIP digest was
+`761ab52901135e93e2c3bc4ba927d7011656651b6a6ae776b7ecc7a13a3af429`.
+A persisted build and package rehearsal remain pending. The Podman endpoint
+was unreachable. Run the public checks above on the updated reader before
+opening any separately sealed pack. Neither independent acceptance nor
+release readiness has been established.

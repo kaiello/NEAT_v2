@@ -186,3 +186,18 @@ Compare both modes and record every miss. No release on a failed gate.
 | R43 | Distinguish the named entry's document from the endpoint of a redirect. Enforce document scope for definitions, page locations, alternatives and source-qualified redirects. |
 | R44 | Permit polite clauses, explicit continuation requests, verbatim captions, suffix clarification, temporal intervals and plural sibling cues. Withhold malformed lists, unsupported modifiers and absent continuations. |
 | R45 | Freeze deterministic TABLE_PROP_NEG and NAV_SCOPE checks before changing the reader. Require both modes to withhold all generated negatives. After freezing the implementation, evaluate a separate synthetic pack once per mode. Record support, clarification, abstention, extra links and revocation separately. Never promote a failed handoff on partial coverage. |
+
+### R42-R45 row wording and worktree replay
+
+A compatible unit may establish a non-spatial dimension on the same
+numbered row. Preserve named subjects, materials, ordered group labels,
+time and location qualifiers, and the distinction between spatial axes
+even when the units coincide. Wording such as "listed for" and supported
+verb inflections must not require a second copy of the same fact. A
+mid-clause definition qualifier still restricts the source document.
+
+For a local replay the configured model directory must reach the demo,
+the opt-in tests and the E5 verifier process. Verify the pinned files
+before testing. A blocked run may identify its stage and error class only,
+without child diagnostics or operator inputs. Keep the sealed evaluation
+closed until the public checks pass.

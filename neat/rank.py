@@ -116,10 +116,17 @@ def _texts(question: str, quotes: list[str]) -> list[str]:
     return ["query: " + question, *("passage: " + quote for quote in quotes)]
 
 
-def scorer(folder: Path = Path("out/models")):
+def model_dir() -> Path:
+    """Local read location only. Explicit setup never downloads to this override."""
+    return Path(os.environ.get("NEAT_MODEL_DIR") or "out/models")
+
+
+def scorer(folder: Path | None = None):
     """Verify the pinned pair once. Call only on freshly authorized passages."""
     if sys.platform == "win32" and "docling_parse" in sys.modules and "onnxruntime" not in sys.modules:
         raise RuntimeError("initialize the reusable E5 scorer before Docling on Windows")
+    if folder is None:
+        folder = model_dir()
     run = _runner(_read(folder / "tokenizer.json"), _read(folder / "model.onnx"))
 
     def score(question: str, quotes: list[str]) -> list[float]:

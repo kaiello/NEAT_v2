@@ -12,7 +12,7 @@ import export_kit as kit
 from cold_replay import PACKAGE_CHECKS
 from export_kit import require
 
-BASE = "f3bef397a15a73527b5b194d51a0cfae09ebecf5"
+BASE = "6a5a04d729b772b2169190e532bc1f68df39db7f"
 LANES = ("v3_lexical", "v3_e5")
 # Support, lexical minimum, negatives, clarifications. E5 must recover all support.
 FROZEN = {
@@ -67,6 +67,11 @@ def regression(stats):
                     summary[lane] = {k: row[k] for k in ("strict", "links", "clarified", "abstained")}
 
 
+def models_dir():
+    value = os.getenv("NEAT_MODEL_DIR")
+    return kit.checked(Path(value) if value else kit.OUT / "models", True)
+
+
 def public_checks(stats):
     stats["stage"] = "checkout"
     require(sys.version_info[:2] == (3, 12) and Path.cwd().resolve() == kit.ROOT.resolve())
@@ -76,13 +81,15 @@ def public_checks(stats):
             "Containerfile", ".containerignore", "requirements*.txt",
             ":(exclude)tools/check_card6b.py", ":(exclude)tests/test_card6b.py")
     stats["stage"] = "reader"
-    base = Path(os.environ["NEAT_READER_BASE"])
+    base = kit.checked(Path(os.environ["NEAT_READER_BASE"]))
     reader = kit.checked(kit.OUT / "reader.zip")
     require(kit.digest(base) == kit.BASE)
     kit.check_reader(base, reader)
     stats["reader_sha256"] = kit.digest(reader)
+    stats["stage"] = "models"
+    models = models_dir()
     for name, pin in kit.MODELS.items():
-        require(kit.digest(kit.OUT / "models" / name) == pin)
+        require(kit.digest(models / name) == pin)
     stats["stage"] = "images"
     images = {role: kit.inspect(role) for role in kit.ROLES}
     require(images["ingest"] != images["search"])
@@ -124,7 +131,7 @@ def reserve(pack, inputs):
 
 
 def run_lane(folder, pack, lane):
-    args = ["--models", str(kit.OUT / "models")] if lane == "v3_e5" else []
+    args = ["--models", str(models_dir())] if lane == "v3_e5" else []
     # Keep even an incomplete receipt private. Never retry an interrupted lane.
     with (folder / (lane + ".json")).open("xb") as receipt:
         run = python("tools/verify_handoff.py", "--pack", str(pack), *args)
@@ -197,9 +204,12 @@ def main(argv=None):
         else:
             result = "passed" if paired(args.pack, inputs, stats) else "misses"
         stats.update(stage="done", result=result)
-    except Exception:
-        # No child diagnostics, paths, questions or evidence in console output.
-        stats["result"] = "blocked"
+    except Exception as exc:
+        # Never echo child diagnostics or user-controlled exception names.
+        known = (ValueError, KeyError, TypeError, OSError, PermissionError, FileNotFoundError,
+                 FileExistsError, RuntimeError, ImportError, ModuleNotFoundError, json.JSONDecodeError,
+                 subprocess.CalledProcessError, subprocess.TimeoutExpired)
+        stats.update(result="blocked", error=type(exc).__name__ if type(exc) in known else "Exception")
     print(json.dumps(stats, sort_keys=True))
     return {"blocked": 2, "misses": 1}.get(stats["result"], 0)
 

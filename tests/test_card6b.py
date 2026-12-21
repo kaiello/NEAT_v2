@@ -2,10 +2,11 @@
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import json
+import os
 from subprocess import CompletedProcess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 spec = spec_from_file_location("check_card6b", TOOLS / "check_card6b.py")
@@ -73,8 +74,37 @@ class PublicChecks(unittest.TestCase):
                 patch.object(gate, "paired") as paired, patch("builtins.print") as output:
             self.assertEqual(gate.main(args), 2)
         paired.assert_not_called()
+        self.assertEqual(json.loads(output.call_args.args[0])["error"], "ValueError")
         self.assertNotIn("private", str(output.call_args))
         self.assertNotIn("unopened", str(output.call_args))
+
+    def test_unknown_error_classes_cannot_expose_input(self):
+        with patch.object(gate, "public_checks", side_effect=type("private", (Exception,), {})()), \
+                patch("builtins.print") as output:
+            self.assertEqual(gate.main([]), 2)
+        self.assertEqual(json.loads(output.call_args.args[0])["error"], "Exception")
+        self.assertNotIn("private", str(output.call_args))
+
+    def test_worktree_model_override_and_default_are_checked(self):
+        for value, expected in (("", gate.kit.OUT / "models"), ("shared", Path("shared"))):
+            with self.subTest(value=value), patch.dict(os.environ, NEAT_MODEL_DIR=value), \
+                    patch.object(gate.kit, "checked", return_value=expected) as checked:
+                self.assertEqual(gate.models_dir(), expected)
+                checked.assert_called_once_with(expected, True)
+        with patch.dict(os.environ, NEAT_MODEL_DIR="missing"), \
+                patch.object(gate.kit, "checked", side_effect=ValueError), self.assertRaises(ValueError):
+            gate.models_dir()
+
+    def test_only_semantic_lane_uses_verified_model_override(self):
+        result = CompletedProcess([], 0, stdout=b"{}", stderr=b"")
+        with patch.object(gate, "models_dir", return_value=Path("shared")) as models, \
+                patch.object(gate, "python", return_value=result) as child, \
+                patch.object(Path, "open", mock_open()):
+            for lane in gate.LANES:
+                gate.run_lane(Path("unused"), Path("example"), lane)
+        models.assert_called_once_with()
+        prefix = ("tools/verify_handoff.py", "--pack", "example")
+        self.assertEqual([c.args for c in child.call_args_list], [prefix, (*prefix, "--models", "shared")])
 
     def test_requires_seals_and_exact_options_before_public_checks(self):
         with patch.object(gate, "public_checks") as checks, patch("builtins.print"):
