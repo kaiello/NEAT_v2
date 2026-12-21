@@ -96,9 +96,39 @@ documents, figures or answers belong in this repository. Native text and
 OCR follow the public [Docling](https://github.com/docling-project/docling-parse)
 and [Tesseract](https://github.com/tesseract-ocr/tesseract) interfaces.
 
+## Evidence selection
+
+The unit of authorization is the entire active edition. Readers first
+pass the scope, edition, generation and grant checks. Exact matches retain
+priority. The [selector](../neat/discovery.py) can identify literal terms in
+a bounded lookup phrase and split up to three references joined with
+`and`, `&`, `vs` or `versus`. Kind constraints restrict each clause.
+An explicit destination request must agree with a declared relation.
+Missing identifiers, prohibited interpretation or crop requests, and
+unresolved comparison clauses do not produce a comparison.
+
+For related retrieval, tokenize English letters and digits, remove lookup
+words and compare the remaining distinct tokens to the approved quotes.
+Require complete coverage or at least two matches covering two thirds of
+the content words. Return only the strongest overlap, at most three seeds.
+With local E5 enabled, cosine breaks ties before stable key order. Without
+a qualifying lexical match, require at least two query tokens, cosine
+of at least 0.80 and a lead of 0.03 over any runner-up. These thresholds
+were selected on the synthetic development exercise. They are neither
+calibrated probabilities nor a general answerability test.
+
+Only a known key advances to graph resolution. Recheck authorization
+before and after each model invocation, reopen the same immutable original
+and extraction, and require exact graph path equality for every seed.
+A bad second path invalidates the whole result. Deduplicate evidence IDs
+in first-hop order. Recheck the head before returning. The source handler
+independently checks the active pin and full-source grant on every request.
+A future partial-document access policy would require filtering both
+rankers and graph hops at the finer boundary before truncating the result.
+
 ## Model boundary
 
-The deployed path performs deterministic lookup. In local comparisons the
+The Lambda package performs deterministic lookup. In local semantic mode the
 ranker sees only eligible strings and returns one score per candidate.
 An approved routing experiment may propose a literal subject. Search can
 accept that term only when it consumes the full lookup question. Other

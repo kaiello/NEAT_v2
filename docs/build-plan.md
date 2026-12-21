@@ -12,6 +12,7 @@ first implementation. Keep fixture truth independent of returned answers.
 | 3 | Add term, exact ID, caption and OCR search with bounded explicit traversal. | Ordered supports, partial views and ambiguous families remain distinct. Compare graph-on and graph-off on identical questions. |
 | 4 | Exercise both read handlers against local storage and role changes. | No evidence or bytes after denial, stale pin or unauthorized direct or range request. |
 | 5 | Assemble the Lambda packages and inspect the template locally. | Record executed checks and limitations. Stop for [console review](aws-console-checklist.md). |
+| 5a | Local semantic expansion under [R13–R16](spec.md#semantic-retrieval). | Freeze questions before calibration. Report coverage, source checks, abstentions and misses separately. |
 | 6 | Future owner-approved pilot and independent handoff. | Separate decision, tested identity boundary, monitored rollback and independently supplied truth. |
 
 ## Decisions

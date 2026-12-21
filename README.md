@@ -1,8 +1,9 @@
 # NEAT_v2
 
-Find an exact definition, table or figure and open the authorized original PDF
-at the verified physical page. The [goal](GOAL.md) links each delivery gate to
-a decision. Start with the synthetic pilot.
+Ask about the manual in everyday language, look up a specific asset, or
+compare the cited passages for several terms. Read the source wording and
+open the authorized original PDF at the verified physical page.
+The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
 | Need | Entry point |
 | --- | --- |
@@ -27,9 +28,10 @@ The CLI starts one loopback-only Neo4j Community instance per command.
 Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
+Run from the root of the local `review/semantic-evidence-v1` checkout.
+The expansion is under local review and is absent from public main.
+
 ```sh
-git clone https://github.com/kaiello/NEAT_v2.git
-cd NEAT_v2
 python -m pip install -r requirements.txt
 python -B -m neat.demo smoke
 python -B -m neat.demo query "What is pull angle?"
@@ -49,6 +51,29 @@ It supplies a local synthetic identity. It does not run a web server.
 The temporary state disappears on exit. A deployed client would need a
 fresh authorized request for each link and byte range.
 
+## Natural-language lookup
+
+Exact references take priority. For example, try the following against the
+same synthetic first edition. Each command creates its own temporary store.
+
+```sh
+python -B -m neat.demo query "Which figure does toe temper point to?"
+python -B -m neat.demo query "Compare B16A and B23(J)"
+python -B -m neat.demo query "Compare pull angle and drag angle"
+```
+
+- `verified` retains the original exact lookup and its ordered path.
+- `sources` presents separately backed literal references. Follow
+  `hits[].path[].evidence` into the shared `evidence` array. A destination
+  reached by two paths appears there once.
+- `candidates` indicates possible relevance. Each hit identifies its basis
+  and whether it was a lookup or a related passage. The quote and link are
+  checked even when relevance is uncertain. No conclusion is generated.
+- `ambiguous` offers specific choices, for example B16A, B16B and B16C.
+  Repeat the lookup with the intended identifier. `abstained` means the
+  system lacks sufficient support. A stale or unauthorized request is
+  `withheld`.
+
 ## Optional comparison and complete suite
 
 The following PowerShell sequence adds CPU ranking. The first preparation
@@ -58,11 +83,21 @@ The suite uses real Neo4j and E5 and **mocks all hosted requests**.
 ```powershell
 python -m pip install -r requirements-rank.txt
 python -B -m neat.rank prepare
+python -B -m neat.demo query "Where is the blue pen kept?" --semantic --edition r1 --generation 1
+python -B -m neat.demo evaluate dev
+python -B -m neat.demo evaluate holdout
 python -B -m neat.demo compare
 $env:NEAT_GRAPH_TEST = '1'
 $env:NEAT_RANK_TEST = '1'
 python -B -m unittest discover -s tests -v
 ```
+
+The `--semantic` flag opts into local E5. Run preparation first. There is
+no remote fallback. Edition and generation are expected values only.
+The original four-probe `compare` command is retained for regression.
+The two `evaluate` commands compare the previous retrieval rules, expanded
+lexical lookup and lexical plus E5 on a frozen [matrix](tests/semantic_cases.py).
+Read [the gate and limitations](docs/acceptance.md) before interpreting the scores.
 
 ## Local Lambda rehearsal
 
@@ -78,5 +113,5 @@ python -B tools/check_packages.py
 
 The [SAM template](template.yaml) is for review. No upload, deployment or
 AWS operation is part of this quickstart. See [console gates](docs/aws-console-checklist.md)
-and the [test receipt](docs/acceptance.md). Keep this repository private.
+and the [test receipt](docs/acceptance.md). Keep new work local until approved.
 Project licensing and redistribution are pending rights review.

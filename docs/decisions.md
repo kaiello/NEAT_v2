@@ -70,6 +70,6 @@ native libraries, retain licenses and notices, and review source obligations
 for any bundled GPL components. This list covers the named inputs only.
 Upstream licenses grant no rights to team documents.
 
-The original project remains private. Apache-2.0 is a proposal for newly
+The upstream repository is public. This review branch stays local. Apache-2.0 is a proposal for newly
 authored code pending rights clearance and owner approval. No project
 license is granted here.

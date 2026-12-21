@@ -16,7 +16,105 @@ test revision, counts and limitations. Keep raw receipts outside Git.
 | R12 | Enable NEAT_RANK_TEST=1 and run the synthetic routing tests | Compare lexical and E5. Separate validated live routing from mock or disabled outcomes. Never credit a fallback as model success. |
 | R13–R16 | Frozen matrix, source checks and integration suite | Measure exact, expanded lexical and local semantic retrieval separately. Block link mismatches, unauthorized results, stale references and unsupported claims. |
 
-## Local evidence · 2026-12-21 UTC
+## Local R13–R16 expansion · 2026-12-21 UTC
+
+Baseline `5b2c983f712a784588e96b9225e3670937d44403`. The local branch
+`review/semantic-evidence-v1` froze [the matrix](../tests/semantic_cases.py)
+at `371f9a32114e435d5b42bccaf6c6c762c5cb5fa3` before calibration.
+Matrix SHA-256 `7282d737436b678a8132855e73039e53e5dfb6f5cb98c3e1da1e7ee0a7614245`.
+The first holdout run used frozen implementation
+`ef35866c31b7315a9e8b57a78e88d404b0b613f6`. No holdout retuning.
+A second agent wrote the 12 holdout cases from the same fixture.
+The questions were visible to the project before scoring. There was no
+normalized duplicate between the splits or between the holdout and the
+historic four-probe demo. Shared concepts and project visibility preclude
+an independent blind accuracy claim.
+
+### First result
+
+The [gate](../tests/semantic_gate.py) uses the same handler, verified r1
+original and active generation on all three lanes. The baseline preserves
+the previous exact and all-words lexical rules. At k=3, discovery requires
+every expected seed key. Complete support also requires the full chain,
+all captions and the original links. Link checks count occurrences across
+questions. The gate reopens each one through Source and compares the
+original bytes, quote, line, printed label, page index, physical page,
+method and evidence IDs. It does not give the selector any expected keys.
+
+| Group | Retrieval | Discovery | Complete support | Reopened links | Extra seeds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Dev | Baseline | 3/10 | 2/10 | 4/4 | 0 |
+| Dev | Expanded lexical | 7/10 | 7/10 | 17/17 | 0 |
+| Dev | Lexical + E5 | 9/10 | 9/10 | 19/19 | 0 |
+| Holdout | Baseline | 0/9 | 0/9 | none | 0 |
+| Holdout | Expanded lexical | 2/9 | 2/9 | 4/4 | 0 |
+| Holdout | Lexical + E5 | 8/9 | 8/9 | 15/15 | 0 |
+
+- E5 added six complete holdout retrievals beyond expanded lexical.
+  A link can be accurate even though its passage does not settle the
+  question. The two multi-source requests in each group were recovered
+  by the combined lane. No prose comparison was generated.
+- Across both groups the two expanded lanes each abstained on all seven
+  unsupported questions and offered the correct three variants on both
+  ambiguous requests. Baseline abstained on all nine. The combined lane
+  missed dev 6 (a marionette list with too little residual text after
+  normalization) and holdout 2 (a contrastive wing description). The
+  conservative selector withholds contrastive requests. Both strict
+  literal lookups retained their verified status. Other successful
+  retrievals are source lookups or related passages, never verified
+  answers to arbitrary questions.
+- The access tests cover wrong scope, edition and generation before
+  ranking, no stale quotes passed to E5, changes during scoring, a broken
+  second path, shared destination deduplication, graph-off abstention,
+  loss of full-document access, and direct and range denial after rollback.
+  In these timing tests a controlled callback replaces E5. The comparison
+  runs use actual pinned E5. All graph integration tests use Neo4j Community.
+
+### Reproduction and scope
+
+Run from the local branch with [quickstart prerequisites](../README.md#local-quickstart)
+and [the ranking dependencies](../README.md#optional-comparison-and-complete-suite).
+Each evaluation creates a new synthetic project. Treat reruns as regression.
+
+```powershell
+python -B -m neat.demo evaluate holdout
+python -B -m neat.demo evaluate dev
+python -B -m neat.demo query "Where is the blue pen kept?" --semantic --edition r1 --generation 1
+$env:NEAT_GRAPH_TEST = '1'
+$env:NEAT_RANK_TEST = '1'
+python -B -m unittest discover -s tests -v
+```
+
+**62/62 tests passed** in 501.708 seconds with both integration flags.
+The CLI example returned a related semantic candidate. The OCR line
+“Blue marker inside green tray.” came from page index 5, viewer page 6,
+printed label 7, line 2. The original reopened successfully. No generated
+answer was added. Startup and cleanup of the isolated databases dominated
+elapsed time. This is a functional test, not a query latency benchmark.
+
+The local [package checks](../README.md#local-lambda-rehearsal) reused
+cached Linux amd64 layers with `--pull=never --network=none` and verified
+public PyPI wheel hashes. To preserve the original pilot artifacts the
+packager output and checker root were redirected under
+`out/semantic-ef35866` and the test image was tagged
+`localhost/neat-ingest:semantic-ef35866`. The isolated ZIP withheld an
+anonymous search. The read-only, network-disabled image passed ingest and
+retry. The local image configuration ID was
+`d665a7890578f524a23755376687cab0a58e698a0b63c922bab012f4df2e0e1e`.
+The reader ZIP SHA-256 was
+`423fe0a2168b2ed736e15424ffe9154b759c4089133bdbae3b7f5be53703e06e`.
+
+Windows CPython 3.12.7 used the pinned local ONNX cache and the same
+[component profiles](decisions.md) as the earlier pilot. The Lambda
+artifacts contain deterministic selection only. The hosted adapter and
+E5 remain outside them. No new live model request, paid service, AWS
+operation, deployment, publication or CI run occurred. The earlier
+developer routing result below belongs to the earlier revision.
+Small synthetic sample, English-only heuristics, whole-edition grants
+and original-page-only figure locators remain limits. Independent
+evaluation on a different corpus and the console gates remain open.
+
+## Earlier local evidence · 2026-12-21 UTC
 
 Tested [implementation 6306e62](https://github.com/kaiello/NEAT_v2/commit/6306e62725f270de279fe263e0d70028f4eacd86)
 after the [intent checkpoint](https://github.com/kaiello/NEAT_v2/commit/b9a0df04a6710274579925f53626644cf3f705bf).
