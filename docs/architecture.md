@@ -40,6 +40,15 @@ document. Rollback retains current grants. The small pilot can read a whole
 verified index in memory. Larger corpora need measured storage, latency
 and indexing work.
 
+A [schema 2 bundle](asset-contract.md#schema-2-bundle) shares one ticket
+and one reader population. Ingest validates each original separately,
+then resolves explicit links over the combined inventory. Two different
+PDFs may both have a page 1. Their asset and evidence IDs include the
+document binding. Reopening a bundle verifies **all** original digests,
+checks the requested document against the evidence and returns bytes
+from that document alone. The added cost is bounded by four PDFs per
+bundle. This approach assumes the full bundle can be read on each request.
+
 ## Native graph
 
 The application graph port prepares one immutable projection and resolves
@@ -96,9 +105,52 @@ documents, figures or answers belong in this repository. Native text and
 OCR follow the public [Docling](https://github.com/docling-project/docling-parse)
 and [Tesseract](https://github.com/tesseract-ocr/tesseract) interfaces.
 
+## Evidence selection
+
+The unit of authorization is the entire active edition. Readers first
+pass the scope, edition, generation and grant checks. Exact matches retain
+priority. The [original selector](../neat/discovery.py) can identify literal terms in
+a bounded lookup phrase and split up to three references joined with
+`and`, `&`, `vs` or `versus`. Kind constraints restrict each clause.
+An explicit destination request must agree with a declared relation.
+Missing identifiers, prohibited interpretation or crop requests, and
+unresolved comparison clauses do not produce a comparison.
+
+For related retrieval, tokenize English letters and digits, remove lookup
+words and compare the remaining distinct tokens to the approved quotes.
+Require complete coverage or at least two matches covering two thirds of
+the content words. Return only the strongest overlap, at most three seeds.
+With local E5 enabled, cosine breaks ties before stable key order. Without
+a qualifying lexical match, the original selector requires two or
+more content tokens, cosine of at least 0.80 and a 0.03 lead over any
+runner-up. These development thresholds are uncalibrated. They do not
+establish whether the source can answer the question.
+
+The [facet layer](../neat/facets.py) runs after the direct lookup.
+It derives sibling names from two-word keys with a shared final noun.
+A bare component can trigger clarification. It completes a shared noun
+in a coordinated lookup only when both distinct entries exist. Comma
+lists require two or three literal references. If a recognized clause
+fails, the whole request abstains. Explicit exclusions in the forms
+`X, not Y` and `X rather than Y` need two different, uniquely matched
+items of the same type. Either a literal key or a contiguous phrase in
+the caption can qualify. A similarity score cannot decide an exclusion.
+For a one-subject `list of …` request, the table must beat the full
+competitor set at the same cosine and margin before semantic fallback.
+The parser does not resolve arbitrary negation, pronouns or implicit joins.
+
+Only a known key advances to graph resolution. Recheck authorization
+before and after each model invocation, reopen the same immutable original
+and extraction, and require exact graph path equality for every seed.
+A bad second path invalidates the whole result. Deduplicate evidence IDs
+in first-hop order. Recheck the head before returning. The source handler
+independently checks the active pin and full-source grant on every request.
+A future partial-document access policy would require filtering both
+rankers and graph hops at the finer boundary before truncating the result.
+
 ## Model boundary
 
-The deployed path performs deterministic lookup. In local comparisons the
+The Lambda package performs deterministic lookup. In local semantic mode the
 ranker sees only eligible strings and returns one score per candidate.
 An approved routing experiment may propose a literal subject. Search can
 accept that term only when it consumes the full lookup question. Other
@@ -113,3 +165,37 @@ allow-list, a vetted weight revision and a no-egress policy. Reuse the
 literal proposal parser and measure false routes before enabling it.
 There is no production transport or external fallback. Keep the
 developer-only model entirely outside that deployment.
+
+## Inventory routing
+
+The R21–R24 path recognizes only entities from one authorized snapshot.
+Structural cues may constrain types and documents. Preserve references,
+reject unresolved codes and check exclusions against actual siblings.
+Only separate independent targets. Anaphoric clauses share their source.
+Evaluate count, measurement and time requirements against the selected
+path. A numeric identifier cannot serve as a count.
+
+Compare competing terminal assets on the validated projection. Neo4j
+resolution must reproduce the selected hops and evidence before returning
+any source. No question controls graph syntax. A scorer instance reuses
+locally verified E5 weights with bounded passage caching. Only the optional
+search image loads it via a read-only model directory. The existing
+Lambda ZIP supports deterministic routing without weights. Ingest stays
+the default image. All container exercises are local.
+
+## Card 5d trust boundaries
+
+The optional search image obtains the two verified E5 files only from a
+dedicated build context. It uses the same scorer on a read-only root
+without a host model mount. The handler checks identity before opening
+model files. A failed configured model is an operational error. Index and
+Source do not need a model. The original reader ZIP remains lexical.
+
+The [operator pack](asset-contract.md#handoff-pack) is input to a local
+CLI only. The verifier checks file boundaries and byte identity, creates
+fresh local versions, retries ingestion, and publishes with test identities
+to a disposable Neo4j Community graph. It compares Search paths to the
+manifest, opens full and ranged Source responses, and verifies denials for
+limited and unrelated readers. It then publishes empty grants at the next
+generation and rechecks issued links. Emit aggregate counts only. A pack
+cannot choose its own readers, graph connection or object store.

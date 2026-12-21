@@ -70,6 +70,99 @@ native libraries, retain licenses and notices, and review source obligations
 for any bundled GPL components. This list covers the named inputs only.
 Upstream licenses grant no rights to team documents.
 
-The original project remains private. Apache-2.0 is a proposal for newly
+The upstream repository is public. This review branch stays local. Apache-2.0 is a proposal for newly
 authored code pending rights clearance and owner approval. No project
 license is granted here.
+
+## ADR 3 · Inventory routing and local packaging
+
+Use [pure Python inventory matching](../neat/nlp.py) over the active
+projection. Document qualifiers, asset types and exclusions narrow the pool.
+The trusted request identity controls access. Require every part of a compound lookup to
+resolve. The semantic lane credits a word overlap by 0.025 only at
+cosine 0.79 or higher. A score of 0.80 and a lead of 0.03 over a different
+terminal asset are required for semantic fallback. Two aliases sharing
+one destination must not suppress one another. A supported number is a
+necessary check on an attribute request. The check alone cannot prove
+the number describes exactly what the question asks.
+
+Verify E5 once per scorer. Cache at most 16 passage batches of eight.
+The cache contains no policy decisions or graph results. Initialize the
+reusable scorer before Docling on Windows to avoid a native DLL ordering
+conflict. One-shot ranking retains its separate-process fallback. The
+same approved model and English OCR data are used. No second encoder,
+hosted model, PDF rewriting or generative graph extraction is needed.
+
+The [search target](../Containerfile) uses the [six existing packages](../requirements-search.txt)
+listed in the component inventory above. It loads approved weights from a
+read-only directory for local rehearsal. Keep the dependency source
+separate from the build context. The optional [semantic template](../template-semantic.yaml)
+keeps the graph and storage boundaries of the original. It specifies the
+model directory. Delivery is still an open decision. Review the weight delivery,
+private identity, latency and memory budget before any pilot. Lambda
+remains the only application compute target.
+
+## ADR 4 · R25–R28 handoff and packaging
+
+This decision updates ADR 3 for Card 5d. Keep the same CPU encoder and
+the same 0.79 semantic floor for lexical credit, 0.80 score threshold
+and 0.03 lead over another terminal asset. Credit up to two matches at
+0.025 each. A uniquely named specific head noun printed in the quote
+can supply a second anchor. Keep every eligible competitor. A printed
+multiword table title may distinguish a kit from the bare component
+family. Match counts against the requested row and interpret electrical
+symbols with their original case. These are bounded English heuristics.
+
+Separate transport from runtime. The [search build](../Containerfile)
+copies only the pinned tokenizer and model from a named context and
+checks both digests as its unprivileged user. Keep the resulting image
+private and treat it as containing model weights. The original template
+still uses the lexical ZIP. Search checks claims and payload before
+opening E5. If a configured model cannot initialize, return 503 to a
+valid caller. Source and Index have no dependency on local E5 availability.
+An already initialized scorer retains the approved bytes for its lifetime.
+
+Use [external cases](asset-contract.md#handoff-pack) as a strict
+conformance test. Benchmark targets measure aggregate coverage. An
+operator's required cases each have to succeed. The check treats the
+operator manifest and questions as trusted synthetic truth and assumes
+a private directory that stays unchanged while reading. Re-extraction
+uses the same pinned local tools on the original bytes. A human must
+still review the transcription. No new model, license or cloud service
+is approved by this decision.
+
+## ADR 5 · Separate paraphrase safety, pack acceptance and offline reproducibility
+
+[R29–R32](spec.md#paraphrase-safety-and-handoff-replay) retain the
+inventory-based selector. Require each named count subject on a numbered
+line of the selected path. Require a measured value of the requested
+dimension for a unit question. Distinguish document roles before ranking.
+Temporal wording can locate an entry in the active edition. That does
+not certify that the manual is up to date. Retrieval never computes a
+total, converts units or interprets an illustration.
+
+A capitalized “Image” or “Table” can start a counted stock row. The drafter
+keeps numbered rows including periods after quantities and units. The
+projection accepts a caption noun followed by lowercase item words and
+an integer in a contiguous table row. Headers and continuations remain
+separate. Review prose with numbers, column layouts and unusual units
+manually. These heuristics do not infer page layout.
+
+Measure five fixed families against numbered rows, typed links and the
+original quotes. Report the full inventory separately from the graph
+sample. Keep case-level failures in operator receipts as one-based indices
+with bounded modes and statuses. Choice order is presentation only, which
+supersedes the older ordered-choice wording in the
+[transport description](asset-contract.md#handoff-pack). Duplicate choices
+are invalid. Validation must include **all** required positives.
+
+Separate application packaging with cached layers from rebuilding with
+local archives. The private kit binds a clean revision to exact reader
+sources, image configuration IDs, archives and pinned inputs. Compare the
+checksum inventory digest with a trusted separate record. A checksum made
+by an unknown sender supplies no trust in executable packages. The
+operator must separately approve any Debian and ingest wheel inventory.
+A fresh local clone and two functional no-cache builds are required for
+R32. Image ID equality is informational because build metadata can differ.
+No additional model, release, distribution right or cloud action follows
+from this decision.

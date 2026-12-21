@@ -1,8 +1,9 @@
-"""Exact retrieval through the native graph. Candidate scores never become claims."""
+"""Evidence retrieval through the native graph. Candidate scores never become claims."""
 import math
 import re
 from urllib.parse import urlencode
 
+from . import discovery, facets, nlp
 from .core import grants, identify, load, require, shape
 
 
@@ -41,11 +42,13 @@ def snapshot(rt, head):
 
 def _link(head, part):
     params = {k: head[k] for k in ("edition", "generation", "build")}
+    if "document" in part:
+        params["document"] = part["document"]
     page = part["page"]
     return f"/pilot/v1/source/{part['id']}?{urlencode(params)}&page={page}#page={page}"
 
 
-def _candidate_keys(rt, term, assets):
+def _candidate_keys(ranker, term, assets):
     # A partial identifier never falls through to a fuzzy identifier guess.
     if re.fullmatch(r"[a-z]+[0-9]+", term):
         family = sorted(a["key"] for a in assets
@@ -57,8 +60,8 @@ def _candidate_keys(rt, term, assets):
     tokens = set(re.findall("[a-z]+", term)) - {"what", "where", "is", "the", "of", "a", "in"}
     if not tokens:
         return "abstained", []
-    if rt.ranker:
-        scores = rt.ranker(term, quotes)
+    if ranker:
+        scores = ranker(term, quotes)
         require(len(scores) == len(assets) and all(math.isfinite(x) for x in scores))
         ranks = [(s, a["key"]) for a, s in zip(assets, scores) if s >= 0.8]
     else:
@@ -73,6 +76,15 @@ def lookup(rt, subject, body):
     for k in ("generation", "edition"):
         require(body.get(k, head[k]) == head[k])
     index, _ = snapshot(rt, head)
+    require(current(rt, subject) == head)
+
+    def scoped_ranker(term, quotes):
+        require(current(rt, subject) == head)
+        scores = rt.ranker(term, quotes)
+        require(current(rt, subject) == head)
+        return scores
+
+    ranker = scoped_ranker if rt.ranker else None
     question = " ".join(body["question"].lower().split()).rstrip("?")
     # Only a proposed literal that consumes the entire lookup may select a seed.
     # A malformed proposal or an unavailable model uses the deterministic grammar.
@@ -86,46 +98,82 @@ def lookup(rt, subject, body):
     prefix = re.match(r"^(figure|table|image) ", term)
     if prefix:
         term = term[prefix.end():]
+    if rt.proposal:
+        require(current(rt, subject) == head)
     assets = index["assets"]
     by_name = {a["key"].lower(): a for a in assets}
-    result = {"status": "abstained"}
+    status, seeds = "abstained", []
     if term in by_name:
         asset = by_name[term]
-        if (not prefix or asset["kind"] == prefix[1]) and (rt.follow or "see" not in asset):
-            path, chain = authorized_path(rt, head, subject, index, asset["key"])
-            evidence = []
+        if not prefix or asset["kind"] == prefix[1]:
+            status, seeds = "verified", [(asset["key"], "exact")]
+    elif rt.expand:
+        mode = "v1" if rt.previous else rt.selector
+        selectors = {"v1": discovery, "v2": facets, "v3": nlp}
+        require(mode in selectors)
+        # Preserve punctuation for scoped exclusions. Legacy comparators use
+        # the original normalization and unchanged tokenization.
+        text = body["question"] if mode == "v3" else question
+        status, seeds = selectors[mode].select(text, assets, ranker)
+    else:
+        # R16 comparator retains the original key-only result for non-exact hits.
+        if prefix:
+            assets = [a for a in assets if a["kind"] == prefix[1]]
+        status, seeds = _candidate_keys(ranker, term, assets)
+    require(current(rt, subject) == head)
+    result = {"status": "abstained"}
+    if seeds and (status == "ambiguous" or (not rt.expand and status != "verified")):
+        for key in seeds:
+            authorized_path(rt, head, subject, index, key)
+        result = dict(status=status, candidates=seeds)
+    elif seeds and (rt.follow or all("see" not in by_name[k.lower()] for k, _ in seeds)):
+        # Reopen original bytes, the pinned manifest and its completed extraction
+        # after ranking. Only stable lookup keys cross the scoring boundary.
+        reopened, _ = snapshot(rt, head)
+        require(reopened == index and current(rt, subject) == head)
+        hits, evidence = [], {}
+        for key, basis in seeds:
+            require(current(rt, subject) == head)
+            path, chain = authorized_path(rt, head, subject, reopened, key)
+            hits.append(dict(seed=key, basis=basis, path=path,
+                             relevance="lookup" if basis in ("exact", "reference") else "related"))
             for a in chain:
                 for part in a["parts"]:
                     item = dict(part, asset=a["key"], kind=a["kind"])
                     if subject in head["access"]["source"]:
                         item["link"] = _link(head, part)
-                    evidence.append(item)
-            result = dict(status="verified", scope=rt.scope, edition=head["edition"],
-                          build=head["build"], generation=head["generation"],
-                          source={k: index["source"][k] for k in ("version", "sha256")},
-                          candidates=[asset["key"]], path=path, evidence=evidence,
-                          view="original_page_only")
-    else:
-        if prefix:
-            assets = [a for a in assets if a["kind"] == prefix[1]]
-        status, keys = _candidate_keys(rt, term, assets)
-        if keys:
-            for key in keys:
-                authorized_path(rt, head, subject, index, key)
-            result = dict(status=status, candidates=keys)
+                    evidence[part["id"]] = item
+        result = dict(status=status, scope=rt.scope, edition=head["edition"],
+                      build=head["build"], generation=head["generation"],
+                      candidates=[h["seed"] for h in hits], evidence=list(evidence.values()),
+                      view="original_page_only")
+        pins = ("version", "sha256")
+        if "sources" in reopened:
+            docs = sorted({p["document"] for p in evidence.values()})
+            result["sources"] = {d: {k: reopened["sources"][d][k] for k in pins} for d in docs}
+        else:
+            result["source"] = {k: reopened["source"][k] for k in pins}
+        if status == "verified":
+            result["path"] = hits[0]["path"]
+        else:
+            result["hits"] = hits
     require(current(rt, subject) == head)
     return result
 
 
 def reopen(rt, subject, eid, params):
     head = current(rt, subject, source=True)
-    shape(params, "edition generation build page")
     require(all(params[k] == str(head[k]) for k in ("edition", "generation", "build")))
     index, raw = snapshot(rt, head)
+    bundle = "sources" in index
+    shape(params, "edition generation build page" + (" document" if bundle else ""))
     found = [(a, p) for a in index["assets"] for p in a["parts"] if p["id"] == eid]
     require(len(found) == 1)
     asset, part = found[0]
     require(params["page"] == str(part["page"]))
+    if bundle:
+        require(params["document"] == asset["document"] == part["document"])
+        raw = raw[part["document"]]
     authorized_path(rt, head, subject, index, asset["key"])
     require(current(rt, subject, source=True) == head)
     return raw, head

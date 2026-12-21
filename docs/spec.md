@@ -2,9 +2,10 @@
 
 [Intent](../GOAL.md) · [Data contract](asset-contract.md) · [Tests](acceptance.md)
 
-The first release is a bounded English reference lookup. An operator
-authors a trusted manifest for a single PDF per edition. A reader asks a
-question or follows a citation. Every factual response is extractive.
+This pilot provides bounded English reference lookup. An operator supplies
+a trusted manifest for one PDF (schema 1) or a small bundle covering the
+same edition and reader population (schema 2). A reader asks a question or
+follows a citation. Every factual response is extractive.
 
 | ID | Observable requirement |
 | --- | --- |
@@ -17,9 +18,48 @@ question or follows a citation. Every factual response is extractive.
 | R07 | Require trusted identity and active scope before ranking, traversal and source access. Recheck the pin after I/O. Wrong edition, stale generation and revoked grants withhold data. Never accept a caller role, principal, scope or file path as authority. |
 | R08 | Return links only for verified evidence and full-document entitlement. Reauthorize every full or single-range request, including locator and version checks. Use 200/206, 416 for an authorized invalid range and no bytes on denial. |
 | R09 | Package ingestion separately from publication, search and source. Exercise synthetic requests locally. Verify handlers, size limits and infrastructure definitions without a deployment. |
-| R10 | Keep the repository source-only and private. Record exact test outcomes and independent handoff gaps. Gate all AWS changes on [console decisions](aws-console-checklist.md). |
+| R10 | Keep the review branch local and source-only. Record exact test outcomes and independent handoff gaps. Gate all AWS changes on [console decisions](aws-console-checklist.md). |
 | R11 | Use Neo4j Community constraints and parameterized Cypher. Scope every asset, evidence and reference hop to the activated ticket and reader grant. Replay without duplicates. Verify direct, SEE_ALSO and REFERENCES results against stored evidence. |
 | R12 | Use [approved open weights](decisions.md) only. Compare local E5 candidates with lexical results. Keep developer-only Flash suggestions outside deployed packages. Admit only fixed synthetic inputs and validated literal terms. Provider failure must preserve deterministic lookup. |
+
+## Semantic retrieval
+
+| ID | Acceptance condition |
+| --- | --- |
+| R13 | Preserve exact ID, edition, type and literal term precedence. Allow bounded natural-language references, explicit See links and comparisons of at most three assets. Return separate source hits. Never infer a missing variant, region, panel or interpretation. |
+| R14 | Add local E5 candidate scoring alongside lexical matching. Require a minimum useful match and abstain on unsupported requests. Separate rank evidence from authority. Only exact lookup retains verified result status. Show paths and verbatim support, with clear markers for related candidates. |
+| R15 | Check the current release and whole-edition grant before ranking. Reopen the same immutable source, validate every selected path through Neo4j and verify the active ticket after I/O. Recheck authorization, release and page for each document or range request. Withhold the entire set on a stale or malformed hit. |
+| R16 | Freeze [r1 cases](../tests/semantic_cases.py) before tuning. Compare unchanged exact/lexical retrieval with enhanced lexical and local E5 at k=3. Report coverage, unrelated hits, unresolved cases and source precision separately. Keep the existing developer-only routing smoke out of the experiment. |
+
+Use DEV for calibration. Evaluate HOLDOUT only after freezing implementation.
+The companion-authored split was visible before the run and shares the
+fixture. Treat it as project evaluation. For each positive, count discovery
+only when all expected seed keys occur within three hits. Count complete
+usable support separately, including every redirect, destination and
+continuation. Verify the exact original bytes and independent quote/page
+truth for every returned link, including incidental hits. Record surplus
+seeds, ambiguity and abstention separately. The baseline may discover an
+asset by key without supplying evidence.
+
+No unauthorized or stale evidence, unsupported verified result, guessed
+panel or invalid link may pass. Report misses honestly. Use unchanged
+release-wide read and full-source rights. Per-asset grants and production
+embedding infrastructure require a separate design.
+
+## Second corpus
+
+| ID | Acceptance condition |
+| --- | --- |
+| R17 | Accept a schema 2 bundle of 2–4 separate pinned PDFs as a single immutable release. Keep schema 1 compatible. Resolve explicit See relations only within the activated bundle. Bind every hop and link to its own original. |
+| R18 | Treat a shared component name as ambiguous if its parent is missing. Preserve explicit IDs and distinguish positive from excluded qualifiers. Support bounded multi-part and list retrieval. Withhold incomplete requests and unsupported exclusions. No generated comparisons or diagram interpretation. |
+| R19 | Freeze a second synthetic dev and holdout matrix and original-byte truth before changing selection. Run the previous selector, lexical, E5 and graph ablation on the same projected records at k=3. Measure complete support, any unrequested sources, missing evidence, clarification and abstention. Verify even wrong retrievals against the original. |
+| R20 | Exercise a superseded edition, missing grants, cross-scope denial, rollback and altered document/locator pins through real handlers. Run old evaluation groups as regressions. Capture CLI and package results locally only. |
+
+The prior application did not ingest bundles. Use its selector unchanged
+on the new common projection for paired ranking comparisons. A graph-off
+run disables redirects only. It retains direct source verification. No
+selection change may depend on a case ID, held-out wording or corpus name.
+The frozen project split is visible, with no independent blind claim.
 
 ## Measured release rule
 
@@ -31,3 +71,55 @@ Synthetic success does not establish open-corpus accuracy.
 
 Run the commands in [README](../README.md#local-quickstart). See the
 [build plan](build-plan.md) for implementation order and explicit deferrals.
+
+## Local language routing
+
+| ID | Acceptance condition |
+| --- | --- |
+| R21 | Recognize names, parent qualifiers, slugs, types, exclusions and expected answer types from authorized inventory without a frame allow-list. Merge same-target clauses. Quantities need matching numbers and units or explicit timing evidence on the selected paths. |
+| R22 | Verify the pinned tokenizer and ONNX model once per scorer. Compute the lead over a different terminal asset with bounded overlap credit above a semantic floor. Preserve grant and active-head checks around scoring and independent Neo4j verification. |
+| R23 | Permit a literal text citation to a named figure, table or image in the same edition. OCR a scan under a marker-only native layer without altering original bytes. Draft offline manifests, validate the entire projection, then require operator review. |
+| R24 | Include pure Python routing in the Lambda ZIP. Exercise an optional offline E5 search image and parallel review template. Preserve the original template. Compare v1, v2 and v3 on Stagecraft, Lumen and a frozen three-document Relay evaluation. |
+
+At k=3 require all negatives to abstain, all ambiguities clarified, no
+unwanted links, and exact source checks even on wrong hits. Target complete
+support on Stagecraft (10/10, 9/9), Lumen (12/12, at least 9/10) and at
+least 85% of supported Relay holdout requests. Include a supported duration
+and missing measurements. Count v1/v2 parity and disabled redirects separately.
+Use development cases only for calibration. Preserve the first observations
+and all misses. The prior corpora are regressions. Relay is project-authored,
+with themes and examples supplied in the brief, so cannot establish blind
+or real-world accuracy.
+
+## Local handoff
+
+| ID | Acceptance condition |
+| --- | --- |
+| R25 | Apply “from” to the source and “in”, “within”, “into” and “to” to the destination of a named redirect. Require the named subject on a numbered row for quantity and count questions. Allow collective counts on numbered tables. Separate electrical current and exact A or mA symbols from “current” as an adjective and “a” as an article. Preserve the eligible pool for generic interrogative nouns. |
+| R26 | Draft distinct literal prose keys across the edition. Stop inferred table rows before prose or cross-references. Reproject up to four originals and retain typed prose citations. |
+| R27 | Supply only the pinned E5 pair through a named build context. Verify both hashes during the search image build and require read-only weights with zero runtime host mounts. Authenticate before model initialization. Unauthenticated searches receive 404. Missing or corrupt configured weights return 503 for an authenticated search. |
+| R28 | Freeze four synthetic Valve PDFs in each of two editions, 20 development and 16 held questions, before selector changes. Verify an external [operator pack](asset-contract.md#handoff-pack) through ingest, publication, search, original reads and revocation using a disposable local graph. |
+
+Evaluate at k=3 with and without local E5 and typed redirects. Require
+complete support on the 19 Stagecraft, 22 Lumen and 21 Relay positives as
+post-inspection regressions. Require at least 85% complete support on the
+new held Valve positives. Require all negatives to abstain, all ambiguities
+to offer the specified choices and no extra links in the active E5 lane.
+Record first results even if any target is missed. The acceptance threshold
+for a handoff pack is stricter. Every operator expectation and every source
+and permission check must pass. No synthetic run establishes production
+readiness.
+
+## Paraphrase safety and handoff replay
+
+| ID | Acceptance condition |
+| --- | --- |
+| R29 | Match every named count subject and its modifiers on one numbered evidence row. Cover “how many”, count, quantity, qty and number with of/for, imperative and pre-nominal forms. Collective counts need a numbered table. Unit names imply their dimension. Distinguish electrical ratings from “still current” and “current edition”. Leading “In X,” may frame either endpoint. “from X” and “key in X” qualify the seed. Other in/within/to/into qualifiers constrain the destination. Draft tables end at semicolons, explicit cross-references or digit-free sentences. |
+| R30 | Compare clarification choices as sets. Every positive, denial, source check and revocation remains mandatory. Accept an explicit local model directory. Report only counts, stage and lane, case number/mode/status, model and input SHA-256s, Git commit and dirty state, plus bounded failure codes. Suppress inputs and paths. |
+| R31 | Generate at most 800 deterministic examples across the four frozen inventories covering absent and present count subjects, unsupported units, document roles and temporal wording. Require every negative to abstain in both lanes and at least 95% positive coverage with E5. List misses. Sample every tenth case through Neo4j and reopen every returned link. |
+| R32 | Export two private OCI archives, reader ZIP, allow-listed offline dependencies, checksums, pack examples and operator instructions under ignored storage. Replay from a separate local clone at the recorded revision with no Git hardlinks. Require both no-cache, network-disabled builds and package checks. Report image ID equality separately. A missing prerequisite leaves the gate open. |
+
+Keep the four earlier matrices as regressions. Require exact E5 outcomes
+on all 135, and zero unsupported returns on negatives in both lanes across
+the matrices, review probes and generated cases. A later, sealed external
+evaluation has its own receipt and may run only after the local freeze.

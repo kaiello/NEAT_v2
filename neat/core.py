@@ -6,6 +6,7 @@ import re
 from .store import validate_ref
 
 PROFILE = "neat-1.docling-4.7.1.eng-240-psm6"
+BUNDLE_PROFILE = "neat-2.docling-4.7.1.eng-240-psm6"
 SLUG = r"[a-z][a-z0-9-]{0,47}"
 ID = r"[a-f0-9]{64}"
 
@@ -51,16 +52,39 @@ def _manifest(store, scope, ref):
     return doc
 
 
+def _pdf(document, key):
+    validate_ref(document["source"])
+    require(document["source"]["key"] == key)
+    require(isinstance(document["assets"], list) and 1 <= len(document["assets"]) <= 128)
+    require(isinstance(document["labels"], list) and 1 <= len(document["labels"]) <= 16)
+
+
 def _header(doc, ref, scope):
-    shape(doc, "schema scope edition source labels assets")
-    require(type(doc["schema"]) is int and doc["schema"] == 1 and doc["scope"] == scope)
+    require(isinstance(doc, dict) and type(doc.get("schema")) is int and doc["schema"] in (1, 2))
+    single = doc["schema"] == 1
+    shape(doc, "schema scope edition " + ("source labels assets" if single else "documents"))
     edition = doc["edition"]
+    require(matches(SLUG, scope) and doc["scope"] == scope)
     require(matches(SLUG, edition) and ref["key"] == f"manifests/{scope}/{edition}.json")
-    validate_ref(doc["source"])
-    require(doc["source"]["key"] == f"sources/{scope}/{edition}.pdf")
-    require(isinstance(doc["assets"], list) and 1 <= len(doc["assets"]) <= 128)
-    require(isinstance(doc["labels"], list) and 1 <= len(doc["labels"]) <= 16)
-    return identify("build", PROFILE, scope, edition, ref, doc["source"])
+    if single:
+        _pdf(doc, f"sources/{scope}/{edition}.pdf")
+        return identify("build", PROFILE, scope, edition, ref, doc["source"])
+
+    documents = doc["documents"]
+    require(isinstance(documents, dict) and 2 <= len(documents) <= 4)
+    for name, item in documents.items():
+        require(matches(SLUG, name))
+        shape(item, "source labels assets")
+        _pdf(item, f"sources/{scope}/{edition}/{name}.pdf")
+    require(sum(len(d["assets"]) for d in documents.values()) <= 128)
+    sources = {name: item["source"] for name, item in documents.items()}
+    return identify("build", BUNDLE_PROFILE, scope, edition, ref, sources)
+
+
+def _originals(store, doc):
+    if doc["schema"] == 1:
+        return store.get(doc["source"])
+    return {name: store.get(item["source"]) for name, item in doc["documents"].items()}
 
 
 def _check_pages(pages, labels):
@@ -78,7 +102,7 @@ def _check_pages(pages, labels):
         require(len(lines) > len(markers))
 
 
-def _support(part, pages, labels, aid):
+def _support(part, pages, labels, aid, document=None):
     shape(part, "index quote")
     i, quote = part["index"], part["quote"]
     require(type(i) is int and 0 <= i < len(pages))
@@ -90,10 +114,22 @@ def _support(part, pages, labels, aid):
     loc = dict(index=i, page=i + 1, label=labels[i], method=pages[i]["method"],
                line=line + 1, start=start, end=start + len(quote), quote=quote,
                text_sha256=sha256("\n".join(lines).encode()).hexdigest())
+    if document is not None:
+        loc["document"] = document
     return dict(id=identify("evidence", aid, loc), **loc)
 
 
-def _asset(item, build, pages, labels):
+def prose_citation(quote, target, kind=None):
+    """Match the complete printed target, including any variant suffix."""
+    if (not isinstance(quote, str) or not isinstance(target, str) or not 1 <= len(target) <= 80
+            or kind not in (None, "figure", "image", "table")):
+        return False
+    cues = re.findall(r"(?<![\w-])(figure|image|table|see)\s+" + re.escape(target)
+                      + r"(?=$|[\s,;:!?]|\.(?:\s|$))", quote, re.I)
+    return bool(cues) and (kind is None or all(c.lower() in ("see", kind) for c in cues))
+
+
+def _asset(item, build, pages, labels, document=None):
     require(isinstance(item, dict))
     shape(item, "kind key parts" + (" see" if "see" in item else ""))
     key, kind = item["key"], item["kind"]
@@ -101,8 +137,12 @@ def _asset(item, build, pages, labels):
             and len(key) <= 80)
     require(kind in ("definition", "text", "figure", "image", "table"))
     require(isinstance(item["parts"], list) and 1 <= len(item["parts"]) <= 16)
-    aid = identify("asset", build, key, kind)
-    parts = [_support(p, pages, labels, aid) for p in item["parts"]]
+    if document is None:
+        aid = identify("asset", build, key, kind)
+    else:
+        aid = identify("asset", build, document, key, kind)
+        item = dict(item, document=document)
+    parts = [_support(p, pages, labels, aid, document) for p in item["parts"]]
     positions = [(p["page"], p["line"]) for p in parts]
     require(positions == sorted(set(positions)))
     first = parts[0]["quote"]
@@ -114,11 +154,13 @@ def _asset(item, build, pages, labels):
         else:
             require(not re.match(r"(?i)\s*see\b", first[len(prefix):]))
     else:
-        require("see" not in item)
         if kind == "text":
             require(len(parts) == 1 and re.search(r"\b" + re.escape(key) + r"\b", first, re.I))
             require(not re.match(r"(?:Figure|Image|Table) ", first))
-        if kind in ("figure", "image", "table"):
+            if "see" in item:
+                require(prose_citation(first, item["see"]))
+        else:
+            require("see" not in item)
             # Inspect the complete named caption inventory independently of the
             # supplied part count, including continuations omitted by mistake.
             header = re.compile(re.escape(kind.title() + " " + key) + r"(?=:|\s|$)", re.I)
@@ -128,7 +170,12 @@ def _asset(item, build, pages, labels):
             require(located == declared)
             for n, part in enumerate(parts):
                 if n and part["page"] == parts[n-1]["page"]:
-                    require(kind == "table" and not re.match(r"(?:Table|Figure|Image) ", part["quote"]))
+                    require(kind == "table")
+                    # A counted item can start with a caption noun. Keep this
+                    # exception narrow so headers and continuations stay distinct.
+                    row = part["quote"]
+                    if re.match(r"(?i)(?:Table|Figure|Image) ", row):
+                        require(re.fullmatch(r"(?:Table|Figure|Image) [a-z]+(?:[ -][a-z]+)* \d+\.?", row))
                     # Table rows must follow the previous line without gaps.
                     require(part["line"] == parts[n-1]["line"] + 1)
                     continue
@@ -139,8 +186,22 @@ def _asset(item, build, pages, labels):
 
 def project(doc, pages, ref, scope):
     build = _header(doc, ref, scope)
-    _check_pages(pages, doc["labels"])
-    assets = [_asset(a, build, pages, doc["labels"]) for a in doc["assets"]]
+    index = dict(build=build, scope=scope, edition=doc["edition"], manifest=ref, pages=pages)
+    if doc["schema"] == 1:
+        index.update(profile=PROFILE, source=doc["source"])
+        _check_pages(pages, doc["labels"])
+        assets = [_asset(a, build, pages, doc["labels"]) for a in doc["assets"]]
+    else:
+        documents = doc["documents"]
+        require(isinstance(pages, dict) and pages.keys() == documents.keys())
+        index.update(profile=BUNDLE_PROFILE, sources={k: d["source"] for k, d in documents.items()})
+        assets = []
+        for name in sorted(documents):
+            item = documents[name]
+            _check_pages(pages[name], item["labels"])
+            assets.extend(_asset(a, build, pages[name], item["labels"], name) for a in item["assets"])
+
+    # Validate links only after assembling the entire pinned edition.
     require(len({a["key"].lower() for a in assets}) == len(assets))
     table = {a["key"]: a for a in assets}
     for node in assets:
@@ -149,9 +210,10 @@ def project(doc, pages, ref, scope):
             seen.add(node["key"])
             target = node["see"]
             require(target in table and target not in seen and len(seen) <= 2)
+            if node["kind"] == "text":
+                require(prose_citation(node["parts"][0]["quote"], target, table[target]["kind"]))
             node = table[target]
-    return dict(profile=PROFILE, build=build, scope=scope, edition=doc["edition"],
-                source=doc["source"], manifest=ref, pages=pages, assets=assets)
+    return dict(index, assets=assets)
 
 
 def load(store, scope, build):
@@ -163,11 +225,13 @@ def load(store, scope, build):
     require(state["generation"] == 1 and ref["key"] == f"artifacts/{scope}/{build}.json")
     raw = store.get(ref)
     index = decode(raw)
-    shape(index, "profile build scope edition source manifest pages assets")
+    require(isinstance(index, dict))
+    shape(index, "profile build scope edition manifest pages assets " +
+          ("sources" if "sources" in index else "source"))
     doc = _manifest(store, scope, index["manifest"])
     verified = project(doc, index["pages"], index["manifest"], scope)
     require(verified["build"] == build and canonical(verified) == raw)
-    return verified, store.get(doc["source"])
+    return verified, _originals(store, doc)
 
 
 def ingest(store, scope, event):
@@ -178,7 +242,8 @@ def ingest(store, scope, event):
     pk = f"BUILD#{scope}#{build}"
     if store.read(pk) is None:
         from .extract import extract
-        pages = extract(store.get(doc["source"]))
+        raw = _originals(store, doc)
+        pages = extract(raw) if doc["schema"] == 1 else {k: extract(v) for k, v in raw.items()}
         index = project(doc, pages, ref, scope)
         artifact = store.put(f"artifacts/{scope}/{build}.json", canonical(index))
         # A concurrent winner owns the only completion. Always reopen its version.

@@ -11,3 +11,8 @@ neat/*
 !neat/query.py
 !neat/connection.py
 !neat/graph.py
+!neat/discovery.py
+!neat/facets.py
+!neat/nlp.py
+!neat/rank.py
+!requirements-search.txt

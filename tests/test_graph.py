@@ -2,9 +2,12 @@
 from copy import deepcopy
 from hashlib import sha256
 import os
+from tempfile import TemporaryDirectory
 import unittest
 
+from neat import core, relay
 from neat.graph import _plan
+from neat.store import LocalStore
 
 
 def identity(name):
@@ -29,6 +32,65 @@ def example():
 
 
 class GraphContract(unittest.TestCase):
+    def prose(self, reference, key="C12(K)", kind="figure"):
+        line = "For a dry sail, " + reference + "."
+        caption = (kind.title() + " " if kind != "definition" else "") + key + ": Trim."
+        page = {"method": "native", "lines": [line, caption]}
+        source = {"key": "sources/sail/r1.pdf", "version": "v1", "sha256": identity("page")}
+        doc = {"schema": 1, "scope": "sail", "edition": "r1", "source": source,
+               "labels": [None], "assets": [
+                   dict(kind="text", key="dry sail", see=key, parts=[dict(index=0, quote=line)]),
+                   dict(kind=kind, key=key, parts=[dict(index=0, quote=caption)])]}
+        ref = dict(source, key="manifests/sail/r1.json")
+        return core.project(doc, [page], ref, "sail")
+
+    def test_prose_requires_complete_printed_reference_and_kind(self):
+        for kind in ("figure", "table", "image"):
+            for cue in (kind.title(), "see " + kind.title(), "See"):
+                with self.subTest(kind=kind, cue=cue):
+                    index = self.prose(cue + " C12(K)", kind=kind)
+                    _, _, rows, _ = _plan(index, identity("ticket"), ["viewer"])
+                    row = next(row for row in rows if row["key"] == "dry sail")
+                    self.assertEqual((row["via"], row["target"]), ("REFERENCES", "C12(K)"))
+        for cue in ("C12(K)", "Table C12(K)", "see Image C12(K)", "see C12(K)A",
+                    "see Figure C12(K)-1", "Figure C12(K).2", "oversee C12(K)", "see C12"):
+            with self.subTest(cue=cue), self.assertRaises(ValueError):
+                self.prose(cue)
+        with self.assertRaises(ValueError):
+            self.prose("see C12(K)", key="C12")
+        with self.assertRaises(ValueError):
+            self.prose("see tie", key="tie", kind="definition")
+
+    def test_prose_target_cannot_be_substituted_before_publication(self):
+        for target in ("absent", "definition", "image"):
+            index = self.prose("see Figure C12(K)")
+            if target == "absent":
+                index["assets"][0]["see"] = "missing"
+            else:
+                index["assets"][1]["kind"] = target
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                _plan(index, identity("ticket"), ["viewer"])
+
+    def test_stamped_scan_and_cross_document_prose_survive_ingest_retry(self):
+        store = LocalStore(self.enterContext(TemporaryDirectory()))
+        for edition, shift in (("r1", 0), ("r2", 1)):
+            event = {"manifest": relay.stage(store, edition)}
+            build = core.ingest(store, "relay", event)
+            self.assertEqual(core.ingest(store, "relay", event), build)
+            index, raw = core.load(store, "relay", build["build"])
+            self.assertEqual(raw, {k: doc[0] for k, doc in relay.sample(edition).items()})
+            assets = {a["key"]: a for a in index["assets"]}
+            self.assertEqual(assets["lint brush"]["document"], "manual")
+            self.assertEqual(assets["D14B"]["document"], "diagrams")
+            _, _, rows, _ = _plan(index, identity(edition), ["viewer"])
+            plan = {r["key"]: r for r in rows}
+            self.assertEqual(plan["lint brush"]["via"], "REFERENCES")
+            self.assertEqual(plan["lint brush"]["target"], "D14B")
+            self.assertEqual(plan["D14B"]["pages"], [3 + shift])
+            scan, = assets["fault lamp"]["parts"]
+            self.assertEqual((scan["method"], scan["page"], scan["label"], scan["line"]),
+                             ("ocr", 4 + shift, "9", 2))
+
     def test_plan_binds_ordered_support_and_ticket_specific_grants(self):
         index, ticket = example(), identity("first")
         plan = _plan(index, ticket, ["viewer", "operator"])

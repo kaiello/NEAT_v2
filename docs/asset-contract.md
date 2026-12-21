@@ -1,4 +1,4 @@
-# Asset contract 1
+# Asset contracts
 
 This [specification](spec.md) distinguishes the operator's manifest,
 the machine-checked index and the response seen by a reader. All text and
@@ -6,9 +6,9 @@ illustrations in the tests are fictional.
 
 ## Immutable inputs
 
-A manifest has `schema` equal to 1, `scope`, `edition`, `source`, `labels`
-and `assets`. Scope and edition are bounded lower-case slugs. Source is
-a reference with `key`, `version` and lower-case hexadecimal `sha256`. For
+The single-document manifest has `schema` equal to 1, `scope`, `edition`,
+`source`, `labels` and `assets`. Scope and edition are bounded lower-case slugs.
+Source is a reference with `key`, `version` and lower-case hexadecimal `sha256`. For
 S3 the version is its exact VersionId. Resolve inputs under the configured
 bucket and scope. Reject unversioned or null versions. Hash original
 bytes before decoding. A different edition or different byte identity
@@ -67,11 +67,13 @@ locators, ambiguity, access changes and rollback independently.
 
 ## Operator and reader interfaces
 
-Use [the synthetic pack builder](../neat/fixtures.py) for the exact object
-shapes. The reviewed deployment fixes the bucket and scope. A trusted operator
-pins `manifests/{scope}/{edition}.json` and the manifest pins
-`sources/{scope}/{edition}.pdf`. The ingest event contains only `manifest`
-with the three reference fields above. The returned build identifies
+Use the [single-PDF builder](../neat/fixtures.py) or the
+[bundle builder](../neat/bench.py) for the exact object shapes.
+A deployment fixes the bucket and scope. A trusted operator pins
+`manifests/{scope}/{edition}.json` and the manifest pins
+`sources/{scope}/{edition}.pdf` or each [bundle member](#schema-2-bundle).
+The ingest event contains only `manifest` with the three reference fields
+above. The returned build identifies
 `artifacts/{scope}/{build}.json` through a completed build record.
 
 Use this first Index event shape with a real build digest and approved
@@ -126,3 +128,77 @@ Cap originals and checked artifacts at 3 MiB each. Enforce 1–16 pages,
 64,000 line characters per page, 128 assets, 16 parts per asset and
 1,024 characters per quote. Mixed pages with a native text layer do not
 receive region OCR. Review every scan against its trusted transcription.
+
+## Schema 2 bundle
+
+Keep one scope, edition, build ticket, generation and access policy.
+The manifest at `manifests/{scope}/{edition}.json` has exactly `schema`
+(integer 2), `scope`, `edition` and `documents`. Each of two to four
+document slugs maps to a separate `source`, `labels` and `assets`.
+Use the immutable key `sources/{scope}/{edition}/{document}.pdf` with
+an exact version and SHA-256. All schema 1 PDF verification rules
+apply per original. Keep at most 128 assets in total.
+
+Require globally unique qualified asset keys and validate all explicit
+references as one graph. For example a guide entry may point to an atlas
+caption. A repeated short component name may require qualification.
+Each part is bound to the document slug and its local page numbering.
+A bundle result uses `sources` keyed only by the returned document
+slugs, each carrying `version` and `sha256`. A schema 1 result keeps its
+original singular `source` field. Every bundle link carries its document
+in addition to build, edition, generation, evidence ID and physical page.
+A different document must never be substituted, even when page labels
+match. Read and source grants cover the entire bundle. Never bundle
+documents with different reader populations.
+
+## Relay extensions
+
+A single-line text asset may explicitly cite one captioned figure, image
+or table in the active build. Require a complete printed identifier and a
+matching kind if printed. Reopen the prose and the destination separately.
+A textual mention creates no edge without a validated declaration.
+
+Treat a page with only a native page marker as a scan candidate. Preserve
+the exact native marker once, reject conflicts and label the result OCR.
+Never rewrite the PDF. A draft uses private temporary object versions and
+is for operator review only. Replace its source pins with actual immutable
+versions before ingestion. Verify omissions, inferred row boundaries,
+labels, text keys and links against every page.
+
+## Handoff pack
+
+Use an immutable, operator-reviewed synthetic directory under ignored
+`out/` or an external temporary directory. Do not use symlinks, junctions,
+nested repositories, hidden inputs or an in-place output. Supply exactly
+`manifest.json`, `cases.json` and `pdfs/`. JSON is UTF-8. Each PDF is at
+most 3 MiB and 16 pages. The existing asset and extraction limits apply.
+
+The manifest uses the same schema 1 or 2 fields and exact quoted parts
+described above. For this local transport only, each `source` can be
+`{"file":"guide.pdf","sha256":"<64 lowercase hex digits>"}` or a plain
+SHA-256 digest. A draft's full source pin with the proper logical object
+key is also accepted. Put only simple PDF filenames in `pdfs/`. With
+digest-only or draft pins use the document slug plus `.pdf` for bundles
+and the sole PDF for schema 1. Match files one to one and verify all
+hashes before staging. Fresh local object versions replace transport
+pins. Never trust an ambient bucket or fetch a missing original.
+
+The cases array contains one or more required positive checks and can
+also contain negative and ambiguity checks. For example, for a pack
+defining P8 and both seals, use these three cases.
+
+```json
+[
+  {"question":"Show P8", "mode":"support", "expected":["P8"]},
+  {"question":"Show the seal", "mode":"ambiguous", "expected":["inboard seal","outboard seal"]},
+  {"question":"Crop P8", "mode":"abstain", "expected":[]}
+]
+```
+
+Use exact, distinct, case-sensitive seed keys for support (one to three)
+and ordered choices for ambiguity (two to three). A positive requires all
+named seeds, their complete routes and only their evidence. Recheck each
+returned link against fresh extraction and the operator's quoted parts.
+No negative or ambiguity may return evidence. The verifier leaves the
+input unchanged. An independent operator should supply all three modes
+and audit the draft's prose keys and table boundaries before sign-off.

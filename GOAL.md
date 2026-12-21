@@ -10,12 +10,19 @@ well as the destination. If the evidence only locates the parent illustration,
 say so. A link to the original page does not establish a panel boundary or a
 crop. Never explain what a diagram means or invent missing details.
 
+Readers may ask natural-language questions about the active manual.
+Return source passages, page links and named alternatives. For comparisons,
+present each supported passage separately. A related passage can help a
+reader without resolving the question. Never promise an answer to every
+question. Ask for a more precise identifier or abstain when support is
+missing. See [semantic retrieval requirements](docs/spec.md#semantic-retrieval).
+
 ## Decisions and scope
 
 - The execution target is **Lambda only**. Use separate ingestion, publication,
   search and authorized source functions. Keep a local test path that exercises
   the same rules without cloud credentials.
-- Start with one small, versioned PDF per release in one trusted scope. Support
+- Use a small versioned PDF or a bounded bundle of related PDFs in one trusted scope. Support
   native text, English OCR, definitions, captions, figures, images and tables
   using an operator-reviewed manifest. Require explicit source support.
 - Exact identifiers and explicit relationships come first. Measure lexical
@@ -29,7 +36,17 @@ crop. Never explain what a diagram means or invent missing details.
 Only permissively licensed open weights are eligible. One developer-only
 exception permits a capped DeepSeek Flash routing test with fixed fictional
 questions. It can suggest a lookup. It cannot see documents or create evidence.
-Keep this project private pending a rights and license decision.
+The upstream repository is public. Keep this review branch local. Public
+visibility does not grant a project license or clear redistribution.
+
+## Second corpus review
+
+Test the same search path against a fictional optical bench guide and a
+separate service atlas. A term may redirect to another original in the
+same release. Preserve the exact source of each step. Require clarification
+for ambiguous names. Report every unsupported part of a request by
+abstaining on the whole request when complete coverage is unavailable.
+See [the bundle requirements](docs/spec.md#second-corpus).
 
 ## Gates
 
@@ -46,3 +63,32 @@ Keep this project private pending a rights and license decision.
 
 Use the [requirements](docs/spec.md) and [build cards](docs/build-plan.md)
 to evaluate proposed changes. Preserve prior evidence when those change.
+
+## Card 5c review
+
+Route requests using the active inventory and printed evidence. A mention
+of an event cannot establish its duration. Analyze compatible units, linked
+evidence, repeated targets and explicit exclusions before returning a source.
+Exercise a three-original [Relay](docs/spec.md#local-language-routing)
+edition with a scanned image under a native page marker. Keep the older
+selectors and their measurements for comparison. The optional search
+image runs the approved E5 model locally. No live inference or deployment.
+
+## Card 5d review
+
+A count must describe the requested row. A redirect must start and end in
+the named documents. An offline semantic search image must carry and
+verify its own approved model. Use the four-PDF [Valve exercise](docs/spec.md#local-handoff)
+and [operator pack](docs/asset-contract.md#handoff-pack) to check these
+requirements. Count an unmet required positive as a failed handoff even
+when every returned link is correct. An engineering rehearsal still
+leaves the second operator's independent Gate 3 review outstanding.
+
+## Card 5e local freeze
+
+Measure whether ordinary changes in wording preserve evidence boundaries.
+A supported handoff requires complete expected results, exact authorized
+reopens and revocation. Preserve failed measurements and distinguish a
+local archive replay from a clean offline rebuild. The [R29–R32 gates](docs/spec.md#paraphrase-safety-and-handoff-replay)
+use synthetic regressions. Independent evaluation awaits a separately
+supplied sealed pack after the local freeze.

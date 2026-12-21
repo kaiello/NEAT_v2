@@ -3,6 +3,8 @@ from hashlib import sha256
 import json
 import re
 
+from .core import prose_citation
+
 
 def _require(condition):
     if not condition:
@@ -44,8 +46,12 @@ def _plan(index, ticket, readers):
         _require(all(type(p) is int and p > 0 for p in pages) and pages == sorted(pages))
         target = asset.get("see")
         via = ""
-        if target is not None:
-            _require(asset["kind"] == "definition" and isinstance(target, str) and target in assets)
+        if "see" in asset:
+            _require(asset["kind"] in ("definition", "text")
+                     and isinstance(target, str) and target in assets)
+            if asset["kind"] == "text":
+                _require(len(asset["parts"]) == 1 and prose_citation(
+                    asset["parts"][0].get("quote"), target, assets[target]["kind"]))
             via = "SEE_ALSO" if assets[target]["kind"] == "definition" else "REFERENCES"
             visited = {key}
             dst = target

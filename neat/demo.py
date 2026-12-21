@@ -3,6 +3,7 @@ import argparse
 from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
+from functools import lru_cache
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +21,17 @@ def check(condition):
 
 
 def build(rt, edition):
-    ref = stage(rt.store, edition)
+    if rt.scope == "valve":
+        from . import valve
+        ref = valve.stage(rt.store, edition, rt.scope)
+    elif rt.scope == "relay":
+        from . import relay
+        ref = relay.stage(rt.store, edition, rt.scope)
+    elif rt.scope == "bench":
+        from . import bench
+        ref = bench.stage(rt.store, edition, rt.scope)
+    else:
+        ref = stage(rt.store, edition)
     result = handlers.ingest({"manifest": ref}, None, runtime=rt)
     check(result == handlers.ingest({"manifest": ref}, None, runtime=rt))
     return result["build"]
@@ -38,7 +49,8 @@ def inspect(rt, result):
         response = open_source(rt, link)
         check(response["statusCode"] == 200)
         raw = b64decode(response["body"], validate=True)
-        check(sha256(raw).hexdigest() == result["source"]["sha256"])
+        pin = result["sources"][part["document"]] if "document" in part else result["source"]
+        check(sha256(raw).hexdigest() == pin["sha256"])
         check(part["index"] + 1 == part["page"])
         links.append(link)
     return links
@@ -81,9 +93,19 @@ def smoke(rt, first):
                 stale_links_withheld=2, history=history)
 
 
+@lru_cache(maxsize=1)
+def _semantic():
+    from .rank import scorer
+    return scorer(Path("out/models"))
+
+
+def semantic_rank(question, documents):
+    return _semantic()(question, documents)
+
+
 def compare(rt):
-    from .rank import rank
-    semantic = replace(rt, ranker=lambda q, docs: rank(q, docs, Path("out/models")))
+    rt = replace(rt, expand=False)
+    semantic = replace(rt, ranker=semantic_rank)
     # Fixed experiments. Measure retrieval only, never claim a verified answer here.
     results = []
     for question, key in [("green tray", "marker"), ("paper wing", "B16A"),
@@ -118,19 +140,39 @@ def live(rt):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("query").add_argument("question")
+    query = commands.add_parser("query")
+    query.add_argument("question")
+    query.add_argument("--corpus", choices=["stage", "bench", "relay", "valve"], default="stage")
+    commands.add_parser("bench-eval", help="paired guide and atlas retrieval with pinned E5")
+    commands.add_parser("relay-eval", help="paired retrieval on the three Relay originals")
+    commands.add_parser("valve-eval", help="paired retrieval on the four Valve originals")
+    query.add_argument("--semantic", action="store_true", help="add pinned local E5 candidates")
+    query.add_argument("--edition", help="expected active edition, never selects a different one")
+    query.add_argument("--generation", type=int)
+    commands.add_parser("evaluate").add_argument("split", choices=["dev", "holdout"])
     commands.add_parser("smoke")
     commands.add_parser("compare")
     commands.add_parser("live-route", help="one separately approved synthetic API request")
     args = parser.parse_args()
+    bundles = {"bench-eval": "bench", "relay-eval": "relay", "valve-eval": "valve"}
+    if args.action in bundles or args.action in ("evaluate", "compare") or getattr(args, "semantic", False):
+        _semantic()  # Initialize before Docling on Windows. No question or evidence scored here.
     with TemporaryDirectory() as root, local_graph() as graph:
-        rt = handlers.Runtime(LocalStore(root), "stage", graph, "local", "local")
+        scope = bundles.get(args.action, getattr(args, "corpus", "stage"))
+        rt = handlers.Runtime(LocalStore(root), scope, graph, "local", "local")
         first = build(rt, "r1")
         promote(rt, first, 0, access={"read": ["reader", "limited"], "source": ["reader"]})
         if args.action == "query":
-            report = ask(rt, args.question)
-            if report["status"] == "verified":
+            pins = {k: v for k, v in vars(args).items()
+                    if k in ("edition", "generation") and v is not None}
+            if args.semantic:
+                rt = replace(rt, ranker=semantic_rank)
+            report = ask(rt, args.question, **pins)
+            if "evidence" in report:
                 inspect(rt, report)
+        elif args.action == "evaluate" or args.action in bundles:
+            from tests.relay_gate import evaluate
+            report = evaluate(rt, semantic_rank, split=getattr(args, "split", None))
         elif args.action == "smoke":
             report = smoke(rt, first)
         elif args.action == "compare":

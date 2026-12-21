@@ -1,6 +1,7 @@
 """R01/R02 extraction checks. All pages are original, in-memory fixtures."""
 from contextlib import closing
 from io import BytesIO
+import os
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -9,7 +10,8 @@ import pypdfium2 as pdfium
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
-from neat.extract import extract
+from neat import relay
+from neat.extract import _english_data, extract
 
 
 def document(*pages):
@@ -44,6 +46,38 @@ def raster():
 
 
 class PdfExtraction(unittest.TestCase):
+    def test_stamped_scan_uses_real_ocr_and_keeps_marker_once(self):
+        for edition, ordinal in (("r1", 4), ("r2", 5)):
+            raw, labels, _ = relay.sample(edition)["diagrams"]
+            self.assertEqual(labels[ordinal - 1], "9")
+            with closing(pdfium.PdfDocument(raw)) as pdf, closing(pdf[ordinal - 1]) as leaf:
+                with closing(leaf.get_textpage()) as text:
+                    self.assertEqual(text.get_text_bounded().strip(), "Page 9")
+            pages = extract(raw)
+            self.assertTrue(all(p["method"] == "native" for p in pages[:-1]))
+            self.assertEqual(pages[ordinal - 1], {
+                "method": "ocr", "lines": ["Page 9", "Amber fault lamp means coil check is required."]})
+
+    def test_stamp_cannot_conflict_disappear_or_duplicate(self):
+        raw = document((360, 180, ["Page 9"]))
+        with patch("neat.extract._ocr", return_value=["Body"]):
+            self.assertEqual(extract(raw), [{"method": "ocr", "lines": ["Page 9", "Body"]}])
+        for lines in ([], ["Page 9"], ["Page 8", "Body"], ["Page 9", "page 9", "Body"],
+                      ["Page 9", "Body", "Page 9"]):
+            with self.subTest(lines=lines), patch("neat.extract._ocr", return_value=lines):
+                with self.assertRaises(ValueError):
+                    extract(raw)
+        for stamps in (["Page 9", "Page 9"], ["Page 9", "Page 8"]):
+            with patch("neat.extract._ocr", return_value=["Page 9", "Body"]):
+                with self.assertRaises(ValueError):
+                    extract(document((360, 180, stamps)))
+
+    def test_configured_weights_do_not_depend_on_path_lookup(self):
+        folder = _english_data()
+        with patch.dict(os.environ, {"TESSDATA_PREFIX": folder}), \
+                patch("neat.extract.shutil.which", side_effect=AssertionError):
+            self.assertEqual(_english_data(), folder)
+
     def test_mixed_methods_preserve_page_slots_and_printed_lines(self):
         raw = document((360, 180, ["First marker", "Page A-1"]),
                        (360, 180, raster()),

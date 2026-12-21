@@ -12,7 +12,16 @@ first implementation. Keep fixture truth independent of returned answers.
 | 3 | Add term, exact ID, caption and OCR search with bounded explicit traversal. | Ordered supports, partial views and ambiguous families remain distinct. Compare graph-on and graph-off on identical questions. |
 | 4 | Exercise both read handlers against local storage and role changes. | No evidence or bytes after denial, stale pin or unauthorized direct or range request. |
 | 5 | Assemble the Lambda packages and inspect the template locally. | Record executed checks and limitations. Stop for [console review](aws-console-checklist.md). |
+| 5a | Local semantic expansion under [R13–R16](spec.md#semantic-retrieval). | Freeze questions before calibration. Report coverage, source checks, abstentions and misses separately. |
+| 5b | [R17–R20](spec.md#second-corpus) cover document-bound citations and qualified multi-part requests. | Freeze a second project matrix. Compare both selectors and disabled redirects. Check every link, access change and both Lambda packages. Record misses separately from source correctness. |
 | 6 | Future owner-approved pilot and independent handoff. | Separate decision, tested identity boundary, monitored rollback and independently supplied truth. |
+
+### Review after card 5b
+
+The [Lumen results](acceptance.md) leave the negative-abstention gate open.
+Before changing retrieval again, freeze new development examples for
+missing attributes and coordinated questions that share one source.
+Reserve an independently authored evaluation set for judging improvement.
 
 ## Decisions
 
@@ -27,3 +36,63 @@ at a matched budget. Allow a separately measured, fixed synthetic Flash
 routing trial under [the model policy](decisions.md). Keep production
 inference disabled. Consider visual ranking only after documenting a
 baseline miss and obtaining a new benchmark and approval.
+
+## Card 5c sequence
+
+1. Freeze [R21–R24](spec.md#local-language-routing), two editions of the
+   [Relay PDFs](../neat/relay.py) and [20 development and 16 held questions](../tests/relay_cases.py).
+2. Pin the matrix bytes. Add routing, mixed-page ingestion, operator
+   drafting, tests and separate local search packaging. Freeze the code
+   before scoring held questions.
+3. Run paired checks and record denominators, first failure stages,
+   original-link integrity and packaging constraints. Stop for review.
+
+The [pinned Lumen run](acceptance.md) at the v2 base recorded lexical
+development 6 to 10 of 12 and hybrid development 8 to 11 of 12. Both
+hybrids recovered 4/10 held supports. The first missing stage on dev 10
+and held 3 and 7 was score separation. Held 4 and 6 failed exclusion or
+alternative parsing. Held 8 and 9 split a single target. Held 11 failed
+component clarification. Held 13 passed similarity without checking for
+a duration. All 120 links reopened. These observations predate v3.
+Only consider a second encoder on a separate approved card if a residual
+miss justifies it.
+
+## Card 5d sequence
+
+1. [R25–R28](spec.md#local-handoff) freeze the [Valve generator](../neat/valve.py),
+   source truth and [evaluation groups](../tests/valve_cases.py) on the
+   local v4 branch. Check for duplicate questions and hash the matrix.
+2. Write regressions before changing behavior. Address measurement and
+   routing errors, drafting, error responses and packaging. Exercise the
+   operator pack verifier including a missed positive. Use only development
+   questions for calibration. Commit before running the held group.
+3. Run the four paired CLI evaluations, graph and host suites, offline ZIP
+   and both image checks and an operator-format rehearsal. Add results to
+   [acceptance](acceptance.md) without changing earlier scores.
+
+Use `python -B -m neat.demo valve-eval` and
+`python -B tools/verify_handoff.py --pack out/valve-pack --semantic` with
+the same local engine and pinned encoder. Stop at local review. Neither
+hosted inference nor publication is part of this card.
+
+Valve matrix SHA-256
+`5fafb4c8205da75fbc7db64df2582ee62b15f75823b13d0991caa41f67e4eb69`.
+The held set has nine supported requests, so eight complete recoveries
+are required. Its five negatives and two clarifications are separate gates.
+The project authors used supplied scenarios. This is a first-run project
+holdout only.
+
+## Card 5e
+
+1. Freeze [review probes](../tests/paraphrase_cases.py), the
+   [invariant generator](../tests/invariants.py) and [baseline](acceptance.md#card-5e-baseline)
+   before any selector or verifier changes.
+2. Implement R29–R32 and test the reviewed defects. Calibrate only on
+   review and development cases. Keep generated families and earlier
+   holdouts fixed. Rehearse the CLI and both package paths locally.
+3. Record gates, residual misses and offline prerequisites. Tag the local
+   documentation commit `card5e-freeze` even if a gate remains open.
+
+A separate, later docs-only step may record the unchanged verifier reports
+once per lane on an externally authored sealed pack. Any misses inform
+a subsequent card. No sealed input is needed for these three commits.

@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
+from functools import lru_cache
 import re
 
 from . import core, query
@@ -21,10 +23,24 @@ class Runtime:
     follow: bool = True
     ranker: object = None
     proposal: object = None
+    expand: bool = True
+    previous: bool = False  # Evaluation injection only, never accepted from a request.
+    selector: str = "v3"
+
+
+@lru_cache(maxsize=1)
+def _scorer(folder):
+    from .rank import scorer
+    return scorer(folder)
+
+
+def _default_ranker():
+    value = os.getenv("NEAT_MODEL_DIR")
+    return _scorer(Path(value).resolve()) if value else None
 
 
 @contextmanager
-def _runtime(injected, needs_graph=True):
+def _runtime(injected, needs_graph=True, *, ranker=None):
     if injected is not None:
         yield injected
         return
@@ -32,7 +48,8 @@ def _runtime(injected, needs_graph=True):
     scope = os.environ["NEAT_SCOPE"]
     if needs_graph:
         with remote_graph() as graph:
-            yield Runtime(store, scope, graph, os.getenv("NEAT_ISSUER"), os.getenv("NEAT_AUDIENCE"))
+            yield Runtime(store, scope, graph, os.getenv("NEAT_ISSUER"), os.getenv("NEAT_AUDIENCE"),
+                          ranker=ranker)
     else:
         yield Runtime(store, scope)
 
@@ -49,8 +66,10 @@ def index(event, context, *, runtime=None):
 
 def _subject(event, rt):
     claims = event["requestContext"]["authorizer"]["claims"]
-    core.require(rt.issuer and rt.audience and claims["iss"] == rt.issuer
-                 and claims["aud"] == rt.audience and claims["token_use"] == "id"
+    issuer = rt.issuer if rt is not None else os.getenv("NEAT_ISSUER")
+    audience = rt.audience if rt is not None else os.getenv("NEAT_AUDIENCE")
+    core.require(issuer and audience and claims["iss"] == issuer
+                 and claims["aud"] == audience and claims["token_use"] == "id"
                  and core.matches(r"[a-zA-Z0-9-]{1,96}", claims["sub"]))
     return claims["sub"]
 
@@ -81,12 +100,18 @@ _BAD = (KeyError, ValueError, TypeError, RecursionError)
 
 def search(event, context, *, runtime=None):
     try:
-        with _runtime(runtime) as rt:
-            subject = _subject(event, rt)
-            try:
-                body = _body(event)
-            except _BAD:
-                return _json(400, "invalid")
+        subject = _subject(event, runtime)
+        try:
+            body = _body(event)
+        except _BAD:
+            return _json(400, "invalid")
+        # Only Search needs local weights. Keep model pin failures distinct
+        # from invalid identities, and leave the ZIP's lexical path intact.
+        try:
+            ranker = _default_ranker() if runtime is None else None
+        except Exception:
+            return _json(503, "unavailable")
+        with _runtime(runtime, ranker=ranker) as rt:
             return _json(200, query.lookup(rt, subject, body))
     except _BAD:
         return _json(404, "withheld")
@@ -118,9 +143,12 @@ def source(event, context, *, runtime=None):
     try:
         with _runtime(runtime) as rt:
             subject = _subject(event, rt)
-            eid = event["pathParameters"]["evidence"]
+            path = event["pathParameters"]
             params = event["queryStringParameters"]
+            core.require(isinstance(path, dict) and isinstance(params, dict))
+            eid = path["evidence"]
             multi = event.get("multiValueQueryStringParameters")
+            core.require(multi is None or isinstance(multi, dict))
             core.require(not multi or multi == {k: [v] for k, v in params.items()})
             raw, head = query.reopen(rt, subject, eid, params)
             size = len(raw)
