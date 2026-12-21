@@ -17,9 +17,33 @@ question or follows a citation. Every factual response is extractive.
 | R07 | Require trusted identity and active scope before ranking, traversal and source access. Recheck the pin after I/O. Wrong edition, stale generation and revoked grants withhold data. Never accept a caller role, principal, scope or file path as authority. |
 | R08 | Return links only for verified evidence and full-document entitlement. Reauthorize every full or single-range request, including locator and version checks. Use 200/206, 416 for an authorized invalid range and no bytes on denial. |
 | R09 | Package ingestion separately from publication, search and source. Exercise synthetic requests locally. Verify handlers, size limits and infrastructure definitions without a deployment. |
-| R10 | Keep the repository source-only and private. Record exact test outcomes and independent handoff gaps. Gate all AWS changes on [console decisions](aws-console-checklist.md). |
+| R10 | Keep the review branch local and source-only. Record exact test outcomes and independent handoff gaps. Gate all AWS changes on [console decisions](aws-console-checklist.md). |
 | R11 | Use Neo4j Community constraints and parameterized Cypher. Scope every asset, evidence and reference hop to the activated ticket and reader grant. Replay without duplicates. Verify direct, SEE_ALSO and REFERENCES results against stored evidence. |
 | R12 | Use [approved open weights](decisions.md) only. Compare local E5 candidates with lexical results. Keep developer-only Flash suggestions outside deployed packages. Admit only fixed synthetic inputs and validated literal terms. Provider failure must preserve deterministic lookup. |
+
+## Semantic retrieval
+
+| ID | Acceptance condition |
+| --- | --- |
+| R13 | Preserve exact ID, edition, type and literal term precedence. Allow bounded natural-language references, explicit See links and comparisons of at most three assets. Return separate source hits. Never infer a missing variant, region, panel or interpretation. |
+| R14 | Add local E5 candidate scoring alongside lexical matching. Require a minimum useful match and abstain on unsupported requests. Separate rank evidence from authority. Only exact lookup retains verified result status. Show paths and verbatim support, with clear markers for related candidates. |
+| R15 | Check the current release and whole-edition grant before ranking. Reopen the same immutable source, validate every selected path through Neo4j and verify the active ticket after I/O. Recheck authorization, release and page for each document or range request. Withhold the entire set on a stale or malformed hit. |
+| R16 | Freeze [r1 cases](../tests/semantic_cases.py) before tuning. Compare unchanged exact/lexical retrieval with enhanced lexical and local E5 at k=3. Report coverage, unrelated hits, unresolved cases and source precision separately. Keep the existing developer-only routing smoke out of the experiment. |
+
+Use DEV for calibration. Evaluate HOLDOUT only after freezing implementation.
+The companion-authored split was visible before the run and shares the
+fixture. Treat it as project evaluation. For each positive, count discovery
+only when all expected seed keys occur within three hits. Count complete
+usable support separately, including every redirect, destination and
+continuation. Verify the exact original bytes and independent quote/page
+truth for every returned link, including incidental hits. Record surplus
+seeds, ambiguity and abstention separately. The baseline may discover an
+asset by key without supplying evidence.
+
+No unauthorized or stale evidence, unsupported verified result, guessed
+panel or invalid link may pass. Report misses honestly. Use unchanged
+release-wide read and full-source rights. Per-asset grants and production
+embedding infrastructure require a separate design.
 
 ## Measured release rule
 

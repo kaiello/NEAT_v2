@@ -10,6 +10,13 @@ well as the destination. If the evidence only locates the parent illustration,
 say so. A link to the original page does not establish a panel boundary or a
 crop. Never explain what a diagram means or invent missing details.
 
+Readers may ask natural-language questions about the active manual.
+Return source passages, page links and named alternatives. For comparisons,
+present each supported passage separately. A related passage can help a
+reader without resolving the question. Never promise an answer to every
+question. Ask for a more precise identifier or abstain when support is
+missing. See [semantic retrieval requirements](docs/spec.md#semantic-retrieval).
+
 ## Decisions and scope
 
 - The execution target is **Lambda only**. Use separate ingestion, publication,
@@ -29,7 +36,8 @@ crop. Never explain what a diagram means or invent missing details.
 Only permissively licensed open weights are eligible. One developer-only
 exception permits a capped DeepSeek Flash routing test with fixed fictional
 questions. It can suggest a lookup. It cannot see documents or create evidence.
-Keep this project private pending a rights and license decision.
+The upstream repository is public. Keep this review branch local. Public
+visibility does not grant a project license or clear redistribution.
 
 ## Gates
 
