@@ -1,0 +1,102 @@
+"""R23. Exercise the actual draft CLI, then re-pin local originals and ingest."""
+from contextlib import redirect_stderr
+from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+from neat import bench, core, fixtures, relay
+from neat.store import LocalStore
+
+
+# Load the repository CLI by path even when a package named tools is installed.
+CLI = Path(__file__).resolve().parents[1] / "tools/draft_manifest.py"
+spec = spec_from_file_location("draft_manifest", CLI)
+draft = module_from_spec(spec)
+spec.loader.exec_module(draft)
+
+
+class DraftManifest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.out = self.root / "draft.json"
+
+    def round_trip(self, source, docs):
+        args = [sys.executable, "-B", "tools/draft_manifest.py",
+                "--scope", source, "--edition", "r1", "--out", str(self.out)]
+        for name, (raw, _, _) in docs.items():
+            pdf = self.root / f"{name}.pdf"
+            pdf.write_bytes(raw)
+            args += ["--pdf", str(pdf)] if name is None else ["--doc", f"{name}={pdf}"]
+        result = subprocess.run(args, cwd=draft.ROOT, capture_output=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = self.out.read_bytes()
+        manifest = core.decode(data)
+        self.assertEqual(data, core.canonical(manifest))
+        self.assertNotIn(str(self.root).encode(), data)
+        self.assertEqual(manifest["schema"], 1 if None in docs else 2)
+        store = LocalStore(self.root / "objects")
+        for name, (raw, labels, assets) in docs.items():
+            entry = manifest if name is None else manifest["documents"][name]
+            self.assertEqual(entry["labels"], labels)
+            self.assertEqual(entry["source"]["sha256"], sha256(raw).hexdigest())
+            self.assertEqual((self.root / f"{name}.pdf").read_bytes(), raw)
+            # Headings also appear as text. All authored rows must be present verbatim.
+            for asset in assets:
+                self.assertIn(asset, entry["assets"])
+            entry["source"] = store.put(entry["source"]["key"], raw)
+        ref = store.put(f"manifests/{source}/r1.json", core.canonical(manifest))
+        build = core.ingest(store, source, {"manifest": ref})["build"]
+        return core.load(store, source, build)[0]
+
+    def test_stagecraft(self):
+        self.round_trip("stage", {None: fixtures.sample("r1")})
+
+    def test_lumen(self):
+        self.round_trip("bench", bench.sample("r1"))
+
+    def test_relay(self):
+        index = self.round_trip("relay", relay.sample("r1"))
+        self.assertEqual(index["pages"]["diagrams"][-1]["method"], "ocr")
+        asset = next(a for a in index["assets"] if a["key"] == "lint brush")
+        self.assertEqual((asset["document"], asset["see"]), ("manual", "D14B"))
+
+    def test_draft_output_fence(self):
+        for bad in (draft.ROOT / "draft.json", draft.ROOT / "tests" / "draft.json",
+                    draft.ROOT / "out" / ".." / "neat" / "draft.json"):
+            with self.assertRaises(ValueError):
+                draft.destination(bad)
+        self.assertEqual(draft.destination(draft.ROOT / "out" / "draft.json"),
+                         draft.ROOT / "out" / "draft.json")
+        other = self.root / "other"
+        (other / ".git").mkdir(parents=True)
+        with self.assertRaises(ValueError):
+            draft.destination(other / "draft.json")
+        messages = self.enterContext(redirect_stderr(StringIO()))
+        pdf = self.root / "bad.pdf"
+        pdf.write_bytes(b"truncated")
+        args = ["--scope", "case", "--edition", "r1", "--out", str(self.out)]
+        for request in (["--pdf", str(pdf)], ["--doc", f"a={pdf}"],
+                        ["--doc", f"a={pdf}", "--doc", f"a={pdf}"]):
+            self.assertEqual(draft.main(args + request), 2)
+            self.assertFalse(self.out.exists())
+        self.out.write_bytes(b"keep")
+        self.assertEqual(draft.main(args + ["--pdf", str(pdf)]), 2)
+        self.assertEqual(self.out.read_bytes(), b"keep")
+        self.assertNotIn(str(self.root), messages.getvalue())
+
+    def test_unlabelled_pages_and_explicit_prose_edges(self):
+        raw = relay._draw([(None, ["Attach the brass clasp; see Image H7.", "Image H7: Hinge."])])
+        doc = draft.draft("hinge", "r1", {None: raw})
+        self.assertEqual(doc["labels"], [None])
+        self.assertEqual(doc["assets"][0]["see"], "H7")
+        for invalid in (["Attach the brass clasp; see Table H7.", "Image H7: Hinge."],
+                        ["Figure H7 (continued): Orphan."],
+                        ["pivot: See unknown."],
+                        ["Attach chain; see H7 and Figure H8.", "Image H7: A.", "Figure H8: B."]):
+            with self.subTest(lines=invalid), self.assertRaises(ValueError):
+                draft.draft("hinge", "r1", {None: relay._draw([(None, invalid)])})

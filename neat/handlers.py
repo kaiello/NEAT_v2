@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
+from functools import lru_cache
 import re
 
 from . import core, query
@@ -23,6 +25,18 @@ class Runtime:
     proposal: object = None
     expand: bool = True
     previous: bool = False  # Evaluation injection only, never accepted from a request.
+    selector: str = "v3"
+
+
+@lru_cache(maxsize=1)
+def _scorer(folder):
+    from .rank import scorer
+    return scorer(folder)
+
+
+def _default_ranker():
+    value = os.getenv("NEAT_MODEL_DIR")
+    return _scorer(Path(value).resolve()) if value else None
 
 
 @contextmanager
@@ -34,7 +48,8 @@ def _runtime(injected, needs_graph=True):
     scope = os.environ["NEAT_SCOPE"]
     if needs_graph:
         with remote_graph() as graph:
-            yield Runtime(store, scope, graph, os.getenv("NEAT_ISSUER"), os.getenv("NEAT_AUDIENCE"))
+            yield Runtime(store, scope, graph, os.getenv("NEAT_ISSUER"), os.getenv("NEAT_AUDIENCE"),
+                          ranker=_default_ranker())
     else:
         yield Runtime(store, scope)
 
@@ -120,9 +135,12 @@ def source(event, context, *, runtime=None):
     try:
         with _runtime(runtime) as rt:
             subject = _subject(event, rt)
-            eid = event["pathParameters"]["evidence"]
+            path = event["pathParameters"]
             params = event["queryStringParameters"]
+            core.require(isinstance(path, dict) and isinstance(params, dict))
+            eid = path["evidence"]
             multi = event.get("multiValueQueryStringParameters")
+            core.require(multi is None or isinstance(multi, dict))
             core.require(not multi or multi == {k: [v] for k, v in params.items()})
             raw, head = query.reopen(rt, subject, eid, params)
             size = len(raw)

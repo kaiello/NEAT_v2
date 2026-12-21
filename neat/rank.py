@@ -1,5 +1,6 @@
 """Optional local CPU ranking of already-authorized candidates. No answer generation."""
 import argparse
+from functools import lru_cache
 from hashlib import sha256
 import json
 import os
@@ -56,18 +57,8 @@ def prepare(folder: Path = Path("out/models")) -> None:
         _read(path)
 
 
-def _score(texts: list[str], tokenizer_bytes: bytes, model_bytes: bytes, folder: Path) -> list[float]:
-    # On Windows, loading Docling first can prevent ONNX's native DLL from
-    # initializing. Use a fresh interpreter without changing global DLL paths.
-    if sys.platform == "win32" and "docling_parse" in sys.modules and "onnxruntime" not in sys.modules:
-        del model_bytes, tokenizer_bytes
-        child = subprocess.run(
-            [sys.executable, "-B", __file__, "_score"],
-            input=json.dumps([texts, str(folder)]).encode(), stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, timeout=120, check=True,
-        )
-        return json.loads(child.stdout)
-
+def _runner(tokenizer_bytes: bytes, model_bytes: bytes):
+    """Build one CPU session and reuse passage batches only within this instance."""
     import numpy as np
     import onnxruntime as ort
     from tokenizers import Tokenizer
@@ -98,22 +89,65 @@ def _score(texts: list[str], tokenizer_bytes: bytes, model_bytes: bytes, folder:
             raise ValueError("invalid E5 embedding")
         return pooled / lengths
 
-    query = encode(texts[:1])[0]
-    scores = []
-    for start in range(1, len(texts), 8):
-        scores.extend(np.clip(encode(texts[start:start + 8]) @ query, -1, 1).tolist())
-    return scores
+    # One complete 128-asset inventory fits in sixteen batches. Keys include
+    # every prefixed passage in order. Never cache a question, score or grant.
+    @lru_cache(maxsize=16)
+    def passages(batch):
+        return encode(list(batch))
+
+    def score(texts):
+        query = encode(texts[:1])[0]
+        scores = []
+        for start in range(1, len(texts), 8):
+            batch = tuple(texts[start:start + 8])
+            values = passages(batch) @ query
+            if values.shape != (len(batch),) or not np.isfinite(values).all():
+                raise ValueError("invalid E5 scores")
+            scores.extend(np.clip(values, -1, 1).tolist())
+        return scores
+
+    return score
 
 
-def rank(question: str, quotes: list[str], folder: Path) -> list[float]:
-    """Return one cosine per input. Call only after checking scope and active edition."""
+def _texts(question: str, quotes: list[str]) -> list[str]:
     if not isinstance(quotes, list) or any(not isinstance(s, str) or not s.strip()
                                            for s in [question, *quotes]):
         raise ValueError("ranking requires nonempty text")
-    if not quotes:
-        return []
-    texts = ["query: " + question, *("passage: " + quote for quote in quotes)]
-    return _verified_scores(texts, folder)
+    return ["query: " + question, *("passage: " + quote for quote in quotes)]
+
+
+def scorer(folder: Path = Path("out/models")):
+    """Verify the pinned pair once. Call only on freshly authorized passages."""
+    if sys.platform == "win32" and "docling_parse" in sys.modules and "onnxruntime" not in sys.modules:
+        raise RuntimeError("initialize the reusable E5 scorer before Docling on Windows")
+    run = _runner(_read(folder / "tokenizer.json"), _read(folder / "model.onnx"))
+
+    def score(question: str, quotes: list[str]) -> list[float]:
+        texts = _texts(question, quotes)
+        return run(texts) if quotes else []
+
+    return score
+
+
+def _score(texts: list[str], tokenizer_bytes: bytes, model_bytes: bytes, folder: Path) -> list[float]:
+    # On Windows, loading Docling first can prevent ONNX's native DLL from
+    # initializing. Use a fresh interpreter without changing global DLL paths.
+    if sys.platform == "win32" and "docling_parse" in sys.modules and "onnxruntime" not in sys.modules:
+        del model_bytes, tokenizer_bytes
+        child = subprocess.run(
+            [sys.executable, "-B", __file__, "_score"],
+            input=json.dumps([texts, str(folder)]).encode(), stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, timeout=120, check=True,
+        )
+        return json.loads(child.stdout)
+
+    return _runner(tokenizer_bytes, model_bytes)(texts)
+
+
+def rank(question: str, quotes: list[str], folder: Path) -> list[float]:
+    """One-shot scoring, including in a Docling-first Windows process."""
+    texts = _texts(question, quotes)
+    return _verified_scores(texts, folder) if quotes else []
 
 
 def _verified_scores(texts: list[str], folder: Path) -> list[float]:

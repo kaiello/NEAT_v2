@@ -23,7 +23,7 @@ def pod(*args, env=None):
 def sandbox():
     logging.getLogger("neo4j.notifications").setLevel(logging.WARNING)
     password = secrets.token_hex(24)
-    cid = pod("run", "-d", "--rm", "--name", "neat-test-" + uuid4().hex,
+    cid = pod("run", "-d", "--pull=never", "--rm", "--name", "neat-test-" + uuid4().hex,
               "--publish", "127.0.0.1::7687", "-e", "NEO4J_AUTH",
               "-e", "NEO4J_server_memory_heap_initial__size=256m",
               "-e", "NEO4J_server_memory_heap_max__size=512m",
@@ -33,7 +33,10 @@ def sandbox():
     if not re.fullmatch("[0-9a-f]{64}", cid):
         raise RuntimeError("unexpected container ID")
     try:
-        address = pod("port", cid, "7687/tcp")
+        addresses = {line.strip() for line in pod("port", cid, "7687/tcp").splitlines() if line.strip()}
+        if len(addresses) != 1:
+            raise RuntimeError("expected a single loopback port")
+        address = addresses.pop()
         if not re.fullmatch(r"127\.0\.0\.1:[0-9]+", address):
             raise RuntimeError("loopback binding required")
         with GraphDatabase.driver("bolt://" + address, auth=("neo4j", password),
@@ -49,4 +52,5 @@ def sandbox():
                 raise RuntimeError("Neo4j startup failed")
             yield NeoGraph(driver)
     finally:
-        pod("stop", "-t", "20", cid)
+        subprocess.run(["podman", "rm", "--force", "--ignore", "-t", "20", cid],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)

@@ -1,4 +1,4 @@
-"""R09, R17, R20. Exercise prebuilt Lambda artifacts locally, without credentials or uploads."""
+"""R09, R17, R20, R24. Exercise prebuilt Lambda artifacts locally, without credentials or uploads."""
 import base64
 import json
 import os
@@ -9,6 +9,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "localhost/neat-ingest:pilot1"
+SEARCH_IMAGE = "localhost/neat-search:pilot1"
+MODEL_DIR = ROOT / "out" / "models"
 
 READER = r"""
 from importlib.util import find_spec
@@ -25,13 +27,13 @@ archive = sys.argv[1]
 sys.path.insert(0, archive)
 import boto3
 import neo4j
-from neat import facets, handlers
+from neat import facets, handlers, nlp
 
-for module in (boto3, neo4j, facets, handlers):
+for module in (boto3, neo4j, facets, handlers, nlp):
     loader = module.__loader__
     if not isinstance(loader, zipimporter) or not os.path.samefile(loader.archive, archive):
         raise RuntimeError("module outside ZIP")
-for name in ("extract", "rank", "router", "demo", "local", "fixtures", "bench"):
+for name in ("extract", "rank", "router", "demo", "local", "fixtures", "bench", "relay"):
     if find_spec("neat." + name) is not None:
         raise RuntimeError("unexpected reader module")
 runtime = handlers.Runtime(store=None, scope="stage", graph=None, issuer="local", audience="local")
@@ -48,10 +50,10 @@ import json
 import re
 import sys
 
-from neat import core, facets, handlers
+from neat import core, facets, handlers, nlp
 from neat.store import LocalStore
 
-for name in ("router", "fixtures", "bench"):
+for name in ("router", "fixtures", "bench", "relay"):
     if find_spec("neat." + name) is not None:
         raise RuntimeError("unexpected ingest module")
 
@@ -68,9 +70,9 @@ schema = int(sys.argv[1])
 if schema == 1:
     scope = "stage"
     body = document("sources/stage/r1.pdf", fixture)
-elif schema == 2 and set(fixture) == {"guide", "atlas"}:
-    scope = "bench"
-    body = {"documents": {name: document(f"sources/bench/r1/{name}.pdf", item)
+elif schema == 2 and set(fixture) in ({"guide", "atlas"}, {"manual", "diagrams", "schedule"}):
+    scope = "bench" if "guide" in fixture else "relay"
+    body = {"documents": {name: document(f"sources/{scope}/r1/{name}.pdf", item)
                           for name, item in fixture.items()}}
 else:
     raise RuntimeError("invalid package fixture")
@@ -89,18 +91,27 @@ if schema == 2:
                 or originals[name] != base64.b64decode(item["pdf"], validate=True)):
             raise RuntimeError("bundle source mismatch")
     assets = {asset["key"]: asset for asset in index["assets"]}
-    redirect = assets["latch service"]
-    if (redirect["document"] != "guide" or redirect["see"] != "F21A"
-            or assets["F21A"]["document"] != "atlas"):
-        raise RuntimeError("cross-document reference mismatch")
+    if scope == "bench":
+        redirect = assets["latch service"]
+        if (redirect["document"] != "guide" or redirect["see"] != "F21A"
+                or assets["F21A"]["document"] != "atlas"):
+            raise RuntimeError("cross-document reference mismatch")
+    else:
+        brush = assets["lint brush"]
+        fault, = assets["fault lamp"]["parts"]
+        if (brush["document"] != "manual" or brush["see"] != "D14B"
+                or assets["D14B"]["document"] != "diagrams" or assets["S5"]["document"] != "schedule"
+                or (fault["document"], fault["page"], fault["label"], fault["method"])
+                != ("diagrams", 4, "9", "ocr")):
+            raise RuntimeError("relay reference or stamped scan mismatch")
 print(f"ingest-schema{schema}-ok")
 """
 
 
-def fixture(schema: int = 1) -> bytes:
+def fixture(schema: int = 1, *, use_relay: bool = False) -> bytes:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from neat import bench, fixtures
+    from neat import bench, fixtures, relay
 
     def encode(raw, labels, assets):
         return {"pdf": base64.b64encode(raw).decode("ascii"), "labels": labels, "assets": assets}
@@ -108,10 +119,105 @@ def fixture(schema: int = 1) -> bytes:
     if schema == 1:
         data = encode(*fixtures.sample("r1"))
     elif schema == 2:
-        data = {name: encode(*doc) for name, doc in bench.sample("r1").items()}
+        corpus = relay if use_relay else bench
+        data = {name: encode(*doc) for name, doc in corpus.sample("r1").items()}
     else:
         raise ValueError("invalid fixture schema")
     return json.dumps(data).encode("ascii")
+
+
+SEARCH = r"""
+import base64
+from importlib.util import find_spec
+import json
+import os
+import sys
+from unittest.mock import Mock
+
+import boto3
+import neo4j
+from neat import core, handlers, nlp
+from neat.store import LocalStore
+
+for name in ("router", "fixtures", "bench", "relay", "extract"):
+    if find_spec("neat." + name) is not None:
+        raise RuntimeError("unexpected search module")
+if os.environ.get("NEAT_MODEL_DIR") != "/var/task/models":
+    raise RuntimeError("model directory missing")
+
+# Host-generated Stagecraft extraction, projected again inside the reader.
+data = json.load(sys.stdin)
+store = LocalStore("/tmp/search")
+source = store.put("sources/stage/r1.pdf", base64.b64decode(data["pdf"], validate=True))
+doc = dict(schema=1, scope="stage", edition="r1", source=source,
+           labels=data["labels"], assets=data["assets"])
+manifest = store.put("manifests/stage/r1.json", core.canonical(doc))
+index = core.project(doc, data["pages"], manifest, "stage")
+build = index["build"]
+artifact = store.put(f"artifacts/stage/{build}.json", core.canonical(index))
+core.require(store.cas("BUILD#stage#" + build, 0, dict(generation=1, artifact=artifact)))
+
+
+class Direct:
+    # Test double for this offline package smoke only. The CLI suite uses Neo4j.
+    def prepare(self, snapshot, ticket, readers):
+        core.require(snapshot == index and readers == ["reader"])
+        self.ticket = ticket
+
+    def resolve(self, scope, active, edition, ticket, subject, key):
+        core.require((scope, active, edition, ticket, subject) ==
+                     ("stage", build, "r1", self.ticket, "reader"))
+        asset, = [a for a in index["assets"] if a["key"] == key and "see" not in a]
+        return [dict(id=asset["id"], via="DIRECT", evidence=[p["id"] for p in asset["parts"]])]
+
+
+ranker = handlers._default_ranker()
+core.require(callable(ranker))
+observed = Mock(wraps=ranker)
+rt = handlers.Runtime(store, "stage", Direct(), "local", "local", ranker=observed)
+core.publish(store, "stage", rt.graph, dict(build=build, expected=0,
+                                          access=dict(read=["reader"], source=["reader"])))
+event = dict(requestContext={}, body=json.dumps({"question": "Where is the blue pen kept?"}))
+core.require(handlers.search(event, None, runtime=rt)["statusCode"] == 404)
+observed.assert_not_called()
+event["requestContext"]["authorizer"] = {"claims": dict(
+    iss="local", aud="local", token_use="id", sub="reader")}
+response = handlers.search(event, None, runtime=rt)
+result = json.loads(response["body"])
+core.require(response["statusCode"] == 200 and observed.called and result["status"] == "candidates")
+hit, = result["hits"]
+part, = result["evidence"]
+core.require(hit["basis"] in ("semantic", "hybrid") and hit["relevance"] == "related")
+core.require(part["asset"] == "marker" and part["quote"] == "Blue marker inside green tray."
+             and part["method"] == "ocr" and part["link"].endswith("#page=6"))
+print("search-ok")
+"""
+
+
+def search_fixture() -> bytes:
+    data = json.loads(fixture())
+    from neat.extract import extract
+    data["pages"] = extract(base64.b64decode(data["pdf"], validate=True))
+    return json.dumps(data).encode("ascii")
+
+
+def search_available() -> bool:
+    state = subprocess.run(["podman", "image", "exists", SEARCH_IMAGE], capture_output=True, timeout=60)
+    if state.returncode == 1:
+        print("SKIP search image is absent.", flush=True)
+        return False
+    if state.returncode:
+        raise SystemExit("Search image inspection failed")
+    files = {"model.onnx", "tokenizer.json"}
+    if not MODEL_DIR.is_dir() or not all((MODEL_DIR / f).is_file() for f in files):
+        print("SKIP local E5 files are absent.", flush=True)
+        return False
+    # Avoid mounting unrelated files or linked paths from a developer cache.
+    paths = [MODEL_DIR.parent, MODEL_DIR, *(MODEL_DIR / f for f in files)]
+    if (any(p.is_symlink() or p.is_junction() for p in paths)
+            or {p.name for p in MODEL_DIR.iterdir()} != files):
+        raise SystemExit("Expected a dedicated two-file E5 directory")
+    return True
 
 
 def check(name: str, args: list[str], data: bytes = b"", env: dict | None = None) -> None:
@@ -137,10 +243,15 @@ def main() -> None:
     print("Reader ZIP passed isolated imports and anonymous search denial (404).", flush=True)
     command = ["podman", "run", "--rm", "--pull=never", "--read-only", "--tmpfs",
                "/tmp:rw,size=192m", "--network", "none", "--http-proxy=false", "--cap-drop=all",
-               "-i", "--entrypoint", "python", IMAGE, "-B", "-c", INGEST]
-    for schema in (1, 2):
-        check(f"ingest-schema{schema}", [*command, str(schema)], fixture(schema))
-        print(f"Ingest image passed synthetic r1 schema {schema} ingestion and identical retry.", flush=True)
+               "-i", "--entrypoint", "python"]
+    for scope, schema in (("stage", 1), ("bench", 2), ("relay", 2)):
+        check(f"ingest-schema{schema}", [*command, IMAGE, "-B", "-c", INGEST, str(schema)],
+              fixture(schema, use_relay=scope == "relay"))
+        print(f"Ingest passed {scope} r1 schema {schema} and identical retry.", flush=True)
+    if search_available():
+        check("search", [*command, "-v", f"{MODEL_DIR}:/var/task/models:ro", SEARCH_IMAGE,
+                         "-B", "-c", SEARCH], search_fixture())
+        print("Search passed anonymous denial and authorized E5 lookup with a test graph.", flush=True)
 
 
 if __name__ == "__main__":

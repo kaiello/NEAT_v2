@@ -193,3 +193,48 @@ class Reader(unittest.TestCase):
             return data
         with patch.object(store, "get", side_effect=withdraw):
             self.assertEqual(open_source(self.rt, link, "bytes=0-2")["statusCode"], 404)
+
+    def test_missing_proxy_parameters_and_untrusted_selector(self):
+        for field, value in (("pathParameters", None), ("queryStringParameters", None),
+                             ("multiValueQueryStringParameters", [])):
+            event = dict(request("reader"), pathParameters={"evidence": "0" * 64},
+                         queryStringParameters={})
+            event[field] = value
+            self.assertEqual(handlers.source(event, None, runtime=self.rt)["statusCode"], 404)
+        event = dict(request("reader"), body='{"question":"T4","selector":"v1"}')
+        self.assertEqual(handlers.search(event, None, runtime=self.rt)["statusCode"], 400)
+
+    def test_relay_two_editions_and_rollback(self):
+        from neat import relay
+
+        rt = replace(self.rt, scope="relay")
+        builds = []
+        for edition in ("r1", "r2"):
+            ref = relay.stage(rt.store, edition)
+            builds.append(handlers.ingest({"manifest": ref}, None, runtime=rt)["build"])
+        old = None
+        for n, build in enumerate([*builds, builds[0]]):
+            data = dict(build=build, expected=n)
+            if not n:
+                data["access"] = {"read": ["reader", "limited"], "source": ["reader"]}
+            handlers.index(data, None, runtime=rt)
+            edition = "r2" if n == 1 else "r1"
+            result = ask(rt, "lint brush", generation=n+1, edition=edition)
+            self.assertEqual([s["via"] for s in result["path"]], ["DIRECT", "REFERENCES"])
+            self.assertEqual([p["document"] for p in result["evidence"]], ["manual", "diagrams"])
+            self.assertEqual(result["evidence"][-1]["page"], 4 if n == 1 else 3)
+            self.assertEqual(ask(replace(rt, follow=False), "lint brush"), {"status": "abstained"})
+            link = result["evidence"][-1]["link"]
+            self.assertEqual(b64decode(open_source(rt, link)["body"]), relay.sample(edition)["diagrams"][0])
+            self.assertEqual(open_source(rt, link, "bytes=1-5", "limited")["statusCode"], 404)
+            if old:
+                self.assertEqual(open_source(rt, old)["statusCode"], 404)
+            old = link
+            self.assertEqual(ask(rt, "S5")["evidence"][1]["quote"],
+                             "Spring clips 8" if n == 1 else "Spring clips 4")
+            stamp = ask(rt, "fault lamp")["evidence"][0]
+            self.assertEqual((stamp["label"], stamp["page"], stamp["method"]),
+                             ("9", 5 if n == 1 else 4, "ocr"))
+            self.assertEqual(ask(rt, "How long does the hold coil take?"), {"status": "abstained"})
+            self.assertEqual(ask(rt, "How many seconds for cooldown delay?")["candidates"],
+                             ["cooldown delay"])

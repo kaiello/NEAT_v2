@@ -3,6 +3,7 @@ import argparse
 from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
+from functools import lru_cache
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +21,10 @@ def check(condition):
 
 
 def build(rt, edition):
-    if rt.scope == "bench":
+    if rt.scope == "relay":
+        from . import relay
+        ref = relay.stage(rt.store, edition, rt.scope)
+    elif rt.scope == "bench":
         from . import bench
         ref = bench.stage(rt.store, edition, rt.scope)
     else:
@@ -86,9 +90,14 @@ def smoke(rt, first):
                 stale_links_withheld=2, history=history)
 
 
+@lru_cache(maxsize=1)
+def _semantic():
+    from .rank import scorer
+    return scorer(Path("out/models"))
+
+
 def semantic_rank(question, documents):
-    from .rank import rank
-    return rank(question, documents, Path("out/models"))
+    return _semantic()(question, documents)
 
 
 def compare(rt):
@@ -130,8 +139,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     query = commands.add_parser("query")
     query.add_argument("question")
-    query.add_argument("--corpus", choices=["stage", "bench"], default="stage")
+    query.add_argument("--corpus", choices=["stage", "bench", "relay"], default="stage")
     commands.add_parser("bench-eval", help="paired guide and atlas retrieval with pinned E5")
+    commands.add_parser("relay-eval", help="paired retrieval on the three Relay originals")
     query.add_argument("--semantic", action="store_true", help="add pinned local E5 candidates")
     query.add_argument("--edition", help="expected active edition, never selects a different one")
     query.add_argument("--generation", type=int)
@@ -140,8 +150,11 @@ def main():
     commands.add_parser("compare")
     commands.add_parser("live-route", help="one separately approved synthetic API request")
     args = parser.parse_args()
+    if args.action in ("evaluate", "bench-eval", "relay-eval", "compare") or getattr(args, "semantic", False):
+        _semantic()  # Initialize before Docling on Windows. No question or evidence scored here.
     with TemporaryDirectory() as root, local_graph() as graph:
-        scope = "bench" if args.action == "bench-eval" else getattr(args, "corpus", "stage")
+        scope = {"bench-eval": "bench", "relay-eval": "relay"}.get(
+            args.action, getattr(args, "corpus", "stage"))
         rt = handlers.Runtime(LocalStore(root), scope, graph, "local", "local")
         first = build(rt, "r1")
         promote(rt, first, 0, access={"read": ["reader", "limited"], "source": ["reader"]})
@@ -153,12 +166,9 @@ def main():
             report = ask(rt, args.question, **pins)
             if "evidence" in report:
                 inspect(rt, report)
-        elif args.action == "bench-eval":
-            from tests.bench_gate import evaluate
-            report = evaluate(rt, semantic_rank)
-        elif args.action == "evaluate":
-            from tests.semantic_gate import evaluate
-            report = evaluate(rt, args.split, semantic_rank)
+        elif args.action in ("evaluate", "bench-eval", "relay-eval"):
+            from tests.relay_gate import evaluate
+            report = evaluate(rt, semantic_rank, split=getattr(args, "split", None))
         elif args.action == "smoke":
             report = smoke(rt, first)
         elif args.action == "compare":

@@ -3,7 +3,7 @@ import math
 import re
 from urllib.parse import urlencode
 
-from . import discovery, facets
+from . import discovery, facets, nlp
 from .core import grants, identify, load, require, shape
 
 
@@ -108,8 +108,13 @@ def lookup(rt, subject, body):
         if not prefix or asset["kind"] == prefix[1]:
             status, seeds = "verified", [(asset["key"], "exact")]
     elif rt.expand:
-        selector = discovery if rt.previous else facets
-        status, seeds = selector.select(question, assets, ranker)
+        mode = "v1" if rt.previous else rt.selector
+        selectors = {"v1": discovery, "v2": facets, "v3": nlp}
+        require(mode in selectors)
+        # Preserve punctuation for scoped exclusions. Legacy comparators use
+        # the original normalization and unchanged tokenization.
+        text = body["question"] if mode == "v3" else question
+        status, seeds = selectors[mode].select(text, assets, ranker)
     else:
         # R16 comparator retains the original key-only result for non-exact hits.
         if prefix:

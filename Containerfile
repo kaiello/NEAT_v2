@@ -14,9 +14,24 @@ COPY requirements-ingest.txt ./
 RUN python -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: -r requirements-ingest.txt \
     && python -m pip check
 
+# Supply the pinned Linux wheels as an offline build mount at /opt/wheels.
+FROM docker.io/library/python@sha256:782412e85d0f0984994c290652577d4018aff08145c85b262bb63dc0c7522254 AS search
+ENV HOME=/tmp TMPDIR=/tmp XDG_CACHE_HOME=/tmp/.cache \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_THREAD_LIMIT=1 \
+    NEAT_MODEL_DIR=/var/task/models
+WORKDIR /var/task
+COPY requirements-search.txt ./
+RUN python -m pip install --no-index --find-links=/opt/wheels --no-cache-dir \
+    --only-binary=:all: -r requirements-search.txt && python -m pip check
+COPY neat/__init__.py neat/core.py neat/store.py neat/connection.py neat/graph.py \
+     neat/discovery.py neat/facets.py neat/nlp.py neat/rank.py neat/query.py neat/handlers.py ./neat/
+USER 65534:65534
+ENTRYPOINT ["/usr/local/bin/python", "-m", "awslambdaric"]
+CMD ["neat.handlers.search"]
+
 FROM dependencies AS ingest
 COPY neat/__init__.py neat/core.py neat/store.py neat/extract.py neat/handlers.py neat/query.py \
-     neat/connection.py neat/graph.py neat/discovery.py neat/facets.py ./neat/
+     neat/connection.py neat/graph.py neat/discovery.py neat/facets.py neat/nlp.py ./neat/
 USER 65534:65534
 ENTRYPOINT ["/usr/local/bin/python", "-m", "awslambdaric"]
 CMD ["neat.handlers.ingest"]

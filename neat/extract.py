@@ -4,6 +4,7 @@ from io import BytesIO
 from hashlib import sha256
 import os
 from pathlib import Path
+import re
 import shutil
 from math import ceil
 import subprocess
@@ -11,6 +12,7 @@ import subprocess
 
 DPI = 240
 SCALE = DPI / 72
+_MARKER = re.compile(r"(?i)page\b")
 
 
 def _lines(text: str) -> list[str]:
@@ -23,9 +25,16 @@ ENG = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
 
 
 def _english_data():
-    default = (Path(shutil.which("tesseract")).parent / "tessdata" if os.name == "nt"
-               else Path("/usr/share/tesseract-ocr/5/tessdata"))
-    folder = Path(os.environ.get("TESSDATA_PREFIX", default))
+    configured = os.environ.get("TESSDATA_PREFIX")
+    if configured:
+        folder = Path(configured)
+    elif os.name == "nt":
+        binary = shutil.which("tesseract")
+        if not binary:
+            raise ValueError("missing tesseract")
+        folder = Path(binary).parent / "tessdata"
+    else:
+        folder = Path("/usr/share/tesseract-ocr/5/tessdata")
     model = folder / "eng.traineddata"
     if sha256(model.read_bytes()).hexdigest() != ENG:
         raise ValueError("unapproved English trained data")
@@ -76,9 +85,19 @@ def _pages(raw: bytes) -> list[dict]:
                                          keep_lines=False, create_words=False)
                 lines = _lines("\n".join(cell.text for cell in parsed.textline_cells))
                 method = "native"
-                if not lines:
+                if not lines or all(_MARKER.match(line) for line in lines):
                     with closing(doc[index]) as page:
-                        lines = _ocr(page)
+                        scan = _ocr(page)
+                    if lines:
+                        # A stamp is metadata. Recover only the scanned body,
+                        # never conceal a second stamp or guess a missing body.
+                        printed = [s for s in scan if _MARKER.match(s)]
+                        if (len(lines) != 1 or printed not in ([], lines)
+                                or len(scan) == len(printed)):
+                            raise ValueError("inconsistent stamped page")
+                        if not printed:
+                            scan = lines + scan
+                    lines = scan
                     method = "ocr"
                 if not lines or sum(map(len, lines)) > 64_000:
                     raise ValueError("empty or excessive page text")

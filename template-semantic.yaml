@@ -1,0 +1,524 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: NEAT single-scope PDF evidence pilot. Console approval required before packaging or deployment.
+
+Parameters:
+  Scope:
+    Type: String
+    AllowedPattern: '[a-z][a-z0-9-]{0,31}'
+  IngestImageUri:
+    Type: String
+    Description: Approved regional ECR image pinned by digest, with neat.handlers.ingest as CMD.
+    AllowedPattern: '[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?/[a-z0-9][a-z0-9._/-]*@sha256:[a-f0-9]{64}'
+  SearchImageUri:
+    Type: String
+    Description: Approved regional ECR image pinned by digest, with neat.handlers.search as CMD.
+    AllowedPattern: '[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?/[a-z0-9][a-z0-9._/-]*@sha256:[a-f0-9]{64}'
+  UserPoolArn:
+    Type: String
+    Description: Approved existing Cognito user pool in this Region.
+    AllowedPattern: 'arn:[a-z0-9-]+:cognito-idp:[a-z0-9-]+:[0-9]{12}:userpool/[a-z0-9-]+_[A-Za-z0-9]+'
+  Audience:
+    Type: String
+    Description: Approved app client ID for Cognito ID tokens.
+    AllowedPattern: '[a-zA-Z0-9_+]{1,128}'
+  Neo4jUri:
+    Type: String
+    Description: Approved private TLS endpoint with a trusted certificate.
+    AllowedPattern: '(?:neo4j|bolt)\+s://[a-zA-Z0-9][a-zA-Z0-9.-]*(?::[0-9]{1,5})?'
+  GraphReadSecretArn:
+    Type: String
+    AllowedPattern: 'arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+'
+  GraphWriteSecretArn:
+    Type: String
+    AllowedPattern: 'arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+'
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+  GraphSecurityGroupIds:
+    Type: List<AWS::EC2::SecurityGroup::Id>
+
+Rules:
+  DifferentSecrets:
+    Assertions:
+      - Assert:
+          Fn::Not:
+            - Fn::Equals:
+                - Ref: GraphReadSecretArn
+                - Ref: GraphWriteSecretArn
+        AssertDescription: Reader and publisher must reference distinct secrets.
+
+Globals:
+  Function:
+    Architectures: [x86_64]
+    Environment:
+      Variables:
+        NEAT_SCOPE: {Ref: Scope}
+        NEAT_BUCKET: {Ref: Objects}
+        NEAT_TABLE: {Ref: State}
+    Tags:
+      Scope: {Ref: Scope}
+
+Resources:
+  Objects:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+
+  Transport:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: {Ref: Objects}
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - Fn::GetAtt: [Objects, Arn]
+              - Fn::Sub: '${Objects.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  State:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification: {SSEEnabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+
+  # The gateway exposes only these two reader integrations. Operator functions
+  # have no event triggers, function URLs or resource-based invoke permissions.
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: pilot
+      EndpointConfiguration: REGIONAL
+      OpenApiVersion: '3.0.1'
+      Mode: overwrite
+      FailOnWarnings: true
+      Tags:
+        Scope: {Ref: Scope}
+      BinaryMediaTypes: [application~1pdf]
+      Auth:
+        DefaultAuthorizer: Readers
+        Authorizers:
+          Readers:
+            UserPoolArn: {Ref: UserPoolArn}
+      DefinitionBody:
+        openapi: '3.0.1'
+        info: {title: NEAT, version: '1'}
+        paths:
+          /v1/search:
+            post:
+              responses:
+                '200': {description: 'Evidence, candidates or abstention'}
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri:
+                  Fn::Sub: 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Search.Arn}/invocations'
+          /v1/source/{evidence}:
+            get:
+              parameters:
+                - name: evidence
+                  in: path
+                  required: true
+                  schema: {type: string}
+              responses:
+                '200': {description: Full authorized PDF}
+                '206': {description: Authorized byte range}
+                '416': {description: Invalid range}
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri:
+                  Fn::Sub: 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Source.Arn}/invocations'
+
+  SearchInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: {Ref: Search}
+      Principal: apigateway.amazonaws.com
+      SourceAccount: {Ref: 'AWS::AccountId'}
+      SourceArn:
+        Fn::Sub: 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/pilot/POST/v1/search'
+
+  SourceInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: {Ref: Source}
+      Principal: apigateway.amazonaws.com
+      SourceAccount: {Ref: 'AWS::AccountId'}
+      SourceArn:
+        Fn::Sub: 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/pilot/GET/v1/source/*'
+
+  # DynamoDB LeadingKeys limits which records each role can touch. The
+  # application enforces conditional writes and consistent reads. EC2
+  # interface permissions apply only without the function code context key.
+  IngestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+
+  IngestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: IngestAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: {Fn::GetAtt: [IngestLogs, Arn]}
+              - Effect: Allow
+                Action: [s3:GetObjectVersion]
+                Resource:
+                  - Fn::Sub: '${Objects.Arn}/sources/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/manifests/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/artifacts/${Scope}/*'
+              - Effect: Allow
+                Action: [s3:PutObject]
+                Resource:
+                  Fn::Sub: '${Objects.Arn}/artifacts/${Scope}/*'
+              - Effect: Allow
+                Action: [dynamodb:GetItem]
+                Resource: {Fn::GetAtt: [State, Arn]}
+                Condition:
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys:
+                      - Fn::Sub: 'BUILD#${Scope}#*'
+              - Effect: Allow
+                Action: [dynamodb:PutItem]
+                Resource: {Fn::GetAtt: [State, Arn]}
+                Condition:
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys:
+                      - Fn::Sub: 'BUILD#${Scope}#*'
+
+  Ingest:
+    Type: AWS::Serverless::Function
+    Properties:
+      Role: {Fn::GetAtt: [IngestRole, Arn]}
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: {Ref: IngestLogs}
+      MemorySize: 2048
+      Timeout: 300
+      PackageType: Image
+      ImageUri: {Ref: IngestImageUri}
+      EphemeralStorage: {Size: 1024}
+
+  IndexLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+
+  IndexRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: IndexAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: {Fn::GetAtt: [IndexLogs, Arn]}
+              - Effect: Allow
+                Action: [s3:GetObjectVersion]
+                Resource:
+                  - Fn::Sub: '${Objects.Arn}/sources/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/manifests/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/artifacts/${Scope}/*'
+              - Effect: Allow
+                Action: [secretsmanager:GetSecretValue]
+                Resource: {Ref: GraphWriteSecretArn}
+              - Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: '*'
+                Condition:
+                  'Null':
+                    lambda:SourceFunctionArn: 'true'
+              - Effect: Allow
+                Action: [dynamodb:GetItem]
+                Resource: {Fn::GetAtt: [State, Arn]}
+                Condition:
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys:
+                      - Fn::Sub: 'HEAD#${Scope}'
+                      - Fn::Sub: 'BUILD#${Scope}#*'
+              - Effect: Allow
+                Action: [dynamodb:PutItem]
+                Resource: {Fn::GetAtt: [State, Arn]}
+                Condition:
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys:
+                      - Fn::Sub: 'HEAD#${Scope}'
+
+  Index:
+    Type: AWS::Serverless::Function
+    Properties:
+      Role: {Fn::GetAtt: [IndexRole, Arn]}
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: {Ref: IndexLogs}
+      MemorySize: 1024
+      Timeout: 120
+      PackageType: Zip
+      CodeUri: out/reader.zip
+      Runtime: python3.12
+      Handler: neat.handlers.index
+      VpcConfig:
+        SubnetIds: {Ref: PrivateSubnetIds}
+        SecurityGroupIds: {Ref: GraphSecurityGroupIds}
+      Environment:
+        Variables:
+          NEAT_GRAPH_URI: {Ref: Neo4jUri}
+          NEAT_GRAPH_SECRET: {Ref: GraphWriteSecretArn}
+
+  SearchLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+
+  SearchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SearchAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: {Fn::GetAtt: [SearchLogs, Arn]}
+              - Effect: Allow
+                Action: [s3:GetObjectVersion]
+                Resource:
+                  - Fn::Sub: '${Objects.Arn}/sources/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/manifests/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/artifacts/${Scope}/*'
+              - Effect: Allow
+                Action: [secretsmanager:GetSecretValue]
+                Resource: {Ref: GraphReadSecretArn}
+              - Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: '*'
+                Condition:
+                  'Null':
+                    lambda:SourceFunctionArn: 'true'
+              - Effect: Allow
+                Action: [dynamodb:GetItem]
+                Resource: {Fn::GetAtt: [State, Arn]}
+                Condition:
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys:
+                      - Fn::Sub: 'HEAD#${Scope}'
+                      - Fn::Sub: 'BUILD#${Scope}#*'
+
+  Search:
+    Type: AWS::Serverless::Function
+    Properties:
+      Role: {Fn::GetAtt: [SearchRole, Arn]}
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: {Ref: SearchLogs}
+      MemorySize: 1536
+      Timeout: 25
+      PackageType: Image
+      ImageUri: {Ref: SearchImageUri}
+      VpcConfig:
+        SubnetIds: {Ref: PrivateSubnetIds}
+        SecurityGroupIds: {Ref: GraphSecurityGroupIds}
+      Environment:
+        Variables:
+          NEAT_MODEL_DIR: /var/task/models
+          NEAT_GRAPH_URI: {Ref: Neo4jUri}
+          NEAT_GRAPH_SECRET: {Ref: GraphReadSecretArn}
+          NEAT_AUDIENCE: {Ref: Audience}
+          NEAT_ISSUER:
+            Fn::Sub:
+              - 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PoolId}'
+              - PoolId:
+                  Fn::Select:
+                    - 1
+                    - Fn::Split: ['/', {Ref: UserPoolArn}]
+
+  SourceLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+
+  SourceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags:
+        - Key: Scope
+          Value: {Ref: Scope}
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SourceAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: {Fn::GetAtt: [SourceLogs, Arn]}
+              - Effect: Allow
+                Action: [s3:GetObjectVersion]
+                Resource:
+                  - Fn::Sub: '${Objects.Arn}/sources/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/manifests/${Scope}/*'
+                  - Fn::Sub: '${Objects.Arn}/artifacts/${Scope}/*'
+              - Effect: Allow
+                Action: [secretsmanager:GetSecretValue]
+                Resource: {Ref: GraphReadSecretArn}
+              - Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: '*'
+                Condition:
+                  'Null':
+                    lambda:SourceFunctionArn: 'true'
+              - Effect: Allow
+                Action: [dynamodb:GetItem]
+                Resource: {Fn::GetAtt: [State, Arn]}
+                Condition:
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys:
+                      - Fn::Sub: 'HEAD#${Scope}'
+                      - Fn::Sub: 'BUILD#${Scope}#*'
+
+  Source:
+    Type: AWS::Serverless::Function
+    Properties:
+      Role: {Fn::GetAtt: [SourceRole, Arn]}
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: {Ref: SourceLogs}
+      MemorySize: 1024
+      Timeout: 25
+      PackageType: Zip
+      CodeUri: out/reader.zip
+      Runtime: python3.12
+      Handler: neat.handlers.source
+      VpcConfig:
+        SubnetIds: {Ref: PrivateSubnetIds}
+        SecurityGroupIds: {Ref: GraphSecurityGroupIds}
+      Environment:
+        Variables:
+          NEAT_GRAPH_URI: {Ref: Neo4jUri}
+          NEAT_GRAPH_SECRET: {Ref: GraphReadSecretArn}
+          NEAT_AUDIENCE: {Ref: Audience}
+          NEAT_ISSUER:
+            Fn::Sub:
+              - 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PoolId}'
+              - PoolId:
+                  Fn::Select:
+                    - 1
+                    - Fn::Split: ['/', {Ref: UserPoolArn}]

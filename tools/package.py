@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).absolute().parents[1]
 OUT = ROOT / "out"
 LOCK = ROOT / "requirements-reader.txt"
-MODULES = ("__init__", "core", "discovery", "facets", "query", "store", "connection", "graph", "handlers")
+MODULES = ("__init__", "core", "discovery", "facets", "nlp", "query", "store", "connection", "graph", "handlers")
 PACKAGES = {"boto3", "botocore", "jmespath", "neo4j", "python-dateutil",
             "pytz", "s3transfer", "six", "urllib3"}
 
@@ -35,6 +35,22 @@ def sources() -> dict[str, Path]:
 
 
 def dependencies(work: Path) -> dict[str, Path]:
+    # Card 5c can reuse the exact v2 dependency payload without contacting
+    # PyPI. Never copy earlier application modules into the new reader.
+    if os.environ.get("NEAT_READER_BASE"):
+        previous = checked(Path(os.environ["NEAT_READER_BASE"]))
+        if hashlib.sha256(checked(LOCK).read_bytes()).hexdigest() != (
+                "eae71d368e58ec248a24cdeaa46bb25ff6cfab102e55e2adfd45aac6eac8f1cd"):
+            raise ValueError("reader requirements changed")
+        with previous.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != (
+                    "8262a997ef6bd84fe6c79e8a30975d846c72ebc186c590e50416be6755c74474"):
+                raise ValueError("unknown reader archive")
+            stream.seek(0)
+            with ZipFile(stream) as bundle:
+                return {name: Path(bundle.extract(name, work)) for name in bundle.namelist()
+                        if not name.startswith("neat/")}
+
     # Accept only exact pins and hashes, never additional indexes or local paths.
     pins = {}
     lock = checked(LOCK).read_text(encoding="ascii")

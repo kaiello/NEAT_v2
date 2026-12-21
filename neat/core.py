@@ -119,6 +119,16 @@ def _support(part, pages, labels, aid, document=None):
     return dict(id=identify("evidence", aid, loc), **loc)
 
 
+def prose_citation(quote, target, kind=None):
+    """Match the complete printed target, including any variant suffix."""
+    if (not isinstance(quote, str) or not isinstance(target, str) or not 1 <= len(target) <= 80
+            or kind not in (None, "figure", "image", "table")):
+        return False
+    cues = re.findall(r"(?<![\w-])(figure|image|table|see)\s+" + re.escape(target)
+                      + r"(?=$|[\s,;:!?]|\.(?:\s|$))", quote, re.I)
+    return bool(cues) and (kind is None or all(c.lower() in ("see", kind) for c in cues))
+
+
 def _asset(item, build, pages, labels, document=None):
     require(isinstance(item, dict))
     shape(item, "kind key parts" + (" see" if "see" in item else ""))
@@ -144,11 +154,13 @@ def _asset(item, build, pages, labels, document=None):
         else:
             require(not re.match(r"(?i)\s*see\b", first[len(prefix):]))
     else:
-        require("see" not in item)
         if kind == "text":
             require(len(parts) == 1 and re.search(r"\b" + re.escape(key) + r"\b", first, re.I))
             require(not re.match(r"(?:Figure|Image|Table) ", first))
-        if kind in ("figure", "image", "table"):
+            if "see" in item:
+                require(prose_citation(first, item["see"]))
+        else:
+            require("see" not in item)
             # Inspect the complete named caption inventory independently of the
             # supplied part count, including continuations omitted by mistake.
             header = re.compile(re.escape(kind.title() + " " + key) + r"(?=:|\s|$)", re.I)
@@ -193,6 +205,8 @@ def project(doc, pages, ref, scope):
             seen.add(node["key"])
             target = node["see"]
             require(target in table and target not in seen and len(seen) <= 2)
+            if node["kind"] == "text":
+                require(prose_citation(node["parts"][0]["quote"], target, table[target]["kind"]))
             node = table[target]
     return dict(index, assets=assets)
 
