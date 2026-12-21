@@ -211,3 +211,18 @@ language model, embedding index, graph relationship or cloud service
 is required. Continue to measure missed support separately from wrong
 sources and denied reads. Keep first-run results even when the same
 pack becomes visible regression material.
+
+## ADR 8 - Verify table rows and document roles before returning evidence
+
+Apply the same row checks to ranked and literal table matches. A header
+may identify the property, but its title cannot supply a missing value.
+A requested numbered label must occur as a phrase. Keep the original
+case of electrical units. A qualitative superlative needs the actual
+printed comparison and supporting concepts in a definition.
+
+A document named beside an entry identifies its source. The document
+after a redirect verb identifies its destination. Resolve these roles
+before discarding structural words. Admit a polite clause only when a
+single target remains and the requested continuation exists. Keep
+disputed labels and any later decision in separate score reports.
+See [Card 6b evidence and limitations](acceptance.md#card-6b-review-results).

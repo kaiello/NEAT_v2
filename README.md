@@ -5,10 +5,17 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
-**[Card 6 draft](docs/acceptance.md#card-6-results)**. Ask for an original
+**[Card 6b draft](docs/acceptance.md#card-6b-review-results)**. The reader
+checks a measurement against one table row and distinguishes the entry's
+document from a linked figure's document. Both search modes correctly
+withheld all 60 new unsupported requests. These checks used visible
+synthetic examples. A fresh evaluation, native graph replay and offline
+image checks remain open.
+
+**[Card 6 baseline](docs/acceptance.md#card-6-results)**. Ask for an original
 figure, its printed caption or its continuation. The reader checks the
 requested details against the authorized edition. For contextual matches
-it can combine a local text search with E5. The latest unseen project
+it can combine a local text search with E5. That revision's unseen project
 exercise recovered 9 of 13 supported requests, clarified all 3 ambiguous
 ones and withheld all 11 unsupported ones in each mode. **Handoff remains open.**
 

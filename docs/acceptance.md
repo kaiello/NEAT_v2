@@ -1216,3 +1216,127 @@ and integration suite exercised real Neo4j separately.
 The image IDs are local configuration identifiers. The earlier missing
 offline ingest inputs still block a full cold replay. There was no new
 hosted model call, deployment, artifact distribution or cloud validation.
+
+## Card 6b review results
+
+**Draft.** The [R42-R45](spec.md#card-6b-safety-and-navigation)
+regressions passed on the reviewed examples. A fresh operator evaluation,
+a real Neo4j replay and the offline image checks remain open on this revision.
+Keep the [earlier results](#card-6-results) as recorded. All previously
+inspected sets below are regressions.
+
+- Baseline `e9a4a6decb5abdf4cc2b6492018efa3ea4afac96`
+- Safety controls `8e15f64ec8022710624944fd5ffa98989dc539b9`
+- Frozen reader `1d3e9d60c161bbef3d7d086021e74131d0f66286`
+
+### Measured changes
+
+The extra controls use the visible synthetic development inventory. The
+table family varies missing modifiers, superlatives and explicit identifiers.
+The document family checks wrong source and destination qualifiers.
+Both modes produced the same counts.
+
+| Correct abstentions | Before | Frozen reader |
+| --- | ---: | ---: |
+| Table property | 10/40 | 40/40 |
+| Navigation scope | 14/20 | 20/20 |
+
+We found two additional ways a row could appear supported. A literal ID
+could bypass candidate filtering. A measured value could also supply the
+number of a different row. The reader now checks the row at the common
+support boundary, including the subject, numbered label and applicable unit.
+A source appositive qualifies the entry. A redirect verb still qualifies
+its destination. The reader keeps singular panel requests blocked.
+
+### Regression evidence
+
+The desktop checkout was read-only. We compiled the candidate modules
+in memory, verified the contents against the frozen GitHub files and
+ran 47 existing selector tests plus 12 added tests. All 59 passed.
+Both selector modes passed the original 475 invariants, 54 review probes,
+42 context, 53 navigation and 44 visual completeness cases. The 60 new
+cases run separately to preserve the original generator sample and case
+digest. Together the two invariant groups exercise 535 cases per mode.
+
+We used CPython 3.12, cached local E5, the real extraction and OCR path,
+SQLite in memory and a graph test double using the graph publication plan.
+The handler checks exercised ingest, identical retries, index and search
+with ten pinned synthetic originals. The 135 public cases produced these
+results.
+
+| Mode | Complete support | Clarified | Withheld | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Lexical | 56/83 | 14/14 | 38/38 | 108/135 |
+| Local E5 | 83/83 | 14/14 | 38/38 | 135/135 |
+
+The private comparisons used the same reader and the verifier's exercise
+routine with a graph test double. We verified the previous input digests,
+re-extracted the PDFs and checked original bytes, ranges, denials and
+revocation. No fresh questions were consumed.
+
+| Previously inspected cases | Lexical | Local E5 | Links checked, lexical / E5 | Extra links per mode |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier project set | 26/28 | 28/28 | 33 / 38 | 0 |
+| Navigation | 32/32 | 32/32 | 30 / 30 | 0 |
+| Visual completeness | 27/27 | 27/27 | 25 / 25 | 0 |
+| Separate model, original labels | 28/30 | 28/30 | 36 / 36 | 3 |
+| Separate model, owner diagnostic | 30/30 | 30/30 | 36 / 36 | 0 |
+
+The two lexical misses in the earlier project set are cases 4 and 16.
+The separate model's original cases 19 and 20 remain mismatches. They
+account for three extra link occurrences per mode against the original
+labels. The diagnostic is a separate reading of the same cases, with no
+change to the original inputs, scores or first-run record.
+
+| Case | Owner decision for the diagnostic |
+| --- | --- |
+| 19 | Return both named passages for explicit comparison. |
+| 20 | Return the uniquely qualified subtype. |
+| 27 | Retain abstention because the table counts another object. |
+
+### Verification still needed
+
+The Podman socket was unreachable and the session could not create its
+VM lock file. The checks above do not establish Neo4j behavior or a full
+CLI or package pass. In memory we reproduced the previous reader ZIP
+digest from the pinned dependency archive, assembled the candidate with
+the same layout and checked its CRCs and module compilation. Candidate
+in-memory SHA-256 was
+`50a32a73f399f6124bb30fbf51d49e39facdc5b0b4ecb802aefb9b166110097f`.
+There is no new persisted ZIP, image receipt or exported kit.
+
+On a writable checkout of the frozen reader, use the
+[local prerequisites](../README.md#local-quickstart), then run the following
+checks. These are outstanding reproduction steps.
+
+```powershell
+$env:NEAT_RANK_TEST = '1'
+$env:NEAT_GRAPH_TEST = '0'
+python -B -m py_compile @(git ls-files '*.py')
+python -B -m unittest discover -s tests -v
+python -B -m tests.invariants
+$env:NEAT_GRAPH_TEST = '1'
+python -B -m unittest discover -s tests -v
+python -B -m neat.demo evaluate dev
+python -B -m neat.demo evaluate holdout
+python -B -m neat.demo bench-eval
+python -B -m neat.demo relay-eval
+python -B -m neat.demo valve-eval
+python -B -m neat.demo smoke
+```
+
+Follow the [package rehearsal](../README.md#local-lambda-rehearsal) and
+[kit checks](../README.md#private-kit-and-offline-replay). The earlier
+cold ingest prerequisite is still open. Use a separately authored, sealed
+[operator pack](asset-contract.md#handoff-pack) after the freeze. Keep
+questions, keys and receipts private. Run once per mode only when the
+real graph and readback checks are available.
+
+```powershell
+python -B tools/verify_handoff.py --pack out/operator
+python -B tools/verify_handoff.py --pack out/operator --models out/models
+```
+
+Do not change the frozen reader after seeing results. Any unmet positive,
+unwanted link or failed safety check fails handoff. The review threshold
+and handoff decision are separate.
