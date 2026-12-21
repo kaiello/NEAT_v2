@@ -140,11 +140,12 @@ BINDERS = {"above", "below", "under", "over", "than", "least", "most", "equal"}
 # Navigation is a request for existing evidence. Remove verbs only in command
 # position so that "open the caption" never cancels "the open cabinet".
 NAV_VERB = re.compile(
-    r"^(?:(?:can|could|would|will) (?:you|i) )?(?:please )?"
+    r"^(?:please[ ,]+)?(?:(?:can|could|would|will|may) (?:you|i) (?:please |kindly )?)?"
     r"(?:(?:i need|i want|i'd like|i would like) to )?"
     r"(?:take me to|bring up|pull up|go to|turn to|point me to|link (?:me )?to|"
     r"show|get|give|display|read(?: back)?|open|locate|list|find|retrieve|fetch|return|quote|follow|"
     r"look up|compare|see|provide|print|i need|i want|i'd like|i would like)\b(?: me)?\s*")
+HOST_VERB = r"(?:contains?|carries|carry|holds?|has|have|includes?)"
 PAGE = re.compile(r"\b(?:pages?|captions?|continuation|continued)\b")
 PAIR = re.compile(r"\b(?:both|two|2) (?:original |printed )?(?:pages|captions)\b")
 # A direct request to interpret an image cannot be established by its caption.
@@ -182,10 +183,13 @@ def visual_match(text, chain, kinds, docs):
             return False
         text = PAIR.sub("pages", text)
     if re.search(r"\b(?:continuation|continued)\b", text):
-        phrases = phrases[1:]
-        if not phrases:
+        if len(phrases) < 2:
             return False
-        text = re.sub(r"\b(?:continuation|continued)\b", " ", text)
+        # "Including" requests both parts, but any descriptive words
+        # still have to occur together on one actual caption.
+        if not re.search(r"\bincluding (?:its |the )?(?:continuation|continued)\b", text):
+            phrases = phrases[1:]
+        text = re.sub(r"\b(?:including (?:its |the )?)?(?:continuation|continued)\b", " ", text)
 
     # Keep ID punctuation intact and remove exactly one mention. A named
     # document is only structural in the matching prepositional phrase.
@@ -196,10 +200,11 @@ def visual_match(text, chain, kinds, docs):
     if len(chain) > 1:
         text = re.sub(r"\b(?:referenced|cited|linked) by\b|\b(?:point|refer|reference|lead|send)s?\b",
                       " ", text)
-        text = re.sub(r"\b(?:entry|note|instruction|that|it|under|list)\b", " ", text)
+        text = re.sub(r"\b(?:entry|note|instruction|term|definition|that|it|under|list)\b", " ", text)
         text = re.sub(r"^(?:i'm|i am|we're|we are) (?:working|reading|looking) (?=from |in )", "", text)
     for doc in sorted(docs):
-        text = re.sub(r"\b(?:from|in|within|to|into) (?:the )?" + re.escape(doc) + r"\b", " ", text)
+        text = re.sub(r"\b(?:(?:from|in|within|to|into) (?:the )?|of the )" + re.escape(doc) + r"\b", " ", text)
+    text = re.sub(r",\s*(?:please|thanks|thank you)$", "", text)
     text = NAV_VERB.sub("", text.strip(" ,"))
     text = re.sub(r"\b(?:still current|current (?:edition|revision))\b", "", text)
     # Normalize the two output fields in context, never "label" or
@@ -207,12 +212,13 @@ def visual_match(text, chain, kinds, docs):
     if re.search(r"\bpages? labels?\b", text) and any(
             "label" in p and p["label"] is None for p in captions):
         return False
-    text = re.sub(r"\b(?:exact|literal|verbatim) (?=captions?\b)", "", text)
-    text = re.sub(r"\bpages? (?:contains?|has|have) (?:the )?(?=captions?\b)", "page ", text)
+    text = re.sub(r"\b(?:exact|literal|verbatim) (?=(?:(?:printed|original|full|entire) )*captions?\b)",
+                  "", text)
     text = re.sub(r"\b(?:(?:printed|physical|original|pdf|viewer) )*"
                   r"pages?\b(?: (?:numbers?|labels?|links?)\b)?", "page", text)
+    text = re.sub(r"\bpage\s+" + HOST_VERB + r"\b", "page", text)
     if re.search(r"\bcaptions?\b", text):
-        text = re.sub(r"\b(?:say|says|read|reads|wording|text|verbatim)\b", "", text)
+        text = re.sub(r"\b(?:word for word|say|says|read|reads|wording|text|verbatim)\b", "", text)
     residual = set(WORD.findall(text)) - NAV_WORDS - kinds
     # A continuation cannot lend one of its words to a different caption.
     return any(residual <= set(WORD.findall(q.partition(":")[2].lower())) for q in phrases)
@@ -220,6 +226,51 @@ def visual_match(text, chain, kinds, docs):
 
 def group_labels(text):
     return {f"{n} {v}" for n, v in ORDINAL.findall(text) if n not in STOP | BINDERS}
+
+
+def table_evidence(text, chain, check_units, unit_request):
+    """Test a whole measured request on one row, including literal-ID routes."""
+    table = chain[-1]
+    parts = table["parts"]
+    header = set(tokens(parts[0]["quote"].lower()))
+    # Remove operators before normalization so e.g. a literal "small"
+    # qualifier survives when "smallest" is the requested operation.
+    content = THRESHOLD_VALUE.sub(" ", text)
+    content = METRIC.sub(" ", unit_request.sub(" ", content))
+    content = re.sub(r"\bhow long\b", " ", content)
+    for asset in chain:
+        content = re.sub(r"(?<![\w(-])" + re.escape(asset["key"].lower()) + r"(?![\w()-])",
+                         " ", content)
+    labels = group_labels(content)
+    needed = set(tokens(content)) - BINDERS - {"more", "less", "them"}
+    counted = re.search(r"\b(?:counted|recorded) the (?:most|fewest) ([a-z]+)", text)
+    for part in parts[1:]:
+        for line in part["quote"].splitlines():
+            row = line.lower()
+            if not NUMERIC.search(row) or not needed <= header | set(tokens(row)):
+                continue
+            if any(not re.search(r"\b" + re.escape(label) + r"\b", row) for label in labels):
+                continue
+            if counted and not re.search(r"\b(?:counted|recorded) \d+ " + counted[1] + r"\b", row):
+                continue
+            if check_units(text, [dict(table, parts=[{"quote": line}])]):
+                return True
+    return False
+
+
+THRESHOLD_VALUE = re.compile(r"\b(?:above|below|over|under|than|least|most) \d+(?:\.\d+)?\b")
+
+
+def _printed_superlative(text, asset, query, body):
+    if asset["kind"] != "definition":
+        return False
+    ops = set(METRIC.findall(text))
+    if not ops <= {"highest", "lowest", "shortest", "longest", "largest", "smallest"}:
+        return False
+    passage = " ".join(p["quote"].lower() for p in asset["parts"])
+    # Allow a regular progressive inflection, never an arbitrary prefix.
+    return ops <= set(WORD.findall(passage)) and all(
+        word in body or word + "ing" in body for word in query)
 
 
 def _anchored(text, asset, query, caption, supports):
@@ -231,32 +282,27 @@ def _anchored(text, asset, query, caption, supports):
     if not (query & DIRECTIONS) <= body:
         return False
     if caption:
-        return asset["kind"] in ("figure", "image", "table") and query <= body
+        return (asset["kind"] in ("figure", "image", "table") and query <= body
+                and (asset["kind"] != "table" or supports(text, [asset])))
     if asset["kind"] in ("figure", "image"):
         return False
-    table = asset["kind"] == "table"
-    header = set(tokens(lines[0])) if table else set()
-    rows = lines[1:] if table else lines
-    # Unit, subject and all row qualifiers must agree in one place.
-    # A table title can name the column but cannot supply a row value.
+    if asset["kind"] == "table":
+        return supports(text, [asset])
     if MEASURE.search(text) or DIMENSION.search(text) or THRESHOLD.search(text):
-        needed = query - BINDERS - {"than", "more", "less", "minimum", "maximum", "them"}
-        needed = {t for t in needed if not t.isdigit()}
-        for p in (asset["parts"][1:] if table else asset["parts"]):
-            row = p["quote"].lower()
-            if (NUMERIC.search(row) and needed <= header | set(tokens(row))
-                    and supports(text, [dict(asset, parts=[p])])):
-                return True
-        return False
+        needed = set(tokens(THRESHOLD_VALUE.sub(" ", text))) - BINDERS - {
+            "more", "less", "minimum", "maximum", "them"}
+        return any(NUMERIC.search(line) and needed <= set(tokens(line))
+                   and supports(text, [dict(asset, parts=[part])])
+                   for part, line in zip(asset["parts"], lines))
     if METRIC.search(text):
         field = re.search(r"\b(?:average|median) ([a-z]+)\b", text)
         if field and not set(tokens(field[1])) <= body:
             return False
+        if not any(NUMERIC.search(row) for row in lines):
+            return _printed_superlative(text, asset, query, body)
         counted = re.search(r"\b(?:counted|recorded) the (?:most|fewest) ([a-z]+)", text)
         if counted and not any(re.search(r"\b(?:counted|recorded) \d+ " + counted[1] + r"\b", row)
-                               for row in rows):
-            return False
-        if not any(NUMERIC.search(row) for row in rows):
+                               for row in lines):
             return False
     return supports(text, [asset])
 
