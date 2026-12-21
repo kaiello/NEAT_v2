@@ -90,3 +90,22 @@ Use development cases only for calibration. Preserve the first observations
 and all misses. The prior corpora are regressions. Relay is project-authored,
 with themes and examples supplied in the brief, so cannot establish blind
 or real-world accuracy.
+
+## Local handoff
+
+| ID | Acceptance condition |
+| --- | --- |
+| R25 | Apply “from” to the source and “in”, “within”, “into” and “to” to the destination of a named redirect. Require the named subject on a numbered row for quantity and count questions. Allow collective counts on numbered tables. Separate electrical current and exact A or mA symbols from “current” as an adjective and “a” as an article. Preserve the eligible pool for generic interrogative nouns. |
+| R26 | Draft distinct literal prose keys across the edition. Stop inferred table rows before prose or cross-references. Reproject up to four originals and retain typed prose citations. |
+| R27 | Supply only the pinned E5 pair through a named build context. Verify both hashes during the search image build and require read-only weights with zero runtime host mounts. Authenticate before model initialization. Unauthenticated searches receive 404. Missing or corrupt configured weights return 503 for an authenticated search. |
+| R28 | Freeze four synthetic Valve PDFs in each of two editions, 20 development and 16 held questions, before selector changes. Verify an external [operator pack](asset-contract.md#handoff-pack) through ingest, publication, search, original reads and revocation using a disposable local graph. |
+
+Evaluate at k=3 with and without local E5 and typed redirects. Require
+complete support on the 19 Stagecraft, 22 Lumen and 21 Relay positives as
+post-inspection regressions. Require at least 85% complete support on the
+new held Valve positives. Require all negatives to abstain, all ambiguities
+to offer the specified choices and no extra links in the active E5 lane.
+Record first results even if any target is missed. The acceptance threshold
+for a handoff pack is stricter. Every operator expectation and every source
+and permission check must pass. No synthetic run establishes production
+readiness.

@@ -164,3 +164,41 @@ Never rewrite the PDF. A draft uses private temporary object versions and
 is for operator review only. Replace its source pins with actual immutable
 versions before ingestion. Verify omissions, inferred row boundaries,
 labels, text keys and links against every page.
+
+## Handoff pack
+
+Use an immutable, operator-reviewed synthetic directory under ignored
+`out/` or an external temporary directory. Do not use symlinks, junctions,
+nested repositories, hidden inputs or an in-place output. Supply exactly
+`manifest.json`, `cases.json` and `pdfs/`. JSON is UTF-8. Each PDF is at
+most 3 MiB and 16 pages. The existing asset and extraction limits apply.
+
+The manifest uses the same schema 1 or 2 fields and exact quoted parts
+described above. For this local transport only, each `source` can be
+`{"file":"guide.pdf","sha256":"<64 lowercase hex digits>"}` or a plain
+SHA-256 digest. A draft's full source pin with the proper logical object
+key is also accepted. Put only simple PDF filenames in `pdfs/`. With
+digest-only or draft pins use the document slug plus `.pdf` for bundles
+and the sole PDF for schema 1. Match files one to one and verify all
+hashes before staging. Fresh local object versions replace transport
+pins. Never trust an ambient bucket or fetch a missing original.
+
+The cases array contains one or more required positive checks and can
+also contain negative and ambiguity checks. For example, for a pack
+defining P8 and both seals, use these three cases.
+
+```json
+[
+  {"question":"Show P8", "mode":"support", "expected":["P8"]},
+  {"question":"Show the seal", "mode":"ambiguous", "expected":["inboard seal","outboard seal"]},
+  {"question":"Crop P8", "mode":"abstain", "expected":[]}
+]
+```
+
+Use exact, distinct, case-sensitive seed keys for support (one to three)
+and ordered choices for ambiguity (two to three). A positive requires all
+named seeds, their complete routes and only their evidence. Recheck each
+returned link against fresh extraction and the operator's quoted parts.
+No negative or ambiguity may return evidence. The verifier leaves the
+input unchanged. An independent operator should supply all three modes
+and audit the draft's prose keys and table boundaries before sign-off.

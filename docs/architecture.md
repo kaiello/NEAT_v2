@@ -182,3 +182,20 @@ locally verified E5 weights with bounded passage caching. Only the optional
 search image loads it via a read-only model directory. The existing
 Lambda ZIP supports deterministic routing without weights. Ingest stays
 the default image. All container exercises are local.
+
+## Card 5d trust boundaries
+
+The optional search image obtains the two verified E5 files only from a
+dedicated build context. It uses the same scorer on a read-only root
+without a host model mount. The handler checks identity before opening
+model files. A failed configured model is an operational error. Index and
+Source do not need a model. The original reader ZIP remains lexical.
+
+The [operator pack](asset-contract.md#handoff-pack) is input to a local
+CLI only. The verifier checks file boundaries and byte identity, creates
+fresh local versions, retries ingestion, and publishes with test identities
+to a disposable Neo4j Community graph. It compares Search paths to the
+manifest, opens full and ranged Source responses, and verifies denials for
+limited and unrelated readers. It then publishes empty grants at the next
+generation and rechecks issued links. Emit aggregate counts only. A pack
+cannot choose its own readers, graph connection or object store.

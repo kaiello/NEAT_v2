@@ -73,3 +73,13 @@ Exercise a three-original [Relay](docs/spec.md#local-language-routing)
 edition with a scanned image under a native page marker. Keep the older
 selectors and their measurements for comparison. The optional search
 image runs the approved E5 model locally. No live inference or deployment.
+
+## Card 5d review
+
+A count must describe the requested row. A redirect must start and end in
+the named documents. An offline semantic search image must carry and
+verify its own approved model. Use the four-PDF [Valve exercise](docs/spec.md#local-handoff)
+and [operator pack](docs/asset-contract.md#handoff-pack) to check these
+requirements. Count an unmet required positive as a failed handoff even
+when every returned link is correct. An engineering rehearsal still
+leaves the second operator's independent Gate 3 review outstanding.

@@ -56,3 +56,28 @@ component clarification. Held 13 passed similarity without checking for
 a duration. All 120 links reopened. These observations predate v3.
 Only consider a second encoder on a separate approved card if a residual
 miss justifies it.
+
+## Card 5d sequence
+
+1. [R25–R28](spec.md#local-handoff) freeze the [Valve generator](../neat/valve.py),
+   source truth and [evaluation groups](../tests/valve_cases.py) on the
+   local v4 branch. Check for duplicate questions and hash the matrix.
+2. Write regressions before changing behavior. Address measurement and
+   routing errors, drafting, error responses and packaging. Exercise the
+   operator pack verifier including a missed positive. Use only development
+   questions for calibration. Commit before running the held group.
+3. Run the four paired CLI evaluations, graph and host suites, offline ZIP
+   and both image checks and an operator-format rehearsal. Add results to
+   [acceptance](acceptance.md) without changing earlier scores.
+
+Use `python -B -m neat.demo valve-eval` and
+`python -B tools/verify_handoff.py --pack out/valve-pack --semantic` with
+the same local engine and pinned encoder. Stop at local review. Neither
+hosted inference nor publication is part of this card.
+
+Valve matrix SHA-256
+`5fafb4c8205da75fbc7db64df2582ee62b15f75823b13d0991caa41f67e4eb69`.
+The held set has nine supported requests, so eight complete recoveries
+are required. Its five negatives and two clarifications are separate gates.
+The project authors used supplied scenarios. This is a first-run project
+holdout only.
