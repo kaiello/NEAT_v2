@@ -109,3 +109,10 @@ Return ordered, authorized evidence and exact page links. A request to
 infer what an image depicts, guess a missing feature or crop a panel
 still requires abstention. See [R38-R40](docs/spec.md#original-page-navigation)
 and [R41](docs/spec.md#r41-visual-navigation-completeness).
+
+## Card 6b
+
+A measured value must be supported by the requested row. Verify the
+document of the entry as well as the destination of a link. Preserve
+ordinary requests for a verbatim caption or an original page without
+interpreting an image. See [R42-R45](docs/spec.md#card-6b-safety-and-navigation).

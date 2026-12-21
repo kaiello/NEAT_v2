@@ -177,3 +177,12 @@ Preserve the first R38-R40 score. Treat the first pack as regression
 material from this point. Freeze a separate project-authored safety pack
 and additional source-derived tests before editing the reader again.
 Compare both modes and record every miss. No release on a failed gate.
+
+## Card 6b safety and navigation
+
+| ID | Requirement |
+| --- | --- |
+| R42 | Bind the property, subject, qualifiers and compatible value to one numbered row plus its table header, including direct ID lookups. A qualitative superlative requires a printed definition supporting every concept. |
+| R43 | Distinguish the named entry's document from the endpoint of a redirect. Enforce document scope for definitions, page locations, alternatives and source-qualified redirects. |
+| R44 | Permit polite clauses, explicit continuation requests, verbatim captions, suffix clarification, temporal intervals and plural sibling cues. Withhold malformed lists, unsupported modifiers and absent continuations. |
+| R45 | Freeze deterministic TABLE_PROP_NEG and NAV_SCOPE checks before changing the reader. Require both modes to withhold all generated negatives. After freezing the implementation, evaluate a separate synthetic pack once per mode. Record support, clarification, abstention, extra links and revocation separately. Never promote a failed handoff on partial coverage. |

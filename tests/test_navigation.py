@@ -112,3 +112,35 @@ class OriginalNavigation(unittest.TestCase):
                   "Show Z7B and the open cabinet caption on Z7A",
                   "Open the shelf caption on Z7B and the maker mark on P9"):
             self.assertEqual(nlp.select(q, ASSETS, None), nlp.EMPTY, q)
+
+
+class NavigationScope(unittest.TestCase):
+    def test_page_host_and_entry_role(self):
+        for q, key in (("Which pages of the plates carry Figure Z7A?", "Z7A"),
+                       ("Which figure does the cabinet plan entry in the ledger point to?", "cabinet plan"),
+                       ("Which figure does the cabinet plan reference in the plates?", "cabinet plan")):
+            other = q.replace("ledger", "plates") if "ledger" in q else q.replace("plates", "ledger")
+            with self.subTest(q=q):
+                self.assertEqual(nlp.select(q, ASSETS, None), ("sources", [(key, "reference")]))
+                self.assertEqual(nlp.select(other, ASSETS, None), nlp.EMPTY)
+
+    def test_single_target_comma_still_needs_two_pages(self):
+        for q in ("I'd like to see both pages of Z7A, please.",
+                  "Please, could you open both pages of Z7A?",
+                  "Give me the printed page labels for Figure Z7A, including its continuation."):
+            with self.subTest(q=q):
+                self.assertEqual(nlp.select(q, ASSETS, None), ("sources", [("Z7A", "reference")]))
+                self.assertEqual(nlp.select(q.replace("Z7A", "Z7B"), ASSETS, None), nlp.EMPTY)
+        for q in ("Open Z7A, unknown", "Open Z7A, Z7X", "Open Z7A, and describe it",
+                  "Show Z7A, please, and Z7X", "Open Z7A, including its missing hinge"):
+            self.assertEqual(nlp.select(q, ASSETS, None), nlp.EMPTY)
+
+    def test_output_fields_and_clarification(self):
+        for q, key in (("Read the printed caption of Z7B word for word.", "Z7B"),
+                       ("Read the exact printed caption of P9.", "P9"),
+                       ("Which page contains the hardware table?", "K5")):
+            with self.subTest(q=q):
+                self.assertEqual([k for k, _ in nlp.select(q, ASSETS, None)[1]], [key])
+        q = "My note says Z7 without a letter. Which pages should I open?"
+        self.assertEqual(nlp.select(q, ASSETS, None), ("ambiguous", ["Z7A", "Z7B"]))
+        self.assertEqual(nlp.select("Show Z7 without the missing hinge", ASSETS, None), nlp.EMPTY)

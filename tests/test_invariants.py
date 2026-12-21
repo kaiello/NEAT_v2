@@ -15,7 +15,7 @@ from unittest.mock import patch
 from tests import invariants as inv, paraphrase_cases as probes
 
 
-GENERATOR_SHA = "c243c1d00c22dda7fbeebe351d810f0122da24f6a9a84586ecdf7a7ba21a8c3e"
+GENERATOR_SHA = "c94264913e76f9999ab1fbf1b2fa657a6df422b0a78aeb7b214f4bfdd0add8cf"
 CASES_SHA = "1a64b5f36da5ddeb07b9a1db558acf0c18281ec7625f73eeefc434dd41393a81"
 PROBES_SHA = "4a70dc5e9b5ec53f581200cab1fd04c14869f72350624cc4901305df862e840c"
 RANK = os.getenv("NEAT_RANK_TEST") == "1"
@@ -47,7 +47,10 @@ def selectors(items, ranker):
     report = {}
     failed = []
     for lane, model in (("lexical", None), ("e5", ranker)):
-        report[lane] = {}
+        safety = inv.safety_score(model)
+        report[lane] = {"safety": safety}
+        if any(row["misses"] for row in safety.values()):
+            failed.append(f"{lane}-safety")
         for group, rows in (("generated", items), ("probes", review_cases())):
             families = inv.score(rows, inventories, model)
             misses = {m for result in families.values() for m in result["misses"]}
@@ -115,6 +118,15 @@ def fresh(mode):
 
 
 class Invariants(unittest.TestCase):
+    def test_safety_extension(self):
+        rows = inv.safety_cases()
+        self.assertEqual(inv.digest(rows), "f0824982dcc5cef45ebd12a40750de565d76bfe26335ae3a9a712382f08672fb")
+        self.assertEqual(Counter(c.family for c in rows), dict(TABLE_PROP_NEG=40, NAV_SCOPE=20))
+        self.assertEqual(len({c.id for c in rows}), len(rows))
+        self.assertLessEqual(len(rows) + len(inv.cases()), 800)
+        for row in inv.safety_score(None).values():
+            self.assertEqual(row["misses"], [])
+
     def test_freeze(self):
         for module, expected in ((inv, GENERATOR_SHA), (probes, PROBES_SHA)):
             self.assertEqual(sha256(Path(module.__file__).read_bytes()).hexdigest(), expected)

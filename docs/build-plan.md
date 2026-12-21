@@ -115,3 +115,20 @@ Outstanding work includes human adjudication, fresh examples for missed
 navigation requests, a new evaluation after the next freeze, a complete
 cold build and an uncoached operator trial. Do not tune against measured
 holdout cases. Console approval is separate.
+
+## Card 6b
+
+1. Keep the original 475 cases and their graph sample unchanged. Freeze
+   40 additional table-property negatives and 20 navigation scope negatives.
+   On the unchanged e9a4a6d selector, both lexical and local E5 modes
+   correctly withheld 10/40 and 14/20 respectively. The other 36 responses
+   per mode were unsupported. The extension digest is
+   `f0824982dcc5cef45ebd12a40750de565d76bfe26335ae3a9a712382f08672fb`.
+2. Enforce the row and document checks on contextual and direct paths.
+   Verify both modes, Neo4j, reader ZIP and offline images before release.
+3. Freeze code before collecting a separately authored 30-36 case pack
+   with three or four synthetic originals, a stamped scan and a continuation.
+   Record one run per mode. Keep prior scores and disputed labels intact.
+   Require all negatives and clarifications, zero extra links and at least
+   90% E5 support for review consideration. Any missed requirement fails
+   handoff. A human decision on contested labels is still required.

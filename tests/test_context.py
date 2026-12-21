@@ -165,3 +165,63 @@ class ContextPolicy(unittest.TestCase):
                          "How many fans did bay {} report in T9?"):
             self.assertEqual(nlp.select(template.format("two"), data, None), nlp.EMPTY)
             self.assertEqual(nlp.select(template.format("one"), data, None)[1][0][0], "T9")
+
+
+class MeasuredEvidence(unittest.TestCase):
+    def test_no_unprinted_table_subject(self):
+        for q in ("What is the temperature of the copper tray at midday?",
+                  "What is the proof cycle duration at the central plant?",
+                  "What is the proof cycle duration at the harbor plant?",
+                  "What is the temperature of the copper tray in T9?",
+                  "What is the highest temperature of a copper tray in T9?"):
+            for ranker in (None, lambda _, rows: [1.] * len(rows)):
+                with self.subTest(question=q):
+                    self.assertEqual(nlp.select(q, INVENTORY, ranker), nlp.EMPTY)
+
+    def test_unit_and_qualifiers_must_share_a_row(self):
+        for field, value in (("pressure", "8 psi"), ("voltage", "7 volts"), ("current", "2 A"),
+                             ("weight", "7 kg"), ("wattage", "8 watts"), ("torque", "4 N.m")):
+            data = [record("R4", f"Table R4: Pump {field}.", f"Green pump {value}.",
+                           "Amber pump 5 seconds.", kind="table")]
+            for suffix in ("", " in R4"):
+                for color in ("amber", "red", "green"):
+                    q = f"What is the {field} of the {color} pump{suffix}?"
+                    with self.subTest(q=q):
+                        status, hits = nlp.select(q, data, None)
+                        if color == "green":
+                            self.assertIn(status, ("sources", "candidates"))
+                            self.assertEqual([k for k, _ in hits], ["R4"])
+                        else:
+                            self.assertEqual((status, hits), nlp.EMPTY)
+
+    def test_definition_scope(self):
+        for q in ("What does the term tray mean in the ledger?",
+                  "In the ledger, what does the term tray mean?"):
+            self.assertEqual(nlp.select(q, INVENTORY, None), ("sources", [("tray", "reference")]))
+            self.assertEqual(nlp.select(q.replace("ledger", "atlas"), INVENTORY, None), nlp.EMPTY)
+
+    def test_qualitative_superlative_needs_all_concepts(self):
+        data = [record("ridge line", "ridge line: the crest marking the highest point of the roof.")]
+        status, hits = nlp.select("What marks the highest point of the roof?", data, None)
+        self.assertEqual((status, [k for k, _ in hits]), ("candidates", ["ridge line"]))
+        for q in ("What is the highest density of the roof?", "What marks the lowest point of the roof?",
+                  "What marks the highest point of the roof beam?"):
+            self.assertEqual(nlp.select(q, data, None), nlp.EMPTY)
+
+    def test_measurement_cannot_supply_the_requested_row_number(self):
+        table = [record("R4", "Table R4: Voltage and pressure by chamber.",
+                        "Chamber 4: 8 V.", "Chamber 8: 4 psi.", kind="table")]
+        for q in ("What is the voltage of chamber 8 in R4?", "What is the pressure of chamber 4?",
+                  "How many volts for chamber 8 in R4?"):
+            self.assertEqual(nlp.select(q, table, None), nlp.EMPTY)
+        q = "How many volts for chamber 4 in R4?"
+        self.assertEqual([k for k, _ in nlp.select(q, table, None)[1]], ["R4"])
+
+    def test_explicit_units_and_numbered_qualifiers(self):
+        table = [record("R4", "Table R4: Voltage and pressure by chamber.",
+                        "Chamber 4: 5 V.", "Chamber 8: 8 psi.", kind="table")]
+        for q in ("What is the voltage of chamber 8?", "How many volts for chamber 8 in R4?",
+                  "What is the pressure of chamber 4 in R4?"):
+            self.assertEqual(nlp.select(q, table, None), nlp.EMPTY)
+        for q in ("What is the voltage of chamber 4?", "What is the pressure of chamber 8 in R4?"):
+            self.assertEqual([k for k, _ in nlp.select(q, table, None)[1]], ["R4"])
