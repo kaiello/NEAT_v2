@@ -101,3 +101,32 @@ keeps the graph and storage boundaries of the original. It specifies the
 model directory. Delivery is still an open decision. Review the weight delivery,
 private identity, latency and memory budget before any pilot. Lambda
 remains the only application compute target.
+
+## ADR 4 · R25–R28 handoff and packaging
+
+This decision updates ADR 3 for Card 5d. Keep the same CPU encoder and
+the same 0.79 semantic floor for lexical credit, 0.80 score threshold
+and 0.03 lead over another terminal asset. Credit up to two matches at
+0.025 each. A uniquely named specific head noun printed in the quote
+can supply a second anchor. Keep every eligible competitor. A printed
+multiword table title may distinguish a kit from the bare component
+family. Match counts against the requested row and interpret electrical
+symbols with their original case. These are bounded English heuristics.
+
+Separate transport from runtime. The [search build](../Containerfile)
+copies only the pinned tokenizer and model from a named context and
+checks both digests as its unprivileged user. Keep the resulting image
+private and treat it as containing model weights. The original template
+still uses the lexical ZIP. Search checks claims and payload before
+opening E5. If a configured model cannot initialize, return 503 to a
+valid caller. Source and Index have no dependency on local E5 availability.
+An already initialized scorer retains the approved bytes for its lifetime.
+
+Use [external cases](asset-contract.md#handoff-pack) as a strict
+conformance test. Benchmark targets measure aggregate coverage. An
+operator's required cases each have to succeed. The check treats the
+operator manifest and questions as trusted synthetic truth and assumes
+a private directory that stays unchanged while reading. Re-extraction
+uses the same pinned local tools on the original bytes. A human must
+still review the transcription. No new model, license or cloud service
+is approved by this decision.

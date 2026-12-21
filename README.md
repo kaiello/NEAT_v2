@@ -5,11 +5,12 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
-**[Card 5c results](docs/acceptance.md#card-5c)** · Local E5 with redirects
-retrieved all required evidence on 59 of 62 supported questions. It
-abstained on 27 of 27 negatives and clarified 10 of 10 ambiguities.
-The Relay holdout reached 7/9, below the required 8/9. All 115 returned
-links reopened. These are project-authored synthetic checks.
+**[Card 5d results](docs/acceptance.md#card-5d)** · Local E5 with redirects
+retrieved all required paths on 83/83 supported requests, withheld all 38
+unsupported requests and clarified 14/14 ambiguities. All 162 evidence
+links reopened. The first project-authored Valve holdout recovered 9/9
+supported requests. The other three corpora are regressions. Independent
+operator sign-off is still open.
 
 | Need | Entry point |
 | --- | --- |
@@ -39,7 +40,7 @@ The CLI starts one loopback-only Neo4j Community instance per command.
 Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
-Run from the root of the local `review/semantic-evidence-v3` checkout.
+Run from the root of the local `review/semantic-evidence-v4` checkout.
 This revision is for local review.
 
 ```powershell
@@ -136,6 +137,63 @@ single original. Inspect headings, generated text keys, table bounds,
 OCR and links. The tool validates a projection using temporary versions.
 A draft needs review and replacement source pins before it can be loaded.
 
+## Valve and operator verification
+
+The four-document bundle contains a guide, schematics, parts list and
+bulletin. The source document and target can differ. The prose below the
+table has its own evidence and explicit reference to V32B.
+
+```powershell
+python -B -m neat.demo query "From the guide, where does seat check point in the schematics?" --corpus valve --semantic --edition r1 --generation 1
+python -B -m neat.demo query "What is the quantity of gaskets in P8?" --corpus valve
+python -B -m neat.demo query "What current for solenoid rating?" --corpus valve
+```
+
+Look for both pages of V32A, an abstention for gaskets, and a verbatim
+bulletin entry containing 250 mA. The phrase “check 2 a day” supplies no
+electrical rating. Compare the issued links to the original pages.
+
+To rehearse Gate 3, start from a **new** ignored folder. This PowerShell
+block exports the frozen Valve development cases and synthetic PDFs. It
+does not run the held set. Omit the export for an independently authored
+[operator pack](docs/asset-contract.md#handoff-pack).
+
+```powershell
+python -B -c 'from pathlib import Path
+from hashlib import sha256
+from neat import core, valve
+from tests.valve_cases import DEV
+root = Path("out/valve-pack")
+root.mkdir()
+(root / "pdfs").mkdir()
+docs = {}
+for slug, (raw, labels, assets) in valve.sample("r1").items():
+    (root / "pdfs" / (slug + ".pdf")).write_bytes(raw)
+    docs[slug] = dict(source=sha256(raw).hexdigest(), labels=labels, assets=assets)
+manifest = dict(schema=2, scope="valve", edition="r1", documents=docs)
+cases = [dict(question=q, mode=m, expected=k) for q, m, k in DEV]
+(root / "manifest.json").write_bytes(core.canonical(manifest))
+(root / "cases.json").write_bytes(core.canonical(cases))'
+if ($LASTEXITCODE) { throw 'Export failed' }
+python -B tools/verify_handoff.py --pack out/valve-pack --semantic
+```
+
+For your own synthetic corpus, draft a manifest into a separate working
+directory as shown above. Check its labels, quotes, types, links and table
+rows manually. Put the reviewed manifest and a separately authored
+`cases.json` alongside `pdfs/` in the pack. The CLI checks every digest
+before replacing the draft's source versions. It writes no outputs into
+the pack. Omit `--semantic` for a lexical-only check.
+
+Expect a JSON summary and exit 0 only if **every required positive** and
+all supplied ambiguity, abstention, source, range and revocation checks
+pass. A false result with `complete < support` needs retrieval review even
+when `extra_links` is zero. `verification_failed` means a hard validation
+or operational failure. Check layout, pins, quoted parts, tools and local
+services privately. The command suppresses document text and diagnostics.
+Record the reviewed revision, input hashes, command and result. The
+project's own pack cannot certify independent operator acceptance.
+
 ## Optional comparison and complete suite
 
 The following PowerShell sequence uses the pinned CPU model.
@@ -149,6 +207,7 @@ python -B -m neat.demo query "Where is the blue pen kept?" --semantic --edition 
 python -B -m neat.demo query "Find latch service and where is the red maintenance warning?" --corpus bench --semantic --edition r1 --generation 1
 python -B -m neat.demo bench-eval
 python -B -m neat.demo relay-eval
+python -B -m neat.demo valve-eval
 python -B -m neat.demo evaluate dev
 python -B -m neat.demo evaluate holdout
 python -B -m neat.demo compare
@@ -160,7 +219,7 @@ python -B -m unittest discover -s tests -v
 The `--semantic` flag opts into local E5. Verify the files are present first. There is
 no remote fallback. Edition and generation are expected values only.
 The original four-probe `compare` command is retained for regression.
-All paired runs compare the earlier selectors with v3 lexical, local E5
+All paired runs compare the earlier selectors with patched v3 lexical, local E5
 and E5 with redirects disabled. They verify every returned link. Use
 [the receipt](docs/acceptance.md) to interpret negative controls, misses
 and clarifications. A zero exit means the measurement finished with its
@@ -168,7 +227,7 @@ integrity checks intact. Inspect the counts before judging answerability.
 
 ## Local Lambda rehearsal
 
-Use disposable local image tags and the [recorded inputs](docs/acceptance.md#card-5c).
+Use disposable local image tags and the [recorded inputs](docs/acceptance.md#local-artifact-checks).
 The commands assign both `pilot1` tags and replace `out/reader.zip`. The search build reads
 an approved Linux amd64 CPython 3.12 wheel directory mounted at build time.
 The offline ingest build requires cached dependency layers. A cold rebuild
@@ -177,23 +236,26 @@ The optional offline reader path verifies a specific prior ZIP and lockfile,
 discards v2 application files and packages the current reader with the
 verified dependency files. Without that input, the original ZIP builder
 requires access to PyPI. No cache, weight or executable is distributed
-through this repository.
+through this repository. The named model context must contain only
+`tokenizer.json` and `model.onnx` matching the [E5 pins](neat/rank.py).
+Keep the resulting image private because it contains the weights.
 
 ```powershell
 $env:NEAT_READER_BASE = (Resolve-Path out/review-6801984/out/reader.zip).Path
 $wheels = (Resolve-Path out/wheels5c).Path
+$models = (Resolve-Path out/models).Path
 podman build --pull=never --network=none --platform linux/amd64 --target ingest -t localhost/neat-ingest:pilot1 -f Containerfile .
-podman build --pull=never --network=none --platform linux/amd64 --volume "${wheels}:/opt/wheels:ro" --target search -t localhost/neat-search:pilot1 -f Containerfile .
+podman build --pull=never --network=none --platform linux/amd64 --volume "${wheels}:/opt/wheels:ro" --build-context "models=${models}" --target search -t localhost/neat-search:pilot1 -f Containerfile .
 python -B tools/package.py
 python -B tools/check_packages.py
 ```
 
-Expect a ZIP import and denial check, three real ingestion retries and an
-authorized local E5 lookup. A skipped search check leaves the package gate
-open. The [original template](template.yaml) keeps search in the reader ZIP.
-The [optional template](template-semantic.yaml) selects a search image and
-requires a separately approved way to supply its model files. The Podman
-test mounts those files read-only. A deployed Lambda cannot use a laptop
-bind mount. See the [console gates](docs/aws-console-checklist.md).
-No cloud actions are part of this exercise. Licensing and distribution
-remain subject to review.
+Expect a ZIP import and denial check, four ingestion retry checks and an
+authorized E5 lookup inside the search container. Each image check uses
+a read-only root and no network. Search verifies the two mode-0444 files
+and uses **no runtime model mount**. A missing image fails the check.
+
+The [original template](template.yaml) keeps lexical search in the reader
+ZIP. The [optional template](template-semantic.yaml) selects the semantic
+image. Neither has been deployed. See the [console gates](docs/aws-console-checklist.md)
+before any cloud work. Licensing and distribution remain subject to review.
