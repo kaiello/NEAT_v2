@@ -18,7 +18,7 @@ follows a citation. Every factual response is extractive.
 | R07 | Require trusted identity and active scope before ranking, traversal and source access. Recheck the pin after I/O. Wrong edition, stale generation and revoked grants withhold data. Never accept a caller role, principal, scope or file path as authority. |
 | R08 | Return links only for verified evidence and full-document entitlement. Reauthorize every full or single-range request, including locator and version checks. Use 200/206, 416 for an authorized invalid range and no bytes on denial. |
 | R09 | Package ingestion separately from publication, search and source. Exercise synthetic requests locally. Verify handlers, size limits and infrastructure definitions without a deployment. |
-| R10 | Keep the review branch local and source-only. Record exact test outcomes and independent handoff gaps. Gate all AWS changes on [console decisions](aws-console-checklist.md). |
+| R10 | Keep the public review source-only. Exclude sealed questions, expected answers and generated artifacts. Record exact test outcomes and independent handoff gaps. Gate all AWS changes on [console decisions](aws-console-checklist.md). |
 | R11 | Use Neo4j Community constraints and parameterized Cypher. Scope every asset, evidence and reference hop to the activated ticket and reader grant. Replay without duplicates. Verify direct, SEE_ALSO and REFERENCES results against stored evidence. |
 | R12 | Use [approved open weights](decisions.md) only. Compare local E5 candidates with lexical results. Keep developer-only Flash suggestions outside deployed packages. Admit only fixed synthetic inputs and validated literal terms. Provider failure must preserve deterministic lookup. |
 
@@ -123,3 +123,57 @@ Keep the four earlier matrices as regressions. Require exact E5 outcomes
 on all 135, and zero unsupported returns on negatives in both lanes across
 the matrices, review probes and generated cases. A later, sealed external
 evaluation has its own receipt and may run only after the local freeze.
+
+## Card 6 contextual evidence
+
+| ID | Observable requirement |
+| --- | --- |
+| R33 | Preserve the original Card 5e receipts, seal and expected keys. Check the original synthetic pages independently of the score and record contested labels separately. Treat later runs as regressions. |
+| R34 | Preserve whole-key and explicit ID precedence. Distinguish a term definition request from figure interpretation, a caption from the subject it names, and an exact comparison from a request for clarification. Use eligible canonical terms for bounded clarification. |
+| R35 | A mention alone cannot establish a requested property. Require evidence of the requested field, compatible units, counted object and named row together where applicable. Return the whole relevant table as evidence. Never compute or claim a result from its numbers. |
+| R36 | Restrict candidates and every hop to the authorized edition and recheck links. Run both lexical and local E5 lanes against the frozen regressions, new development checks and a separately authored project pack after the candidate freeze. Record extra evidence, negatives, exact alternatives and missed supports separately. Keep the handoff gate open on any miss. |
+
+Use only printed evidence and eligible explicit relationships. Contextual matches
+remain related candidates. An ambiguity returns two or three choices without
+evidence. If constraints are incompatible or support is missing, abstain. Never
+infer visual content, execute a question or let a model choose permissions.
+
+### R37 independent search signals
+
+For contextual passage, table and caption candidates, use BM25 over the
+eligible text and optional exact local E5 similarity. Combine bounded
+rank lists using reciprocal rank fusion. Keep document identity separate
+from rank, preserve ties, and do not treat rank as evidence of a missing
+qualifier. Test the contribution against lexical-only search. Compare
+cost and recall before introducing an approximate index. The reference
+pattern is [Turbopuffer's storage rationale](https://turbopuffer.com/blog/rip-vector-database)
+and [hybrid search guide](https://turbopuffer.com/docs/hybrid).
+
+## Original-page navigation
+
+| ID | Observable requirement |
+| --- | --- |
+| R38 | Treat requests to locate, open or read original pages and verbatim captions as navigation for an authorized, identified asset. Preserve ordered continuations and require a matching number of distinct pages for explicit two-page requests. A continuation must exist. Keep explicit links and every typed step on a named redirect. Preserve exact-ID precedence, type, document, edition, scope and access constraints. |
+| R39 | Preserve content modifiers. A navigation verb cannot override unsupported detail, interpretation, cropping, an unknown locator or a contradictory qualifier. Check every part of a compound request before returning evidence. Keep prefix-only lookups as alternatives without evidence. Never generate a visual description. |
+| R40 | Freeze fresh development examples and a separate project evaluation module before the runtime change. Evaluate lexical and local E5 modes at both revisions. Count correct support, clarifications, abstentions, extra evidence and verified reopens independently. Require recovery of the two known figure regressions with no new losses on the earlier sets. A handoff requires every expectation and every authorization and source check to pass. |
+
+The separate evaluation set is synthetic and authored within this project.
+It is not an external operator trial. Review its questions only after
+freezing the runtime. Preserve previously disputed labels and their
+scores. Human adjudication remains a separate decision before release.
+
+### R41 visual navigation completeness
+
+Require a named visual and a visual reached through a printed reference
+to satisfy the same page and caption constraints. Preserve source and
+destination evidence. A contrast with a second unresolved request must
+abstain in full. Only an explicit continuation caption on a different
+physical page can support navigation to a continuation. Rows do not count.
+Check page, label and verbatim-quote language against the kinds of fields
+actually available. Never resolve a caller-supplied page number by matching
+a number in the caption. Keep eligibility and readback unchanged.
+
+Preserve the first R38-R40 score. Treat the first pack as regression
+material from this point. Freeze a separate project-authored safety pack
+and additional source-derived tests before editing the reader again.
+Compare both modes and record every miss. No release on a failed gate.

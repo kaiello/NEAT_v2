@@ -36,8 +36,9 @@ missing. See [semantic retrieval requirements](docs/spec.md#semantic-retrieval).
 Only permissively licensed open weights are eligible. One developer-only
 exception permits a capped DeepSeek Flash routing test with fixed fictional
 questions. It can suggest a lookup. It cannot see documents or create evidence.
-The upstream repository is public. Keep this review branch local. Public
-visibility does not grant a project license or clear redistribution.
+The upstream repository is public. Share only reviewed source, documentation and
+synthetic development checks. Keep sealed evaluations, private receipts
+and build artifacts local. Public visibility does not grant a project license or clear redistribution.
 
 ## Second corpus review
 
@@ -90,5 +91,21 @@ Measure whether ordinary changes in wording preserve evidence boundaries.
 A supported handoff requires complete expected results, exact authorized
 reopens and revocation. Preserve failed measurements and distinguish a
 local archive replay from a clean offline rebuild. The [R29–R32 gates](docs/spec.md#paraphrase-safety-and-handoff-replay)
-use synthetic regressions. Independent evaluation awaits a separately
-supplied sealed pack after the local freeze.
+use synthetic regressions. A separate model supplied a post-freeze pack.
+Independent operator validation remains open.
+
+## Card 6
+
+Help readers distinguish a term from the passage, caption or table that
+mentions it. Prefer a focused clarification or abstention when qualifiers
+or facts are missing. Preserve exact source links and report retrieval and
+readback separately. See [R33-R36](docs/spec.md#card-6-contextual-evidence)
+and the [post-freeze results](docs/acceptance.md#card-6-results).
+
+### Locate the original
+
+A reader can ask for a figure's original pages or its printed caption.
+Return ordered, authorized evidence and exact page links. A request to
+infer what an image depicts, guess a missing feature or crop a panel
+still requires abstention. See [R38-R40](docs/spec.md#original-page-navigation)
+and [R41](docs/spec.md#r41-visual-navigation-completeness).

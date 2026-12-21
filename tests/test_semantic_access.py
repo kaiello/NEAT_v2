@@ -182,3 +182,24 @@ class SemanticAccess(unittest.TestCase):
         got = ask(replace(self.rt, ranker=revoke), "green tray and puppet inventory")
         self.assertEqual(got, {"status": "withheld"})
         self.assertEqual(len(calls), 1)
+
+    def test_original_navigation_obeys_the_same_release_and_reader_fence(self):
+        query = "Please retrieve both original pages of Figure B23(J)."
+        found = ask(self.rt, query)
+        self.assertEqual(found["status"], "sources")
+        self.assertEqual(found["view"], "original_page_only")
+        self.assertEqual([(p["page"], p["label"]) for p in found["evidence"]],
+                         [(3, "B-1"), (4, "B-2")])
+        self.assertEqual(ask(self.rt, "Show Figure B23(J)")["status"], "verified")
+        for piece in found["evidence"]:
+            self.assertEqual(open_source(self.rt, piece["link"])["statusCode"], 200)
+            self.assert_denied(piece["link"], "limited")
+        self.assertEqual(ask(self.rt, "Show both pages of B16A"), {"status": "abstained"})
+        self.assertEqual(ask(self.rt, "What does Figure B23(J) show?"), {"status": "abstained"})
+        self.assertEqual(ask(self.rt, query, "outsider"), {"status": "withheld"})
+        self.publish(self.build("r2"), 1)
+        self.assertEqual(ask(self.rt, query, generation=1), {"status": "withheld"})
+        for piece in found["evidence"]:
+            self.assert_denied(piece["link"], "reader")
+        moved = ask(self.rt, query, edition="r2", generation=2)
+        self.assertEqual([p["page"] for p in moved["evidence"]], [4, 5])
