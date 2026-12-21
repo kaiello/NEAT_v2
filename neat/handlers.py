@@ -21,6 +21,7 @@ class Runtime:
     follow: bool = True
     ranker: object = None
     proposal: object = None
+    expand: bool = True
 
 
 @contextmanager

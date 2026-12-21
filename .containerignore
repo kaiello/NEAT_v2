@@ -11,3 +11,4 @@ neat/*
 !neat/query.py
 !neat/connection.py
 !neat/graph.py
+!neat/discovery.py

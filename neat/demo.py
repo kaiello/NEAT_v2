@@ -81,9 +81,14 @@ def smoke(rt, first):
                 stale_links_withheld=2, history=history)
 
 
-def compare(rt):
+def semantic_rank(question, documents):
     from .rank import rank
-    semantic = replace(rt, ranker=lambda q, docs: rank(q, docs, Path("out/models")))
+    return rank(question, documents, Path("out/models"))
+
+
+def compare(rt):
+    rt = replace(rt, expand=False)
+    semantic = replace(rt, ranker=semantic_rank)
     # Fixed experiments. Measure retrieval only, never claim a verified answer here.
     results = []
     for question, key in [("green tray", "marker"), ("paper wing", "B16A"),
@@ -118,7 +123,12 @@ def live(rt):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("query").add_argument("question")
+    query = commands.add_parser("query")
+    query.add_argument("question")
+    query.add_argument("--semantic", action="store_true", help="add pinned local E5 candidates")
+    query.add_argument("--edition", help="expected active edition, never selects a different one")
+    query.add_argument("--generation", type=int)
+    commands.add_parser("evaluate").add_argument("split", choices=["dev", "holdout"])
     commands.add_parser("smoke")
     commands.add_parser("compare")
     commands.add_parser("live-route", help="one separately approved synthetic API request")
@@ -128,9 +138,16 @@ def main():
         first = build(rt, "r1")
         promote(rt, first, 0, access={"read": ["reader", "limited"], "source": ["reader"]})
         if args.action == "query":
-            report = ask(rt, args.question)
-            if report["status"] == "verified":
+            pins = {k: v for k, v in vars(args).items()
+                    if k in ("edition", "generation") and v is not None}
+            if args.semantic:
+                rt = replace(rt, ranker=semantic_rank)
+            report = ask(rt, args.question, **pins)
+            if "evidence" in report:
                 inspect(rt, report)
+        elif args.action == "evaluate":
+            from tests.semantic_gate import evaluate
+            report = evaluate(rt, args.split, semantic_rank)
         elif args.action == "smoke":
             report = smoke(rt, first)
         elif args.action == "compare":
