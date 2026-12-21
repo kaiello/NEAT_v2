@@ -73,3 +73,31 @@ Upstream licenses grant no rights to team documents.
 The upstream repository is public. This review branch stays local. Apache-2.0 is a proposal for newly
 authored code pending rights clearance and owner approval. No project
 license is granted here.
+
+## ADR 3 · Inventory routing and local packaging
+
+Use [pure Python inventory matching](../neat/nlp.py) over the active
+projection. Document qualifiers, asset types and exclusions narrow the pool.
+The trusted request identity controls access. Require every part of a compound lookup to
+resolve. The semantic lane credits a word overlap by 0.025 only at
+cosine 0.79 or higher. A score of 0.80 and a lead of 0.03 over a different
+terminal asset are required for semantic fallback. Two aliases sharing
+one destination must not suppress one another. A supported number is a
+necessary check on an attribute request. The check alone cannot prove
+the number describes exactly what the question asks.
+
+Verify E5 once per scorer. Cache at most 16 passage batches of eight.
+The cache contains no policy decisions or graph results. Initialize the
+reusable scorer before Docling on Windows to avoid a native DLL ordering
+conflict. One-shot ranking retains its separate-process fallback. The
+same approved model and English OCR data are used. No second encoder,
+hosted model, PDF rewriting or generative graph extraction is needed.
+
+The [search target](../Containerfile) uses the [six existing packages](../requirements-search.txt)
+listed in the component inventory above. It loads approved weights from a
+read-only directory for local rehearsal. Keep the dependency source
+separate from the build context. The optional [semantic template](../template-semantic.yaml)
+keeps the graph and storage boundaries of the original. It specifies the
+model directory. Delivery is still an open decision. Review the weight delivery,
+private identity, latency and memory budget before any pilot. Lambda
+remains the only application compute target.

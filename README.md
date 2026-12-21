@@ -5,6 +5,12 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
+**[Card 5c results](docs/acceptance.md#card-5c)** · Local E5 with redirects
+retrieved all required evidence on 59 of 62 supported questions. It
+abstained on 27 of 27 negatives and clarified 10 of 10 ambiguities.
+The Relay holdout reached 7/9, below the required 8/9. All 115 returned
+links reopened. These are project-authored synthetic checks.
+
 | Need | Entry point |
 | --- | --- |
 | Requirements and example questions | [Specification](docs/spec.md) |
@@ -23,16 +29,21 @@ PATH. Use the [pinned English weights](docs/decisions.md#component-inventory)
 in the Windows Tesseract installation's tessdata directory or Debian's
 `/usr/share/tesseract-ocr/5/tessdata`. For another location set
 `TESSDATA_PREFIX` to the directory containing `eng.traineddata`.
-Allow downloads from PyPI and Docker Hub. Use a fresh virtual environment.
+Use a prepared Python environment and the pinned [Neo4j image](neat/local.py)
+already present in the local Podman store. The CLI never pulls a missing image.
+For offline setup, use approved local wheels and the exact existing E5 files.
+Skip both install lines in a prepared environment. Otherwise set
+`NEAT_WHEELS` to the absolute path of an approved host wheel directory
+in PowerShell before either install.
 The CLI starts one loopback-only Neo4j Community instance per command.
 Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
-Run from the root of the local `review/semantic-evidence-v2` checkout.
-The expansion is under local review and is absent from public main.
+Run from the root of the local `review/semantic-evidence-v3` checkout.
+This revision is for local review.
 
-```sh
-python -m pip install -r requirements.txt
+```powershell
+python -m pip install --no-index --find-links "$env:NEAT_WHEELS" -r requirements.txt
 python -B -m neat.demo smoke
 python -B -m neat.demo query "What is pull angle?"
 python -B -m neat.demo query "Show B23(J)"
@@ -93,18 +104,51 @@ own pinned original. The comparison presents both definitions, the list
 keeps all three table lines and the last request offers two choices
 without evidence. Resolve the ambiguity by specifying the inlet or outlet.
 
+## Relay and local routing
+
+Use the same setup with `--corpus relay`. Each run creates three synthetic
+r1 documents and a reader with access to all three. The reader checks the
+original PDF of each evidence row before printing a returned link.
+
+```sh
+python -B -m neat.demo query "Where does the manual's contact wipe entry point in the diagrams?" --corpus relay
+python -B -m neat.demo query "lint brush" --corpus relay
+python -B -m neat.demo query "How many seconds for cooldown delay?" --corpus relay
+python -B -m neat.demo query "How many seconds for hold coil?" --corpus relay
+python -B -m neat.demo query "fault lamp" --corpus relay
+```
+
+Look for D14A on diagram pages 1–2, the prose reference to D14B on
+page 3, “15 seconds” on schedule page 2 and abstention for the unsupported
+coil duration. The scanned instruction on diagram page 4 has a native
+page marker (printed 9). Its evidence must carry `method: ocr`.
+
+For an operator draft, start with a **new** empty output path. These
+PowerShell commands generate only the fictional Relay originals.
+
+```powershell
+python -B -c "from neat.relay import sample; from pathlib import Path; p=Path('out/relay-draft'); p.mkdir(parents=True); [(p/(k+'.pdf')).write_bytes(v[0]) for k,v in sample().items()]"
+python -B tools/draft_manifest.py --scope relay --edition r1 --doc manual=out/relay-draft/manual.pdf --doc diagrams=out/relay-draft/diagrams.pdf --doc schedule=out/relay-draft/schedule.pdf --out out/relay-draft/draft.json
+```
+
+Use `--pdf <path>` instead of the repeated `--doc` arguments for a
+single original. Inspect headings, generated text keys, table bounds,
+OCR and links. The tool validates a projection using temporary versions.
+A draft needs review and replacement source pins before it can be loaded.
+
 ## Optional comparison and complete suite
 
-The following PowerShell sequence adds CPU ranking. The first preparation
-fetches public weights from Hugging Face when the verified cache is absent.
+The following PowerShell sequence uses the pinned CPU model.
+It requires both local files in the dedicated `out/models` directory.
+Check [the encoder pins](neat/rank.py) before running the suite.
 The suite uses real Neo4j and E5 and **mocks all hosted requests**.
 
 ```powershell
-python -m pip install -r requirements-rank.txt
-python -B -m neat.rank prepare
+python -m pip install --no-index --find-links "$env:NEAT_WHEELS" -r requirements-rank.txt
 python -B -m neat.demo query "Where is the blue pen kept?" --semantic --edition r1 --generation 1
 python -B -m neat.demo query "Find latch service and where is the red maintenance warning?" --corpus bench --semantic --edition r1 --generation 1
 python -B -m neat.demo bench-eval
+python -B -m neat.demo relay-eval
 python -B -m neat.demo evaluate dev
 python -B -m neat.demo evaluate holdout
 python -B -m neat.demo compare
@@ -113,32 +157,43 @@ $env:NEAT_RANK_TEST = '1'
 python -B -m unittest discover -s tests -v
 ```
 
-The `--semantic` flag opts into local E5. Run preparation first. There is
+The `--semantic` flag opts into local E5. Verify the files are present first. There is
 no remote fallback. Edition and generation are expected values only.
 The original four-probe `compare` command is retained for regression.
-The two `evaluate` commands compare the previous retrieval rules, expanded
-lexical lookup and lexical plus E5 on a frozen [matrix](tests/semantic_cases.py).
-The `bench-eval` command runs both [Lumen groups](tests/bench_cases.py)
-through the previous and current selectors, with and without E5. It also
-removes redirect traversal and independently checks the PDF links.
-Read [the gate and limitations](docs/acceptance.md) before interpreting the scores.
-The Lumen holdout recovered complete evidence for 4/10 supported queries.
-A duration question returned a related passage that gives no duration.
-Treat related excerpts as suggestions for inspection.
+All paired runs compare the earlier selectors with v3 lexical, local E5
+and E5 with redirects disabled. They verify every returned link. Use
+[the receipt](docs/acceptance.md) to interpret negative controls, misses
+and clarifications. A zero exit means the measurement finished with its
+integrity checks intact. Inspect the counts before judging answerability.
 
 ## Local Lambda rehearsal
 
-Build from this directory. The ingest build needs Docker Hub, Debian and
-PyPI on an empty store. The ZIP builder verifies pinned pure Python wheels.
-Use a disposable checkout and the local test tag below.
+Use disposable local image tags and the [recorded inputs](docs/acceptance.md#card-5c).
+The commands assign both `pilot1` tags and replace `out/reader.zip`. The search build reads
+an approved Linux amd64 CPython 3.12 wheel directory mounted at build time.
+The offline ingest build requires cached dependency layers. A cold rebuild
+would also need the base image, Debian packages and Python wheels.
+The optional offline reader path verifies a specific prior ZIP and lockfile,
+discards v2 application files and packages the current reader with the
+verified dependency files. Without that input, the original ZIP builder
+requires access to PyPI. No cache, weight or executable is distributed
+through this repository.
 
-```sh
-podman build --platform linux/amd64 -t localhost/neat-ingest:pilot1 -f Containerfile .
+```powershell
+$env:NEAT_READER_BASE = (Resolve-Path out/review-6801984/out/reader.zip).Path
+$wheels = (Resolve-Path out/wheels5c).Path
+podman build --pull=never --network=none --platform linux/amd64 --target ingest -t localhost/neat-ingest:pilot1 -f Containerfile .
+podman build --pull=never --network=none --platform linux/amd64 --volume "${wheels}:/opt/wheels:ro" --target search -t localhost/neat-search:pilot1 -f Containerfile .
 python -B tools/package.py
 python -B tools/check_packages.py
 ```
 
-The [SAM template](template.yaml) is for review. No upload, deployment or
-AWS operation is part of this quickstart. See [console gates](docs/aws-console-checklist.md)
-and the [test receipt](docs/acceptance.md). Keep new work local until approved.
-Project licensing and redistribution are pending rights review.
+Expect a ZIP import and denial check, three real ingestion retries and an
+authorized local E5 lookup. A skipped search check leaves the package gate
+open. The [original template](template.yaml) keeps search in the reader ZIP.
+The [optional template](template-semantic.yaml) selects a search image and
+requires a separately approved way to supply its model files. The Podman
+test mounts those files read-only. A deployed Lambda cannot use a laptop
+bind mount. See the [console gates](docs/aws-console-checklist.md).
+No cloud actions are part of this exercise. Licensing and distribution
+remain subject to review.
