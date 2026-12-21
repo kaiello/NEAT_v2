@@ -64,3 +64,65 @@ text search hits remain candidates. Keep these meanings distinct.
 
 The [acceptance cases](acceptance.md) check versions, source bytes,
 locators, ambiguity, access changes and rollback independently.
+
+## Operator and reader interfaces
+
+Use [the synthetic pack builder](../neat/fixtures.py) for the exact object
+shapes. The reviewed deployment fixes the bucket and scope. A trusted operator
+pins `manifests/{scope}/{edition}.json` and the manifest pins
+`sources/{scope}/{edition}.pdf`. The ingest event contains only `manifest`
+with the three reference fields above. The returned build identifies
+`artifacts/{scope}/{build}.json` through a completed build record.
+
+Use this first Index event shape with a real build digest and approved
+subject list only after console review. The examples are fictional.
+
+```json
+{
+  "build": "<64 lowercase hex characters>",
+  "expected": 0,
+  "access": {"read": ["reader", "limited"], "source": ["reader"]}
+}
+```
+
+Only members of `read` may receive quotes. Only the `source` subset may
+obtain a whole PDF or any of its bytes. Each change compares `expected`
+to the current generation and advances by one. To change access, submit the
+current build and replacement grants. To promote a different build or roll
+back, omit `access`. No release can restore a revoked grant. These are
+whole-edition rights. Redacted or per-panel access needs a different contract.
+
+Search accepts `POST /pilot/v1/search` with a JSON object containing
+`question` and optionally `edition` and positive integer `generation` as
+preconditions. Return the literal result, ambiguity, candidates, or
+abstention. Missing or stale rights withhold evidence. For Source, use
+the returned path and query unchanged. An approved client sends the
+Cognito ID token in `Authorization` and `Accept: application/pdf` first
+for each GET. An optional `Range: bytes=0-4` requests just the signature.
+The viewer consumes the physical page fragment locally. Search and Source
+reopen the manifest and original by version and digest and reconstruct
+records from the completed extraction. No second OCR pass runs on a read.
+
+## First profile limits
+
+Reserve lines beginning with the standalone word Page for an exact
+`Page <label>` marker. Use alphanumeric labels with optional internal
+hyphens. Keep labels unique in one edition. Normalize page text to trimmed
+nonempty lines joined by LF. Line numbers start at one and offsets are
+zero-based Unicode code points with exclusive ends. The text digest covers
+that normalized unit. Record the extraction profile in the index. Pin
+the runtime and model hashes alongside the release.
+
+Use a single literal line for a term, such as `pull angle: See drag angle.`.
+A text key must occur in its cited line. Use `Figure B23(J): ...` followed
+by `Figure B23(J) (continued): ...` in physical order. Image and table
+captions follow the same grammar with their own type. Table rows follow
+their title contiguously. Reject missing recognized continuations and
+any declared region. The trusted manifest determines the inventory.
+Unlisted illustrations are not automatically discovered.
+
+Cap originals and checked artifacts at 3 MiB each. Enforce 1–16 pages,
+4,800 pixels per edge and 16 million pixels per page at 240 dpi, up to
+64,000 line characters per page, 128 assets, 16 parts per asset and
+1,024 characters per quote. Mixed pages with a native text layer do not
+receive region OCR. Review every scan against its trusted transcription.

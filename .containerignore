@@ -1,0 +1,13 @@
+*
+!Containerfile
+!requirements-ingest.txt
+!neat/
+neat/*
+!neat/__init__.py
+!neat/core.py
+!neat/store.py
+!neat/extract.py
+!neat/handlers.py
+!neat/query.py
+!neat/connection.py
+!neat/graph.py

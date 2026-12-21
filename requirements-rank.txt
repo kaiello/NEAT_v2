@@ -1,0 +1,4 @@
+# Optional host-only CPU candidate ranking. Install separately from reader packages.
+numpy==2.2.6
+onnxruntime==1.23.2
+tokenizers==0.21.4

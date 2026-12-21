@@ -19,11 +19,17 @@ crop. Never explain what a diagram means or invent missing details.
   native text, English OCR, definitions, captions, figures, images and tables
   using an operator-reviewed manifest. Require explicit source support.
 - Exact identifiers and explicit relationships come first. Measure lexical
-  retrieval before considering an optional semantic or visual candidate ranker.
+  retrieval alongside optional local E5 candidates. Use a separate private
+  Neo4j Community graph for typed traversal. See the [decisions](docs/decisions.md).
   An index score cannot establish a fact or an entitlement.
 - The current pilot uses original synthetic documents only. Exclude real
-  standards and client material, hosted inference, public document delivery,
+  standards and client material, hosted production inference, public document delivery,
   a new UI, unconstrained question answering and production identity claims.
+
+Only permissively licensed open weights are eligible. One developer-only
+exception permits a capped DeepSeek Flash routing test with fixed fictional
+questions. It can suggest a lookup. It cannot see documents or create evidence.
+Keep this project private pending a rights and license decision.
 
 ## Gates
 

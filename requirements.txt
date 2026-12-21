@@ -1,0 +1,9 @@
+# Synthetic development and offline template checks, Python 3.12
+boto3==1.42.1
+neo4j==6.0.3
+docling-parse==4.7.1
+docling-core==2.51.1
+pypdfium2==4.30.0
+Pillow==11.3.0
+reportlab==4.4.9
+PyYAML==6.0.3

@@ -1,0 +1,75 @@
+# Decisions and component provenance
+
+[Requirements](spec.md) · [Architecture](architecture.md) · [Test evidence](acceptance.md) · [Console gates](aws-console-checklist.md)
+
+## ADR 1 · Keep evidence authoritative
+
+Use separate Lambda packages for extraction and reading. Native PDF text
+and English OCR produce source-bound records. Exact identifiers and explicit
+links take priority. Show the verified caption or quote and original page.
+Withhold ambiguous support and never generate a figure interpretation.
+
+Use a separately operated [Neo4j Community](https://neo4j.com/open-source-project/)
+server (GPLv3) for typed traversal. The [local launcher](../neat/local.py)
+pins its disposable image. A pilot requires a reviewed private endpoint.
+We chose Community because it provides a native labeled property graph
+under GPLv3 with parameterized Cypher over Bolt. Core paths use no plugins.
+[Memgraph Community](https://github.com/memgraph/memgraph/blob/master/LICENSE)
+uses a business source license. [Apache AGE](https://age.apache.org/) is a
+permissively licensed alternative that would need a separate adapter and
+deployment review. Do not assume a managed PostgreSQL service supports it.
+The state store owns the active generation and grants. Check every graph
+hop against that scope and build, then verify the selected evidence against
+the completed artifact. Reauthorize every source request, including ranges.
+See [design provenance](architecture.md#design-provenance) for prior patterns.
+
+## ADR 2 · Limit model authority
+
+- **Local ranking only.** [E5-small-v2](https://huggingface.co/intfloat/e5-small-v2)
+  (MIT), revision `ffb93f3bd4047442299a41ebb6fa998a38507c52`, scores eligible
+  candidates on the developer CPU. [Encoder pins](../neat/rank.py) cover the
+  tokenizer and ONNX model. Use 384 dimensions and the `query: ` and
+  `passage: ` prefixes. A score cannot authorize access or establish support.
+- **Developer routing experiment only.** Disable hosted inference in Lambda
+  and GovCloud. Allow only the two fixed fictional questions on the developer
+  machine, at most **three requests total for this task including retries**,
+  96 generated tokens per request and a 15-second timeout. Use only
+  `deepseek-flash` at `https://api.deepseek.com/chat/completions`. Send no
+  document data, user authorization context, runtime identifiers, URLs or
+  tools. Accept only a lookup with a complete literal term or an abstention. Reject errors and unexpected output
+  without switching models. This budget does not renew on restart.
+- The [14 December 2026 announcement](https://api-docs.deepseek.com/news/news261214/)
+  and [API guide](https://api-docs.deepseek.com/) document the alias for
+  [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
+  The published repository and weights are MIT. The [checkpoint metadata](https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4.1-Flash-1214)
+  reported `1589ebaad349c28fa53ee02584ff0b48c1728522`. This identifies the
+  weight repository only. The hosted alias can change and service terms
+  apply separately. Recheck [upstream changes](https://api-docs.deepseek.com/updates/)
+  before any future approval. A private OpenAI-compatible endpoint serving
+  open weights requires separate approval.
+
+## Component inventory
+
+| Installation boundary | Pinned packages and upstream licenses |
+| --- | --- |
+| [Ingest](../requirements-ingest.txt) | [awslambdaric](https://pypi.org/project/awslambdaric/4.2.3/) 4.2.3 and boto3 1.42.1 (Apache-2.0). [docling-core](https://pypi.org/project/docling-core/2.51.1/) 2.51.1 and [docling-parse](https://pypi.org/project/docling-parse/4.7.1/) 4.7.1 (MIT). [Pillow](https://pypi.org/project/Pillow/11.3.0/) 11.3.0 (MIT-CMU). [pypdfium2](https://pypi.org/project/pypdfium2/4.30.0/) 4.30.0 (Apache-2.0 OR BSD-3-Clause) AND LicenseRef-PdfiumThirdParty. |
+| [Reader wheels](../requirements-reader.txt) | [neo4j driver](https://pypi.org/project/neo4j/6.0.3/) 6.0.3 (Apache-2.0 AND Python-2.0). boto3 1.42.1, botocore 1.42.9 and s3transfer 0.16.0 (Apache-2.0). jmespath 1.0.1, pytz 2026.6, six 1.17.0 and urllib3 2.8.1 (MIT). [python-dateutil](https://pypi.org/project/python-dateutil/2.9.0.post0/) 2.9.0.post0 (BSD-3-Clause with Apache-2.0 option for later contributions). |
+| [Synthetic development](../requirements.txt) | Selected ingest and reader packages plus [ReportLab](https://pypi.org/project/reportlab/4.4.9/) 4.4.9 (BSD) and [PyYAML](https://pypi.org/project/PyYAML/6.0.3/) 6.0.3 (MIT) for fixture generation and offline template checks. |
+| [Optional host ranking](../requirements-rank.txt) | [NumPy](https://pypi.org/project/numpy/2.2.6/) 2.2.6 (BSD-3-Clause), [ONNX Runtime](https://pypi.org/project/onnxruntime/1.23.2/) 1.23.2 (MIT), [tokenizers](https://pypi.org/project/tokenizers/0.21.4/) 0.21.4 (Apache-2.0). |
+
+The [ingest image](../Containerfile) uses CPython 3.12 on Debian Bookworm
+amd64, [Tesseract](https://github.com/tesseract-ocr/tesseract) 5.3.0-2 and
+[English data](https://packages.debian.org/bookworm/tesseract-ocr-eng)
+`1:4.1.0-2` ([tessdata_fast](https://metadata.ftp-master.debian.org/changelogs/main/t/tesseract-lang/tesseract-lang_4.1.0-2_copyright),
+Apache-2.0 for both engine and data). The measured SHA-256 of
+[`eng.traineddata`](https://packages.debian.org/bookworm/all/tesseract-ocr-eng/filelist)
+was `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2`.
+
+Before redistribution, inventory the actual transitive packages, OS and
+native libraries, retain licenses and notices, and review source obligations
+for any bundled GPL components. This list covers the named inputs only.
+Upstream licenses grant no rights to team documents.
+
+The original project remains private. Apache-2.0 is a proposal for newly
+authored code pending rights clearance and owner approval. No project
+license is granted here.

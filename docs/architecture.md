@@ -17,6 +17,9 @@ flowchart LR
   R --> D
   Q --> S
   R --> S
+  P --> G[(Private Neo4j Community)]
+  Q --> G
+  R --> G
 ```
 
 ## Write side
@@ -36,6 +39,18 @@ to grant access. Permissions live in deployment state, separate from the
 document. Rollback retains current grants. The small pilot can read a whole
 verified index in memory. Larger corpora need measured storage, latency
 and indexing work.
+
+## Native graph
+
+The application graph port prepares one immutable projection and resolves
+an exact key. Neo4j runs separately. Parameterized Cypher binds every hop
+to the ticket for one scope, build, edition, generation and reader set.
+Prepare before activating the pointer. A losing or abandoned projection
+cannot be selected. Application checks match graph evidence against
+the completed artifact. The transactional state store owns activation,
+not graph relationships. Local trials start a disposable Community process
+per run. A persistent, independently operated private endpoint with a
+reviewed access boundary is required for a pilot. See [decisions](decisions.md).
 
 ## Read side
 

@@ -1,0 +1,195 @@
+"""Independent expectations for the two fictional editions, using actual handlers."""
+from base64 import b64decode
+from dataclasses import replace
+import json
+import os
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from neat import core, handlers
+from neat.connection import local_graph
+from neat.fixtures import stage
+from neat.local_client import ask, open_source, request
+from neat.store import LocalStore
+
+
+class Build(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store = LocalStore(folder.name)
+        self.rt = handlers.Runtime(self.store, "stage")
+        self.ref = stage(self.store)
+
+    def ingest(self, ref):
+        return handlers.ingest({"manifest": ref}, None, runtime=self.rt)
+
+    def test_retry_and_no_latest_substitution(self):
+        result = self.ingest(self.ref)
+        manifest = json.loads(self.store.get(self.ref))
+        self.store.put(manifest["source"]["key"], b"new bytes")
+        with patch("neat.extract.extract", side_effect=AssertionError):
+            self.assertEqual(result, self.ingest(self.ref))
+        index, raw = core.load(self.store, "stage", result["build"])
+        self.assertTrue(raw.startswith(b"%PDF-"))
+        self.assertEqual(index["assets"][-1]["parts"][0]["method"], "ocr")
+        for change in [{"version": "null"}, {"version": "missing"}, {"sha256": "0"*64}]:
+            with self.assertRaises(ValueError):
+                self.ingest({**self.ref, **change})
+
+    def test_untrusted_fields_wrong_locators_and_unsupported_links(self):
+        m = json.loads(self.store.get(self.ref))
+        build = self.ingest(self.ref)["build"]
+        state = self.store.read("BUILD#stage#" + build)
+        pages = json.loads(self.store.get(state["artifact"]))["pages"]
+        for bad in [
+            lambda d: d.update(scope="other"),
+            lambda d: d.update(edition="r2"),
+            lambda d: d["labels"].__setitem__(2, "B-2"),
+            lambda d: d["labels"].__setitem__(0, None),
+            lambda d: d["assets"][0].update(see="B16A"),
+            lambda d: d["assets"][0].pop("see"),
+            lambda d: d["assets"][6]["parts"].reverse(),
+            lambda d: d["assets"][6]["parts"].pop(),
+            lambda d: d["assets"][-1].update(key="B16D"),
+            lambda d: d["assets"][6]["parts"][0].update(index=2, quote="Page B-1"),
+            lambda d: d["assets"][6]["parts"][0].update(region=[1, 2, 3, 4]),
+            lambda d: d["assets"][1].update(key="pull angle"),
+            lambda d: d["assets"][-1]["parts"][0].update(quote="Wrong OCR."),
+            lambda d: d["assets"][3]["parts"][0].update(quote="Figure B16B: Open paper wing."),
+        ]:
+            copy = json.loads(json.dumps(m))
+            bad(copy)
+            with self.assertRaises(ValueError):
+                core.project(copy, pages, self.ref, "stage")
+        with self.assertRaises(ValueError):
+            core.decode(b'{"k": "1", "k": 2}')
+
+
+@unittest.skipUnless(os.getenv("NEAT_GRAPH_TEST") == "1", "requires local Neo4j Community")
+class Reader(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.graph = cls.enterClassContext(local_graph())
+
+    def setUp(self):
+        root = self.enterContext(TemporaryDirectory())
+        self.rt = handlers.Runtime(LocalStore(root), "stage", self.graph, "local", "local")
+        self.one = self.build("r1")
+        self.activate(self.one, 0, ["reader", "limited"], ["reader"])
+
+    def build(self, rel):
+        ref = stage(self.rt.store, rel)
+        return handlers.ingest({"manifest": ref}, None, runtime=self.rt)["build"]
+
+    def activate(self, build, generation, readers=None, source=None):
+        data = {"build": build, "expected": generation}
+        if readers is not None:
+            data["access"] = {"read": readers, "source": source}
+        return handlers.index(data, None, runtime=self.rt)
+
+    def test_truth_and_ablation(self):
+        checks = {
+            "What is pull angle?": (["DIRECT", "SEE_ALSO"],
+                                    ["pull angle: See drag angle.",
+                                     "drag angle: the tilt of the paper kite at rest."]),
+            "toe temper": (["DIRECT", "REFERENCES"],
+                           ["toe temper: See B23(J).", "Figure B23(J): Lantern foot template.",
+                            "Figure B23(J) (continued): Lantern foot fastener."]),
+            "T4": (["DIRECT"], ["Table T4: Puppet inventory.", "Blue ribbons 3"]),
+            "I4": (["DIRECT"], ["Image I4: Stage emblem."]),
+            "marker": (["DIRECT"], ["Blue marker inside green tray."]),
+        }
+        for q, (path, quotes) in checks.items():
+            got = ask(self.rt, q)
+            self.assertEqual([p["via"] for p in got["path"]], path)
+            self.assertEqual([e["quote"] for e in got["evidence"]], quotes)
+            self.assertEqual(got["edition"], "r1")
+            if len(path) > 1:
+                self.assertEqual(ask(replace(self.rt, follow=False), q)["status"], "abstained")
+        for variant in "ABC":
+            code = "B16" + variant
+            self.assertEqual(ask(self.rt, code)["candidates"], [code])
+        self.assertEqual(ask(self.rt, "Show B16")["candidates"], ["B16A","B16B","B16C"])
+        for q in ["B16D", "Table B16A", "Figure marker", "Explain B23(J)", "What is the moon made of?", "B999"]:
+            self.assertEqual(ask(self.rt, q)["status"], "abstained")
+        self.assertEqual(ask(self.rt, "green tray")["status"], "candidates")
+
+    def test_route_is_bounded_by_the_question_and_grant(self):
+        q = "What is pull angle?"
+        expected = ask(self.rt, q)
+        for proposal in [dict(status="validated", intent="lookup", term="pull angle"),
+                         dict(status="validated", intent="lookup", term="toe temper"),
+                         dict(status="fallback")]:
+            self.assertEqual(ask(replace(self.rt, proposal=lambda _: proposal), q), expected)
+        forbidden = replace(self.rt, proposal=lambda _: self.fail("unauthorized routing"))
+        self.assertEqual(ask(forbidden, q, "denied"), {"status": "withheld"})
+
+    def test_pdf_reopen_and_auth(self):
+        got = ask(self.rt, "Show B23(J)")
+        self.assertEqual([(p["index"], p["page"], p["label"]) for p in got["evidence"]],
+                         [(2, 3, "B-1"), (3, 4, "B-2")])
+        link = got["evidence"][1]["link"]
+        self.assertTrue(link.endswith("#page=4"))
+        _, raw = core.load(self.rt.store, "stage", self.one)
+        for value, truth in [(None, raw), ("bytes=0-4", b"%PDF-"), ("bytes=-8", raw[-8:]),
+                             ("bytes=21-", raw[21:])]:
+            response = open_source(self.rt, link, value)
+            self.assertEqual(response["statusCode"], 206 if value else 200)
+            self.assertEqual(b64decode(response["body"]), truth)
+        for invalid in ["bytes=10-1", "bytes=0-1,3-5", "x", "bytes=9999999-"]:
+            self.assertEqual(open_source(self.rt, link, invalid)["statusCode"], 416)
+        for who in ["limited", "other", ""]:
+            for value in [None, "bytes=0-9", "bytes=invalid"]:
+                self.assertEqual(open_source(self.rt, link, value, who)["statusCode"], 404)
+        self.assertNotIn("link", ask(self.rt, "B16B", "limited")["evidence"][0])
+        for field, val in [("page=4", "page=3"), ("edition=r1", "edition=r2"),
+                           (got["evidence"][1]["id"], "0"*64)]:
+            self.assertEqual(open_source(self.rt, link.replace(field, val))["statusCode"], 404)
+        for changes in [{"scope": "other"}, {"role": "admin"}, {"principal": "reader"}]:
+            event = request("reader")
+            event["body"] = json.dumps(dict(question="B16A", **changes))
+            self.assertEqual(handlers.search(event, None, runtime=self.rt)["statusCode"], 400)
+        for attr in ["iss", "aud", "token_use", "sub"]:
+            event = request("reader")
+            event["requestContext"]["authorizer"]["claims"][attr] = "other"
+            event["body"] = '{"question":"T4"}'
+            self.assertEqual(handlers.search(event, None, runtime=self.rt)["statusCode"], 404)
+        self.assertEqual(ask(self.rt, "B16B", edition="r2"), {"status": "withheld"})
+
+    def test_rollback_does_not_restore_access(self):
+        old = ask(self.rt, "B23(J)")["evidence"][0]["link"]
+        two = self.build("r2")
+        self.activate(two, 1)
+        with self.assertRaises(ValueError):
+            self.activate(self.one, 1)
+        self.assertEqual(open_source(self.rt, old)["statusCode"], 404)
+        self.assertEqual(ask(self.rt, "T4", generation=1), {"status": "withheld"})
+        self.assertEqual(ask(self.rt, "B23(J)")["evidence"][0]["page"], 4)
+        self.assertIn("at launch.", ask(self.rt, "pull angle")["evidence"][-1]["quote"])
+        self.activate(two, 2, ["limited"], ["limited"])
+        self.activate(self.one, 3)
+        self.assertEqual(ask(self.rt, "pull angle"), {"status": "withheld"})
+        self.assertEqual(open_source(self.rt, old)["statusCode"], 404)
+        restored = ask(self.rt, "B23(J)", "limited")
+        self.assertEqual(restored["generation"], 4)
+        self.assertEqual(restored["evidence"][0]["page"], 3)
+        self.assertEqual(open_source(self.rt, restored["evidence"][0]["link"],
+                                     who="limited")["statusCode"], 200)
+        self.assertEqual(ask(replace(self.rt, scope="other"), "T4", "limited"), {"status": "withheld"})
+
+    def test_mid_read_withdrawal(self):
+        link = ask(self.rt, "I4")["evidence"][0]["link"]
+        store = self.rt.store
+        get = store.get
+
+        def withdraw(ref):
+            data = get(ref)
+            if ref["key"].endswith(".pdf"):
+                head = store.read("HEAD#stage")
+                self.assertTrue(store.cas("HEAD#stage", 1, {**head, "generation": 2,
+                                                            "access": {"read": [], "source": []}}))
+            return data
+        with patch.object(store, "get", side_effect=withdraw):
+            self.assertEqual(open_source(self.rt, link, "bytes=0-2")["statusCode"], 404)

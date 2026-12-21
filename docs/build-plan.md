@@ -21,8 +21,9 @@ per-edition index, bounded OCR and source delivery. Prefer a clearly
 identified original page over an unverified crop. Use single-scope permissions
 and a conditional pointer to make rollback and revocation observable.
 
-After the lexical and explicit-link baseline, consider optional open
-embeddings or visual ranking only if a separate benchmark shows a retrieval
-gap. Compare matched budgets and withheld cases. New rankers may propose
-candidates only. Interpretation, hosted inference and production deployment
-are outside this build.
+Card 3 requires a real private Neo4j Community integration and tests with
+the same links disabled. Compare local E5 candidate retrieval with lexical
+at a matched budget. Allow a separately measured, fixed synthetic Flash
+routing trial under [the model policy](decisions.md). Keep production
+inference disabled. Consider visual ranking only after documenting a
+baseline miss and obtaining a new benchmark and approval.

@@ -1,0 +1,144 @@
+"""Exercise the actual handlers with fictional material and a fresh native graph."""
+import argparse
+from base64 import b64decode
+from dataclasses import replace
+from hashlib import sha256
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from . import handlers
+from .connection import local_graph
+from .fixtures import stage
+from .local_client import ask, open_source
+from .store import LocalStore
+
+
+def check(condition):
+    if not condition:
+        raise RuntimeError("synthetic acceptance failed")
+
+
+def build(rt, edition):
+    ref = stage(rt.store, edition)
+    result = handlers.ingest({"manifest": ref}, None, runtime=rt)
+    check(result == handlers.ingest({"manifest": ref}, None, runtime=rt))
+    return result["build"]
+
+
+def promote(rt, ident, expected, **policy):
+    return handlers.index(dict(build=ident, expected=expected, **policy), None, runtime=rt)
+
+
+def inspect(rt, result):
+    links = []
+    for part in result["evidence"]:
+        link = part["link"]
+        check(link.endswith("#page=" + str(part["page"])))
+        response = open_source(rt, link)
+        check(response["statusCode"] == 200)
+        raw = b64decode(response["body"], validate=True)
+        check(sha256(raw).hexdigest() == result["source"]["sha256"])
+        check(part["index"] + 1 == part["page"])
+        links.append(link)
+    return links
+
+
+def smoke(rt, first):
+    cases = {}
+    for term, via in [("What is pull angle?", "SEE_ALSO"), ("toe temper", "REFERENCES")]:
+        result = ask(rt, term)
+        check([p["via"] for p in result["path"]] == ["DIRECT", via])
+        check(ask(replace(rt, follow=False), term) == {"status": "abstained"})
+        cases[via] = len(inspect(rt, result))
+    for term in ("B16A", "B16B", "B16C", "T4", "I4", "marker"):
+        result = ask(rt, term)
+        check(result["candidates"] == [term])
+        cases[term] = len(inspect(rt, result))
+    check(result["evidence"][0]["method"] == "ocr")
+    check(ask(rt, "B16") == {"status": "ambiguous", "candidates": ["B16A", "B16B", "B16C"]})
+    for term in ("B16D", "Explain B23(J)", "Table B16A"):
+        check(ask(rt, term) == {"status": "abstained"})
+    check(ask(rt, "B23(J)", "other") == {"status": "withheld"})
+    check(ask(rt, "B23(J)", edition="r2") == {"status": "withheld"})
+    second = build(rt, "r2")
+    history = []
+    previous = None
+    for i, ident in enumerate([first, second, first]):
+        if i:
+            promote(rt, ident, i)
+            check(open_source(rt, previous)["statusCode"] == 404)
+        result = ask(rt, "Show B23(J)")
+        previous = inspect(rt, result)[0]
+        pages = [p["page"] for p in result["evidence"]]
+        labels = [p["label"] for p in result["evidence"]]
+        check(pages == ([4, 5] if i == 1 else [3, 4]) and labels == ["B-1", "B-2"])
+        check(result["build"] == ident and result["generation"] == i + 1)
+        check(open_source(rt, previous, "bytes=0-4")["statusCode"] == 206)
+        check(open_source(rt, previous, "bytes=0-4", "limited")["statusCode"] == 404)
+        history.append(dict(generation=i+1, edition=result["edition"], pages=pages, labels=labels))
+    return dict(status="passed", verified=cases, graph_off_abstained=2,
+                stale_links_withheld=2, history=history)
+
+
+def compare(rt):
+    from .rank import rank
+    semantic = replace(rt, ranker=lambda q, docs: rank(q, docs, Path("out/models")))
+    # Fixed experiments. Measure retrieval only, never claim a verified answer here.
+    results = []
+    for question, key in [("green tray", "marker"), ("paper wing", "B16A"),
+                          ("blue pen in a green container", "marker"),
+                          ("inventory of marionettes", "T4")]:
+        row = {"expected": key}
+        for lane, runtime in [("lexical", rt), ("e5", semantic)]:
+            got = ask(runtime, question)
+            check(got["status"] in ("candidates", "abstained"))
+            row[lane] = got.get("candidates", [])
+        results.append(row)
+    return {"k": 3, "probes": results}
+
+
+def live(rt):
+    from .router import route
+    calls = []
+
+    def suggest(text):
+        check(not calls)
+        response = route(text, live=True)
+        calls.append(response)
+        return response
+
+    result = ask(replace(rt, proposal=suggest), "What is pull angle?")
+    check(len(calls) == 1 and [p["via"] for p in result["path"]] == ["DIRECT", "SEE_ALSO"])
+    safe = {k: v for k, v in calls[0].items() if k in {"date", "model", "status", "intent", "reason"}}
+    return {"provider": "DeepSeek", "router": safe, "local_result": result["status"],
+            "reopened": inspect(rt, result)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("query").add_argument("question")
+    commands.add_parser("smoke")
+    commands.add_parser("compare")
+    commands.add_parser("live-route", help="one separately approved synthetic API request")
+    args = parser.parse_args()
+    with TemporaryDirectory() as root, local_graph() as graph:
+        rt = handlers.Runtime(LocalStore(root), "stage", graph, "local", "local")
+        first = build(rt, "r1")
+        promote(rt, first, 0, access={"read": ["reader", "limited"], "source": ["reader"]})
+        if args.action == "query":
+            report = ask(rt, args.question)
+            if report["status"] == "verified":
+                inspect(rt, report)
+        elif args.action == "smoke":
+            report = smoke(rt, first)
+        elif args.action == "compare":
+            report = compare(rt)
+        else:
+            report = live(rt)
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
