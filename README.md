@@ -5,6 +5,12 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
+**[Card 5e results](docs/acceptance.md#card-5e-results)** · The lexical
+and local E5 selectors each passed all 475 generated checks and 54 visible
+regression probes. They describe tested English patterns on synthetic
+sources. Independent evaluation remains open. The [offline kit](#private-kit-and-offline-replay)
+passed reader and search replay. Ingest still needs the original package archives.
+
 **[Card 5d results](docs/acceptance.md#card-5d)** · Local E5 with redirects
 retrieved all required paths on 83/83 supported requests, withheld all 38
 unsupported requests and clarified 14/14 ambiguities. All 162 evidence
@@ -194,6 +200,26 @@ services privately. The command suppresses document text and diagnostics.
 Record the reviewed revision, input hashes, command and result. The
 project's own pack cannot certify independent operator acceptance.
 
+### Read the handoff report
+
+```powershell
+python -B tools/verify_handoff.py --pack out/valve-pack --models out/models
+python -B -m tests.invariants
+```
+
+The first command uses the exported example above. Replace `out/valve-pack`
+with a reviewed synthetic pack. Use either `--models DIR` or its default-path
+alias `--semantic`. Omit both for lexical verification. Clarification
+choices are **unordered** under R30. Keep distinct, exact spellings.
+For a failure, use `stage` and `failed_cases` to find the one-based case
+number in the private input. A completed run can have `stage=done` and
+`passed=false`. Check both exit code and verdict. Compare `lane`,
+`revision.commit`, `revision.dirty`, `inputs` and `model` across runs.
+An empty `model` means the verified encoder pair was never initialized.
+The second command measures the five generated families using fresh
+local projections. The opt-in suite below also checks every tenth case
+through real graph-backed search and PDF readback.
+
 ## Optional comparison and complete suite
 
 The following PowerShell sequence uses the pinned CPU model.
@@ -259,3 +285,44 @@ The [original template](template.yaml) keeps lexical search in the reader
 ZIP. The [optional template](template-semantic.yaml) selects the semantic
 image. Neither has been deployed. See the [console gates](docs/aws-console-checklist.md)
 before any cloud work. Licensing and distribution remain subject to review.
+
+## Private kit and offline replay
+
+Use a clean checkout at the revision in the [receipt](docs/acceptance.md#card-5e-results).
+Complete the [local packaging checks](#local-lambda-rehearsal) first.
+Keep both images, generated PDFs, wheels, ZIPs, model files and kits in
+private local storage. Never push or upload this kit. The exact-revision
+export refuses to overwrite an existing kit.
+
+```powershell
+$rev = git rev-parse HEAD
+python -B tools/export_kit.py
+if ($LASTEXITCODE) { throw 'export failed' }
+Get-FileHash "out/handoff-kit/$rev/SHA256SUMS" -Algorithm SHA256
+python -B tools/cold_replay.py --kit "out/handoff-kit/$rev"
+```
+
+Keep the reported inventory digest separately. Check it before replay.
+The kit includes two OCI archives, reader ZIP and pinned dependency ZIP,
+the local search wheel set, the E5 pair, examples and operator instructions.
+The operator needs the matching local Git checkout, approved host tools,
+Podman and the pinned Linux amd64 Python base. Neo4j must also be local
+for handoff verification. Replay verifies checksums and OCI configuration
+IDs, clones locally without hardlinks, rebuilds the ZIP and uses new
+temporary image tags. Search uses the named models context during build.
+No runtime mount supplies the model.
+
+**Missing ingest inputs cause exit 1.** With the current caches, only the
+reader and search portions can be checked from scratch. Do not substitute
+an image built from a cached dependency layer. For complete offline replay
+a trusted maintainer must first provide a separate verified bundle under
+`out/ingest-cache/`. It needs original matching Bookworm packages under
+`debs/`, Linux amd64 CPython 3.12 wheels under `wheels/` and a
+`SHA256SUMS` listing every package with lowercase SHA-256, two spaces and
+the relative path using forward slashes. Include all transitive dependencies.
+Before exporting in a fresh workspace, verify distribution signatures,
+licenses and wheel pins independently. Pass the separately approved
+inventory digest as `--ingest-lock SHA256` to **both** commands. This
+optional path remains unverified. An incomplete kit stays incomplete.
+A full pass requires both rebuilt images and the package tests. Matching
+image IDs alone cannot satisfy the gate.

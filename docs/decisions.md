@@ -130,3 +130,39 @@ a private directory that stays unchanged while reading. Re-extraction
 uses the same pinned local tools on the original bytes. A human must
 still review the transcription. No new model, license or cloud service
 is approved by this decision.
+
+## ADR 5 · Separate paraphrase safety, pack acceptance and offline reproducibility
+
+[R29–R32](spec.md#paraphrase-safety-and-handoff-replay) retain the
+inventory-based selector. Require each named count subject on a numbered
+line of the selected path. Require a measured value of the requested
+dimension for a unit question. Distinguish document roles before ranking.
+Temporal wording can locate an entry in the active edition. That does
+not certify that the manual is up to date. Retrieval never computes a
+total, converts units or interprets an illustration.
+
+A capitalized “Image” or “Table” can start a counted stock row. The drafter
+keeps numbered rows including periods after quantities and units. The
+projection accepts a caption noun followed by lowercase item words and
+an integer in a contiguous table row. Headers and continuations remain
+separate. Review prose with numbers, column layouts and unusual units
+manually. These heuristics do not infer page layout.
+
+Measure five fixed families against numbered rows, typed links and the
+original quotes. Report the full inventory separately from the graph
+sample. Keep case-level failures in operator receipts as one-based indices
+with bounded modes and statuses. Choice order is presentation only, which
+supersedes the older ordered-choice wording in the
+[transport description](asset-contract.md#handoff-pack). Duplicate choices
+are invalid. Validation must include **all** required positives.
+
+Separate application packaging with cached layers from rebuilding with
+local archives. The private kit binds a clean revision to exact reader
+sources, image configuration IDs, archives and pinned inputs. Compare the
+checksum inventory digest with a trusted separate record. A checksum made
+by an unknown sender supplies no trust in executable packages. The
+operator must separately approve any Debian and ingest wheel inventory.
+A fresh local clone and two functional no-cache builds are required for
+R32. Image ID equality is informational because build metadata can differ.
+No additional model, release, distribution right or cloud action follows
+from this decision.

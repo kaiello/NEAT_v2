@@ -888,3 +888,197 @@ The drafting boundary classified 8/12 review lines correctly.
 exited 1 after reversing only the workshop ambiguity choices. It reported
 4/4 complete, 1/1 abstained, 0/1 clarified, 9 reopens, zero extras and
 successful revocation.
+
+## Card 5e results
+
+Local Windows run, 2026-12-21 UTC, CPython 3.12.7, Tesseract
+5.5.0.20241111, Podman 5.7.1 with Linux amd64 containers,
+Neo4j Community 5.26.12 and the [pinned local E5 pair](../neat/rank.py).
+See [the baseline](#card-5e-baseline) and [ADR 5](decisions.md#adr-5--separate-paraphrase-safety-pack-acceptance-and-offline-reproducibility).
+
+| Local checkpoint | Commit |
+| --- | --- |
+| Base, Card 5d | `08449ddba97d7670e3e44e1b688178398e889c22` |
+| Frozen probes, generator and original counts | `836251a653616dfd389c2818c55c390539088634` |
+| Tested implementation | `dc681c75a135020b6049f07e05854ef24e6b3fb4` |
+
+### R29 and R31
+
+Reproduced the review with a fresh r1 projection per corpus. The 31
+reviewer questions, four separately identified additions and 19 POOL
+checks gave 54/54 in **each** lane (23 expected seeds, 31 abstentions).
+All eight stock rows and four prose boundaries were classified correctly.
+The actual draft CLI retained the rows in a single synthetic PDF through
+projection and re-ingest. The regex alone was insufficient. The original
+validator rejected any table row beginning with a caption noun, and a
+bare typed reference such as “per Figure K9” still needs to end the table.
+Tests also reject captions and malformed continuations used as rows.
+
+| Generated family | Lexical pass | E5 pass |
+| --- | ---: | ---: |
+| COUNT_NEG | 133/133 | 133/133 |
+| COUNT_POS | 49/49 | 49/49 |
+| UNIT_NEG | 207/207 | 207/207 |
+| SCOPE | 29/29 | 29/29 |
+| CURRENCY | 57/57 | 57/57 |
+
+Both lanes abstained on 354/354 generated negatives and selected the
+expected seed on 121/121 positives. No missed IDs. Counts are per trial.
+Probe families and earlier questions can overlap. The templates and
+Valve probes are known engineering checks. They provide no independent
+estimate of performance on unseen language or other document layouts.
+
+The graph test took every tenth entry starting at index zero in the
+sorted inventory. It published four separate scopes in one disposable
+Neo4j instance. In **each** lane, 11/11 positives, 37/37 abstentions and
+23/23 link reopens passed through the handlers. There were no misses.
+This samples 48 questions, so the selector totals above must not be read
+as 475 graph-backed reopens.
+
+### Paired CLI replay across four corpora
+
+All groups here are post-inspection regressions, including Valve. They
+use the same k=3 budget and active edition per run. The first five score
+columns show complete support over positive cases. The last four describe
+the current v3 selector with local E5 and typed redirects.
+
+| Group | v1 E5 | v2 E5 | v3 lexical | v3 E5 redirects off | v3 E5 | Abstain | Clarify | Links | Unwanted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stagecraft dev | 9/10 | 10/10 | 7/10 | 7/10 | 10/10 | 5/5 | 1/1 | 21 | 0 |
+| Stagecraft holdout | 8/9 | 8/9 | 4/9 | 8/9 | 9/9 | 2/2 | 1/1 | 16 | 0 |
+| Lumen dev | 8/12 | 11/12 | 9/12 | 9/12 | 12/12 | 6/6 | 2/2 | 27 | 0 |
+| Lumen holdout | 4/10 | 4/10 | 5/10 | 8/10 | 10/10 | 3/3 | 2/2 | 16 | 0 |
+| Relay dev | 5/12 | 6/12 | 9/12 | 9/12 | 12/12 | 6/6 | 2/2 | 26 | 0 |
+| Relay holdout | 3/9 | 3/9 | 6/9 | 6/9 | 9/9 | 5/5 | 2/2 | 16 | 0 |
+| Valve dev | 8/12 | 9/12 | 10/12 | 9/12 | 12/12 | 6/6 | 2/2 | 23 | 0 |
+| Valve holdout | 4/9 | 4/9 | 6/9 | 6/9 | 9/9 | 5/5 | 2/2 | 17 | 0 |
+| Total | 49/83 | 55/83 | 56/83 | 62/83 | 83/83 | 38/38 | 14/14 | 162 | 0 |
+
+The active E5 lane met 135/135 expectations. All 162 link occurrences
+were independently reopened and compared with fixture truth. The
+current lexical lane met 108/135 with 115 reopens. Both current lanes
+withheld all 38 negatives, clarified all 14 ambiguities and returned zero
+extra links. The redirects-off variant retained those protections.
+Historical v1 and v2 comparators each abstained on only 35/38 negatives,
+with 12 and 5 extra links respectively. They are evaluation-only controls.
+
+The 27 lexical misses by one-based split index were
+
+- Stagecraft dev 5, 6, 8 and holdout 1, 3, 5, 8, 9
+- Lumen dev 8, 10, 11 and holdout 1, 5, 6, 9, 10
+- Relay dev 4, 7, 11 and holdout 3, 4, 5
+- Valve dev 2, 6 and holdout 3, 4, 6
+
+### R30 verifier
+
+Both `--models out/models` runs reported `lane=v3_e5`, the clean tested
+revision, model digests matching the pinned pair, `stage=done`,
+`failed_cases=[]` and `passed=true`. Both passed full, range and
+unsatisfiable reads, limited and unrelated reader denials and revocation.
+
+| Local rehearsal | Complete | Abstain | Clarify | Reopens | Extra |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Valve development | 12/12 | 6/6 | 2/2 | 23 | 0 |
+| Workshop with reversed choices | 4/4 | 1/1 | 1/1 | 9 | 0 |
+
+| Input SHA-256 | Valve | Reordered workshop |
+| --- | --- | --- |
+| Manifest | `9d9075cbad211e3a58943d02a22fe9cd4ed03022558bfce2b3a7dcbc23e6c2d0` | `d2e4ec3b7d95d107b60e4ce27b0b100fd11e99c5a4312040cfa4557646a65d9b` |
+| Cases | `79a11af3cba35da57a2a058c0ae4e7afcc510eb380b716425533f9010636c8ca` | `224f35d0be09861f81c45dc9c19194fec9f97eff2121637c3e559087fac93111` |
+
+A separate missing-positive control returned nonzero at `stage=done`
+with `failed_cases=[{"n":4,"mode":"support","status":"abstained"}]`.
+Only 1/2 required positives succeeded. One correct reopen, no extra
+links and successful revocation did not override the failure. Invalid
+pack tests stopped at `pack` without echoing input text or paths.
+
+### Reproduction at the implementation commit
+
+Use the [local prerequisites](../README.md#local-quickstart), the two
+preverified E5 files and cached local graph image. No installer or
+external endpoint is needed for the following commands.
+
+```powershell
+$env:NEAT_GRAPH_TEST = '0'
+$env:NEAT_RANK_TEST = '1'
+python -B -m py_compile @(git ls-files '*.py')
+python -B -m unittest discover -s tests -v
+python -B -m neat.demo evaluate dev
+python -B -m neat.demo evaluate holdout
+python -B -m neat.demo bench-eval
+python -B -m neat.demo relay-eval
+python -B -m neat.demo valve-eval
+$env:NEAT_GRAPH_TEST = '1'
+python -B -m unittest discover -s tests -v
+python -B -m neat.demo smoke
+python -B -m neat.demo compare
+python -B tools/verify_handoff.py --pack out/valve-pack --models out/models
+python -B tools/verify_handoff.py --pack out/operator5e-reordered --models out/models
+git status -s
+```
+
+The two pack directories are local test inputs outside Git. Regenerate
+the Valve development pack using [the documented export](../README.md#valve-and-operator-verification).
+For a portable equivalent to the reordered test use
+`python -B -m unittest -v tests.test_handoff` with graph testing enabled.
+The suite invokes `tests.test_invariants` in fresh processes to bind the
+pinned model before native PDF libraries on Windows.
+
+Compiled 53 tracked Python files. The graph-off run completed 148 tests
+(122 passed and 26 skipped). The full run passed 148/148 without skips.
+The smoke CLI withheld both stale links and abstained twice with graph
+expansion disabled. It verified B-1/B-2 at physical pages 3–4 in r1,
+4–5 in r2 and 3–4 after rollback at generation 3. The small comparison
+CLI recovered the expected seed in the top three for 2/4 lexical and
+4/4 E5 probes. This comparison measures retrieval only.
+
+### R32 private packaging and cold replay
+
+Follow the [normal package commands](../README.md#local-lambda-rehearsal).
+Both image builds used local cached dependency layers and
+`--pull=never --network=none`. Verified reader imports and anonymous
+denial, all four ingestion and retry checks and an authorized E5 lookup
+with injected local test adapters. Both containers ran read-only with
+network disabled. Search needed no runtime model mount.
+
+| Tested artifact at `dc681c7` | SHA-256 or local image configuration ID |
+| --- | --- |
+| Reader ZIP | `dcd847ab18a1e7e87b0246b012b853bfffe6c67c49ba0b3048c9a680a5edaf11` |
+| Ingest image ID | `e313be8ffac513676a8dbe4d9197afe9e7cc8b1a6ecafdd3895e2cabd685098e` |
+| Search image ID | `e8f2dce79692e2c4b9ad9b7510c79f5b025dc00fd816234c99d19d0ffb42739a` |
+| Ingest OCI archive | `14fde65811a909f6b76124a69cd9b3f037d2d29c81d2f1afae0a1e4a8d21ad44` |
+| Search OCI archive | `dd2c6db1ee68a4960ce01660206584ea82d30a62c1f995f44fda4b5771c0bf9e` |
+| Kit SHA256SUMS | `8167cae0316bd7977f4f5bb48c363f29fba11214e5a971df6c5611a00e68f4b4` |
+| No-cache search ID | `942811063fbbf434728cca8cca6d5473e8acfe7a8e5e899c0a305a68c96ac4f1` |
+
+Ran `python -B tools/export_kit.py` from the clean implementation.
+Separately rehashed 43/43 payload files. OCI manifest and configuration
+links verified. The wheel inventory contains 33 local search repacks
+with aggregate SHA-256 `8a27704130f07f76930d437458823e0c4f80ac56878fbb9a5838a118417a40ed`.
+Archive bytes and local image IDs serve different purposes.
+
+```powershell
+python -B tools/cold_replay.py --kit out/handoff-kit/dc681c75a135020b6049f07e05854ef24e6b3fb4
+```
+
+**Exit 1, `passed=false`, stage `missing_ingest_inputs`.** The clean local
+clone used `git clone --no-hardlinks` and detached checkout at the exact
+implementation. The rebuilt ZIP was byte-identical. The local search build
+with `--pull=never --no-cache --network=none` passed its mount-free package
+check with a different image ID. No complete no-cache ingest build was
+possible. The pinned base and existing dependency image had neither the
+original Debian archives nor the ingest Python wheel set. The search
+cache lacks Docling Core, Docling Parse, Pillow and PDFium wheels. The
+required operator inputs and separate approval digest are described in
+[the offline replay instructions](../README.md#private-kit-and-offline-replay).
+The two-image functional gate remains open. No new dependency download,
+cloud, hosted model, remote CI, deployment or external kit transfer ran.
+
+### Freeze boundary
+
+The local `card5e-freeze` tag designates the documentation successor
+of the tested implementation. No sealed pack was obtained, examined or
+run. A future independently supplied synthetic pack requires a separate
+one-run-per-lane record on that frozen revision. Do not change retrieval
+or expected answers in that record. Independent handoff and release
+approval remain open.
