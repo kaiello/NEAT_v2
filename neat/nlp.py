@@ -3,6 +3,7 @@ from collections import defaultdict
 import math
 import re
 
+from . import intent
 from .core import require
 
 
@@ -10,9 +11,10 @@ LIMIT = 3
 EMPTY = ("abstained", [])
 BLOCK = re.compile(
     r"\b(?:why|interpret|explain|meaning|mean|describe|infer|predict|estimate|crop|panel|"
-    r"zoom|enlarge|neither|nor|never)\b|\bhow\s+(?!many\b|long\b)")
+    r"zoom|enlarge|neither|nor|never)\b|\bhow\s+(?!(?:many|long|deep|small|wide|high|heavy|tall|thick|far)\b)")
 NEGATION = re.compile(r"\b(?:not|rather than|instead of|excluding|except|without)\b")
 JOIN = re.compile(r"\s*(?:\band\b|\bversus\b|\bvs\.?(?=\s)|&)\s*")
+REVERSE = re.compile(r"\b(?:referenced|cited|linked) by\b")
 REDIRECT = re.compile(r"\b(?:point|refer|reference|link|send|lead)s?\b")
 DOCUMENT = re.compile(r"\b(from|in|within|to|into) (?=(?:the )?([a-z0-9-]+)\b)")
 CODE = re.compile(r"(?<!\w)[a-z]+\d+[a-z0-9_()/-]*")
@@ -125,7 +127,7 @@ class Inventory:
             types.discard("definition")
         if len(types) > 1:
             return []
-        destination = REDIRECT.search(text) or destinations
+        destination = REDIRECT.search(text) or REVERSE.search(text) or destinations
         pool = []
         for a in self.assets:
             node = self.chains[a["key"]][-1] if destination else a
@@ -217,6 +219,10 @@ def count_support(text, chain):
                 line = CODE.sub("", line)
                 if re.search(NUMBER, line):
                     rows.append(({singular(w) for w in words(line)}, asset["kind"]))
+    groups = intent.group_labels(text)
+    if groups:
+        labels = {w for g in groups for w in g.split()}
+        rows = [(row, kind) for row, kind in rows if labels <= row]
     # An unspecified or collective count still needs a numbered table.
     for subject in list(count_subjects(text, chain)) or [set()]:
         if subject <= COLLECTIVE:
@@ -280,6 +286,14 @@ def supports(text, chain):
         if requested and not measured(units):
             if attr != "cost|price|fee" or not re.search(r"[$€]\s*\d+", body):
                 return False
+    dimension = intent.MEASURE.search(text)
+    if dimension and not measured(UNITS["weight|mass"] if dimension[1] == "heavy" else LENGTH):
+        return False
+    counted = intent.count_object(text, body.splitlines())
+    if counted is not None:
+        return counted
+    if text.endswith(" called") and re.search(r"\ba count of\b", text):
+        return "count" in words(body)
     if not duration and not explicit and COUNT_INTENT.search(text):
         return count_support(text, chain)
     return True
@@ -367,6 +381,13 @@ def contrast(text, inv, marker):
     if (first not in pool or second not in inv.pool(negative, set())
             or first["kind"] != second["kind"] or "see" in first or "see" in second):
         return EMPTY
+    # A scoped exclusion cannot discard a second request about a visual.
+    if first["kind"] in ("image", "figure", "table") and tail.strip(" .,?!;"):
+        return EMPTY
+    for part, asset in ((positive, first), (negative, second)):
+        if CODE.search(part) and asset["kind"] in ("figure", "image"):
+            if not intent.visual_match(part, [asset], MODES.keys(), inv.docs):
+                return EMPTY
     if not supports(text, inv.chains[a]):
         return EMPTY
     return ("sources", [(a, "reference")]) if left else ("candidates", [(a, "lexical")])
@@ -436,6 +457,13 @@ def clauses(text, inv):
 def select(question, assets, ranker):
     """Plan the bounded request, then score only eligible pools. Emit no prose."""
     text = normalize(question).rstrip(".?!")
+    meaning = intent.MEANING.fullmatch(text)
+    if meaning:
+        inventory = Inventory(assets)
+        term = inventory.by_lower.get(meaning[1])
+        if term and all(a["kind"] == "definition" for a in inventory.chains[term["key"]]):
+            return "sources", [(term["key"], "reference")]
+        return EMPTY
     if BLOCK.search(text) or not assets:
         return EMPTY
     owners = set(re.findall(r"([a-z0-9]+)['’]s\b", question.lower()))
@@ -444,8 +472,14 @@ def select(question, assets, ranker):
     codes = [m[0] for m in spans]
     if any(m.start() and text[m.start()-1] in "-/(" for m in spans):
         return EMPTY
+    if intent.VISUAL_QUESTION.search(text) and (codes or words(text) & MODES.keys()):
+        return EMPTY
     unknown = [c for c in codes if c not in inv.by_lower]
     if unknown:
+        field = re.search(r"\bwhat (?:is the )?([a-z]+)", text)
+        if (field and field[1] not in MODES and not intent.PAGE.fullmatch(field[1])
+                and field[1] not in ("is", "are", "does")):
+            return EMPTY
         if (len(codes) == 1 and literal(text, codes[0]) and not NEGATION.search(text)
                 and not inv.mentions(text)):
             names = sorted(k for k in inv.prefix[codes[0]] if inv.by_key[k] in inv.pool(text, set()))
@@ -464,6 +498,20 @@ def select(question, assets, ranker):
     markers = list(NEGATION.finditer(text))
     if markers:
         return contrast(text, inv, markers[0]) if len(markers) == 1 else EMPTY
+    # A printed ID is resolved per clause, including on comparisons and lists.
+    # Do not let an early contextual lookup bypass the per-asset detail check.
+    visual = any(inv.by_lower[c]["kind"] in ("figure", "image") for c in codes)
+    linked = any(len(inv.chains[k]) > 1 and inv.chains[k][-1]["kind"] in ("figure", "image", "table")
+                 for k in inv.mentions(text))
+    page_lookup = (codes or linked) and intent.PAGE.search(text)
+    navigation = bool(visual or page_lookup or REVERSE.search(text) or (linked and REDIRECT.search(text)))
+    if navigation:
+        if len(codes) > 1 and intent.PAIR.search(text):
+            return EMPTY
+        text = intent.page_request(text)
+    contextual = None if navigation else intent.resolve(text, inv, ranker, supports, codes)
+    if contextual is not None:
+        return contextual
     # A leading document frame is shared context, not a comma-list item.
     prefix, comma, rest = text.partition(",")
     frame = DOCUMENT.match(prefix)
@@ -488,8 +536,17 @@ def select(question, assets, ranker):
             key = literal_keys[0]
             if inv.by_key[key] not in pool:
                 return EMPTY
+            target = inv.chains[key][-1]
+            if REVERSE.search(piece) and len(inv.chains[key]) < 2:
+                return EMPTY
+            if navigation and (target["kind"] in ("figure", "image") or intent.PAGE.search(piece)):
+                if not intent.visual_match(piece, inv.chains[key], MODES.keys(), inv.docs):
+                    return EMPTY
+                piece = re.sub(r"\bpages? numbers?\b", "page", piece)
             choices = [(key, "reference")]
         else:
+            if navigation:
+                return EMPTY
             result = component(piece, pool, inv, owners)
             # An interrogative noun alone is not a verified entity.
             # Keep the complete eligible pool for lexical and E5 scoring.

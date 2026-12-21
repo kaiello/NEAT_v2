@@ -1,0 +1,338 @@
+"""R34-R37. Contextual retrieval within one already authorized inventory."""
+from collections import Counter
+from math import isfinite, log1p
+import re
+
+from .core import require
+
+
+EMPTY = ("abstained", [])
+WORD = re.compile(r"[a-z0-9]+")
+STOP = set("""
+a an the what which that where is was are were be of at by does do did for with from
+in on as it and or before can how this give show me find get please you tell when term
+called have has should to its during about my between look up title caption figure
+drawing picture illustration diagram table view image glossary definition
+""".split())
+NORMAL = {"overhead": "above", "deep": "depth", "wide": "width", "high": "height",
+          "heavy": "weight", "long": "length", "tall": "height", "smaller": "small",
+          "counted": "count", "counting": "count", "shortest": "short", "longest": "long"}
+MEASURE = re.compile(r"\bhow (deep|wide|high|heavy|tall|thick|small|far)\b")
+METRIC = re.compile(r"\b(?:average|maximum|minimum|median|total|mean|highest|lowest|"
+                    r"shortest|longest|largest|smallest|most|fewest|least)\b")
+# These modifiers cannot be inferred by a high similarity score.
+DIRECTIONS = set("north south east west upper lower left right front rear outer inner".split())
+ORDINAL = re.compile(r"\b([a-z]+) (one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b")
+NUMERIC = re.compile(r"(?<![a-z0-9])\d+(?:\.\d+)?\b")
+CAPTION = re.compile(r"\bcaption\b")
+COUNTED = re.compile(r"\bhow many (.+?) did (.+?) (?:count|record|report|list|contain|have)\b")
+# Ask for a named definition, never for an interpretation of an illustration.
+MEANING = re.compile(r"what does (?:the )?(?:term )?(.+?) mean")
+
+
+def tokens(text):
+    for word in WORD.findall(text.lower()):
+        if word in STOP:
+            continue
+        if word.endswith("ies") and len(word) > 4:
+            word = word[:-3] + "y"
+        elif word.endswith("s") and len(word) > 3 and not word.endswith(("ss", "us", "is")):
+            word = word[:-1]
+        yield NORMAL.get(word, word)
+
+
+def _add_ranks(out, scores, floor):
+    # Over-fetch before selecting one result. Equal scores share a rank.
+    last = None
+    for position, (key, value) in enumerate(sorted(scores.items(), key=lambda p: (-p[1], p[0])), 1):
+        if value < floor or (position > 8 and value != last):
+            break
+        if value != last:
+            rank, last = position, value
+        out[key] += 1 / (60 + rank)
+
+
+def fuse(text, documents, scores):
+    """BM25 (k1=1.2, b=.75) and optional exact E5 ranks by stable asset key."""
+    if not documents:
+        return []
+    counts = {k: Counter(tokens(v)) for k, v in documents.items()}
+    lengths = {k: c.total() for k, c in counts.items()}
+    n = len(counts)
+    mean = sum(lengths.values()) / n or 1
+    bm = Counter()
+    for token in sorted(set(tokens(text))):
+        df = sum(token in c for c in counts.values())
+        idf = log1p((n - df + .5) / (df + .5))
+        for key, c in counts.items():
+            if token in c:
+                norm = 1.2 * (.25 + .75 * lengths[key] / mean)
+                bm[key] += idf * 2.2 * c[token] / (c[token] + norm)
+    fused = Counter()
+    _add_ranks(fused, bm, 0.)
+    if scores is not None:
+        require(scores.keys() == documents.keys() and all(
+            type(s) in (int, float) and isfinite(s) and -1 <= s <= 1 for s in scores.values()))
+        _add_ranks(fused, scores, .79)
+    return sorted(fused.items(), key=lambda p: (-p[1], p[0]))
+
+
+def _lookup(keys):
+    return "sources", [(k, "reference") for k in keys]
+
+
+def _terms(text, pool):
+    """An explicit discriminator can precede or follow the common name."""
+    if not re.match(r"which\b", text) or not re.search(r"\b(?:term|definition)\b", text):
+        return None
+    if re.search(r"\b(?:point|link|refer|lead|send)s?\b", text):
+        return None
+    request = set(tokens(text)) - {"cover", "apply", "here", "being", "asked", "fit"}
+    if not request:
+        return None
+    choices = sorted(a["key"] for a in pool if a["kind"] == "definition" and "see" not in a
+                     and request <= set(tokens(a["key"])))
+    if len(choices) == 1:
+        return "candidates", [(choices[0], "lexical")]
+    if 2 <= len(choices) <= 3:
+        return "ambiguous", choices
+    if choices or re.search(r"\b(?:covers?|applies|fits?)\b", text):
+        return EMPTY
+    return None
+
+
+def _comparison(text, pool):
+    pair = re.fullmatch(r"(?:is|are) (?:the )?(.+?) (?:the )?same as (?:the )?(.+)", text)
+    if not pair:
+        return None
+    names = {a["key"].lower(): a["key"] for a in pool}
+    if pair[1] == pair[2] or any(p not in names for p in pair.groups()):
+        return EMPTY
+    return _lookup([names[p] for p in pair.groups()])
+
+
+def count_object(text, rows):
+    """Bind the counted object and the reporting group to the same numeral."""
+    match = COUNTED.search(text)
+    if not match:
+        return None
+    subject, group = (set(tokens(part)) for part in match.groups())
+    if not subject or not group:
+        return False
+    for row in rows:
+        if not group <= set(tokens(row)):
+            continue
+        # Do not confuse a second numeral (e.g. elapsed days) with
+        # the object counted by the verb. Leave labels outside the match.
+        value = re.search(r"\b(?:counted|recorded|reported|listed|contained|had)\s+\d+\s+"
+                          r"([a-z -]+?)(?=\s+(?:across|over|in|of|on|per|at|for|and)\b|[.,;]|$)", row)
+        if value and subject <= set(tokens(value[1])):
+            return True
+    return False
+
+
+FIELD = re.compile(r"\b(?:what|which) (?:is |are )?(?:the )?(?:average |maximum |minimum )?"
+                   r"([a-z]+(?: [a-z]+)?) (?:of|for) (?:a |the |an )?(.+)$")
+DIMENSION = re.compile(r"\b(?:length|width|height|thickness|depth|diameter|distance)\b")
+THRESHOLD = re.compile(r"\b(?:above|below|over|under|than|least|most) \d")
+BINDERS = {"above", "below", "under", "over", "than", "least", "most", "equal"}
+
+# Navigation is a request for existing evidence. Remove verbs only in command
+# position so that "open the caption" never cancels "the open cabinet".
+NAV_VERB = re.compile(
+    r"^(?:(?:can|could|would|will) (?:you|i) )?(?:please )?"
+    r"(?:(?:i need|i want|i'd like|i would like) to )?"
+    r"(?:take me to|bring up|pull up|go to|turn to|point me to|link (?:me )?to|"
+    r"show|get|give|display|read(?: back)?|open|locate|list|find|retrieve|fetch|return|quote|follow|"
+    r"look up|compare|see|provide|print|i need|i want|i'd like|i would like)\b(?: me)?\s*")
+PAGE = re.compile(r"\b(?:pages?|captions?|continuation|continued)\b")
+PAIR = re.compile(r"\b(?:both|two|2) (?:original |printed )?(?:pages|captions)\b")
+# A direct request to interpret an image cannot be established by its caption.
+VISUAL_QUESTION = re.compile(
+    r"\bwhat (?:does|is|are)\b.*\b(?:show|shows|shown|pictured|happening|visible|"
+    r"depict|symboli[sz]e|imply|signify|represent|illustrate|convey)\b")
+NAV_WORDS = set("""
+me i you could would do have can please where what which is are was were into
+the its original printed full entire all page pages caption captions
+find see display on in of from to at for with within and by as does link links
+""".split())
+
+
+def page_request(text):
+    """One source can supply a caption and its original page together."""
+    return re.sub(r"\b(pages?|captions?) and (?:the |its )?(?=(?:printed |original )?"
+                  r"(?:captions?|pages?)\b)", r"\1 ", text)
+
+
+def visual_match(text, chain, kinds, docs):
+    """Check navigation and any remaining qualifiers against this asset only."""
+    source, target = chain[0], chain[-1]
+    key = source["key"]
+    if re.search(r"\bor\b|\bpages? (?:number )?\d", text):
+        return False
+    # A table can have many rows on one page. Only a verified caption
+    # starting a different physical page constitutes a continuation.
+    parts = target["parts"]
+    prefix = f'{target["kind"].title()} {target["key"]} (continued): '
+    captions = [parts[0]] + [p for p in parts[1:] if p["quote"].startswith(prefix)
+                            and p.get("page") != parts[0].get("page")]
+    phrases = [part["quote"] for part in captions]
+    if PAIR.search(text):
+        if len({p.get("page") for p in captions}) != 2:
+            return False
+        text = PAIR.sub("pages", text)
+    if re.search(r"\b(?:continuation|continued)\b", text):
+        phrases = phrases[1:]
+        if not phrases:
+            return False
+        text = re.sub(r"\b(?:continuation|continued)\b", " ", text)
+
+    # Keep ID punctuation intact and remove exactly one mention. A named
+    # document is only structural in the matching prepositional phrase.
+    name = re.escape(key.lower())
+    if len(chain) > 1 and "document" in source:
+        name = "(?:" + re.escape(source["document"].lower()) + " )?" + name
+    text = re.sub(r"(?<![\w(-])" + name + r"(?![\w()-])", " ", text, count=1)
+    if len(chain) > 1:
+        text = re.sub(r"\b(?:referenced|cited|linked) by\b|\b(?:point|refer|reference|lead|send)s?\b",
+                      " ", text)
+        text = re.sub(r"\b(?:entry|note|instruction|that|it|under|list)\b", " ", text)
+        text = re.sub(r"^(?:i'm|i am|we're|we are) (?:working|reading|looking) (?=from |in )", "", text)
+    for doc in sorted(docs):
+        text = re.sub(r"\b(?:from|in|within|to|into) (?:the )?" + re.escape(doc) + r"\b", " ", text)
+    text = NAV_VERB.sub("", text.strip(" ,"))
+    text = re.sub(r"\b(?:still current|current (?:edition|revision))\b", "", text)
+    # Normalize the two output fields in context, never "label" or
+    # "number" on its own. A visual detail still needs caption support.
+    if re.search(r"\bpages? labels?\b", text) and any(
+            "label" in p and p["label"] is None for p in captions):
+        return False
+    text = re.sub(r"\b(?:exact|literal|verbatim) (?=captions?\b)", "", text)
+    text = re.sub(r"\bpages? (?:contains?|has|have) (?:the )?(?=captions?\b)", "page ", text)
+    text = re.sub(r"\b(?:(?:printed|physical|original|pdf|viewer) )*"
+                  r"pages?\b(?: (?:numbers?|labels?|links?)\b)?", "page", text)
+    if re.search(r"\bcaptions?\b", text):
+        text = re.sub(r"\b(?:say|says|read|reads|wording|text|verbatim)\b", "", text)
+    residual = set(WORD.findall(text)) - NAV_WORDS - kinds
+    # A continuation cannot lend one of its words to a different caption.
+    return any(residual <= set(WORD.findall(q.partition(":")[2].lower())) for q in phrases)
+
+
+def group_labels(text):
+    return {f"{n} {v}" for n, v in ORDINAL.findall(text) if n not in STOP | BINDERS}
+
+
+def _anchored(text, asset, query, caption, supports):
+    lines = [part["quote"].lower() for part in asset["parts"]]
+    body = set(tokens(" ".join(lines)))
+    common = query & body
+    if not query or len(common) < min(2, len(query)) or len(common) * 2 < len(query):
+        return False
+    if not (query & DIRECTIONS) <= body:
+        return False
+    if caption:
+        return asset["kind"] in ("figure", "image", "table") and query <= body
+    if asset["kind"] in ("figure", "image"):
+        return False
+    table = asset["kind"] == "table"
+    header = set(tokens(lines[0])) if table else set()
+    rows = lines[1:] if table else lines
+    # Unit, subject and all row qualifiers must agree in one place.
+    # A table title can name the column but cannot supply a row value.
+    if MEASURE.search(text) or DIMENSION.search(text) or THRESHOLD.search(text):
+        needed = query - BINDERS - {"than", "more", "less", "minimum", "maximum", "them"}
+        needed = {t for t in needed if not t.isdigit()}
+        for p in (asset["parts"][1:] if table else asset["parts"]):
+            row = p["quote"].lower()
+            if (NUMERIC.search(row) and needed <= header | set(tokens(row))
+                    and supports(text, [dict(asset, parts=[p])])):
+                return True
+        return False
+    if METRIC.search(text):
+        field = re.search(r"\b(?:average|median) ([a-z]+)\b", text)
+        if field and not set(tokens(field[1])) <= body:
+            return False
+        counted = re.search(r"\b(?:counted|recorded) the (?:most|fewest) ([a-z]+)", text)
+        if counted and not any(re.search(r"\b(?:counted|recorded) \d+ " + counted[1] + r"\b", row)
+                               for row in rows):
+            return False
+        if not any(NUMERIC.search(row) for row in rows):
+            return False
+    return supports(text, [asset])
+
+
+def _passage(text, pool, ranker, supports, caption):
+    query = set(tokens(text))
+    docs = {a["key"]: " ".join(p["quote"] for p in a["parts"]) for a in pool
+            if "see" not in a and _anchored(text, a, query, caption, supports)}
+    if not docs:
+        return EMPTY
+    scores = None
+    if ranker:
+        values = ranker(text, list(docs.values()))
+        require(isinstance(values, (list, tuple)) and len(values) == len(docs))
+        scores = dict(zip(docs, values, strict=True))
+    hits = fuse(text, docs, scores)
+    if not hits or (len(hits) > 1 and hits[0][1] == hits[1][1]):
+        return EMPTY
+    winner = hits[0][0]
+    basis = "hybrid" if scores and scores[winner] >= .79 else "lexical"
+    return "candidates", [(winner, basis)]
+
+
+def _missing_field(text, mentioned, inv):
+    field = FIELD.search(text)
+    if not field or len(mentioned) != 1 or field[2] != mentioned[0].lower():
+        return False
+    # Quantities and units have their own check, including written unit aliases.
+    requested = set(tokens(field[1]))
+    if requested & {"count", "quantity", "number", "qty", "current", "reading", "voltage",
+                   "temperature", "pressure", "price", "weight", "length"}:
+        return False
+    return not any(requested <= set(tokens(p["quote"])) for a in inv.chains[mentioned[0]]
+                   for p in a["parts"])
+
+
+def resolve(text, inv, ranker, supports, codes):
+    """Return None to retain the direct, facet or explicit redirect route."""
+    pool = inv.pool(text, set())
+    comparison = _comparison(text, pool)
+    if comparison is not None:
+        return comparison
+    if re.search(r"\b(?:and|or|versus|vs)\b|&", text) and not re.search(r"\bbetween .+ and .+", text):
+        return None
+    if re.search(r"\b(?:points?|refers?|references?|leads?|links?|sends?)\b", text):
+        return None
+    terms = _terms(text, pool)
+    if terms is not None:
+        return terms
+    mentioned = inv.mentions(text)
+    if _missing_field(text, mentioned, inv):
+        return EMPTY
+    caption = bool(CAPTION.search(text))
+    if codes:
+        if len(codes) != 1:
+            return None
+        target = inv.by_lower[codes[0]]
+        if target not in pool:
+            return EMPTY
+        pool = [target]
+    measure = (MEASURE.search(text) or COUNTED.search(text) or METRIC.search(text)
+               or THRESHOLD.search(text) or DIMENSION.search(text))
+    if not measure and (codes or re.search(
+            r"\b(?:current|amperage|rated|rating|voltage|wattage|pressure|torque)\b", text)):
+        return None
+    # A literal used as the subject of a description is not necessarily
+    # the requested source. Preserve dedicated lookup and alias behavior.
+    details = set(tokens(text)) - set(tokens(" ".join(mentioned)))
+    description = (re.search(r"\bbetween .+ and .+", text) or text.endswith(" called")
+                   or (re.match(r"(?:what|which) ", text) and mentioned and len(details) >= 2))
+    if not (caption or description or measure):
+        return None
+    if len(mentioned) > 1 and not measure:
+        return EMPTY
+    if mentioned:
+        # Restrict to material actually mentioning each subject.
+        pool = [a for a in pool if all(any(re.search(r"\b" + re.escape(k) + r"\b", p["quote"], re.I)
+                                           for p in a["parts"]) for k in mentioned)]
+    return _passage(text, pool, ranker, supports, caption)
