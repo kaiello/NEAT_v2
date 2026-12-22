@@ -1450,3 +1450,88 @@ real graph suite and a new separately authored evaluation remain pending.
 No deployment, independent operator acceptance or release is claimed.
 Use the [Windows commands](card6c.md#run-the-public-gate) before opening
 the next evaluation. Preserve the new receipts privately.
+
+## Card 6c review regression
+
+[Reviewed draft](https://github.com/kaiello/NEAT_v2/commit/4a81cd299d61a5ca3c955c65519cc0b750f6aba5)
+→ [public fixture and test checkpoint](https://github.com/kaiello/NEAT_v2/commit/e3f48c755196e482416111e4e20c7b1fa6db83e7)
+→ [new code freeze](https://github.com/kaiello/NEAT_v2/commit/44074f1a597ebc5495d88499ea46bf5d78399f93).
+This is a post-inspection regression. The submitted review consulted a
+spent evaluation pack. We did not open or rerun that pack. Its original
+30/36 per mode remains the historical result. No post-inspection
+rescore is a generalization estimate.
+
+### Independent reproduction on public inputs
+
+The [61 visible cases](../tests/card6c_review.py) include contrasting
+requests as well as reproductions. They are project development tests,
+not a reconstruction of the reviewer's private harness. The table
+records exact seed or clarification choices and abstentions.
+
+| Revision and selector | Support | Clarification | Abstention | Overall |
+| --- | ---: | ---: | ---: | ---: |
+| Reviewed lexical | 7/22 | 0/7 | 15/32 | 22/61 |
+| Reviewed E5 | 7/22 | 0/7 | 14/32 | 21/61 |
+| Revised lexical | 22/22 | 7/7 | 32/32 | 61/61 |
+| Revised E5 | 22/22 | 7/7 | 32/32 | 61/61 |
+
+A vector could select a single figure on an equal lexical match. The
+reader now checks each caption separately and compares lexical ranks
+without IDs. It clarifies two or three tied choices of one kind.
+Ordinary fusion still applies to unequal lexical ranks. No new cosine
+threshold was fitted. Document and direction checks precede ranking.
+Commands, possessives and table verbs no longer suffice to prove a
+requested property. A field and its qualifiers must occur together.
+The new tests also check reversed documents, omitted fields, repeated
+labels, split rows, continuation requests and unsupported materials.
+
+The checksum control reproduced the ordering failure with synthetic
+inventory records. Verification now checks the manifest lock on the
+same bytes it parses, then compares all digest/path pairs with duplicate
+counts preserved. Only known error classes may be named on failure.
+A custom class name, message or path cannot become the error label.
+
+### Final in-memory checks
+
+The Windows session remained read-only. Python 3.12.7 loaded reviewed
+Git objects and candidate source in memory over the clean Card 6b
+checkout. We used real public PDF generation, native extraction, OCR
+and pinned local E5. The CLI exercised the normal argument parser and
+handlers with SQLite in memory and a graph test double using the
+projection validator. No real Neo4j server was used for these results.
+
+* All 66 Python sources compiled in memory. 116 targeted tests passed
+  (94 selector, safety and model tests plus 22 runner controls). The
+  latter include simulated processes, inventory I/O and reservation
+  failures. The original 34 wind tunnel cases passed in both modes.
+* Both modes passed 475/475 generated cases, 54/54 reviewer probes and
+  60/60 safety checks. A development build wrongly treated a separate
+  introductory sentence as a modifier. A new public control reproduced
+  this on a different fixture. We corrected the sentence boundary and
+  reran all four matrices after the last code change.
+* The CLI smoke check passed. The query for both V32 variants yielded
+  two IDs and three links. Asking for an unlisted lubricant in P8
+  yielded no evidence. The two-edition redirect, exact byte, range,
+  access, stale-link and revocation assertions passed with the adapters.
+* In-memory reader assembly first reproduced the earlier reader checksum,
+  then checked 2,833 entries and CRCs. The simulated revised SHA-256 was
+  `52ca60afa79e5a3cedf19c3ea1e371217fb428bf4a4cf83a707a15258c4ab421`. No persisted ZIP or image is certified here.
+
+The CLI arguments were `evaluate dev`, `evaluate holdout`, `bench-eval`,
+`relay-eval` and `valve-eval`. Strict completion required the expected
+evidence set. Counts below include both splits of each public matrix.
+
+| Public regression | Strict support | Clarified | Withheld | Overall | Links checked | Extra links |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lexical | 56/83 | 14/14 | 38/38 | 108/135 | 115 | 0 |
+| Local E5 | 83/83 | 14/14 | 38/38 | 135/135 | 162 | 0 |
+
+### Still required
+
+Use the first [PowerShell block](card6c.md#run-the-public-gate) after
+review. Require new image IDs, persisted package checks and at least
+231 tests with no skips, including Neo4j and local E5. Preserve earlier
+worktrees and all prior reports. Only after that public gate passes
+may a separate evaluator author a genuinely new synthetic pack for one
+guarded evaluation per mode. Stop for review. No release or deployment
+is approved by these checks.
