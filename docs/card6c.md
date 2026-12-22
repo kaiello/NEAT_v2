@@ -39,3 +39,106 @@ requests, accepted missing qualifiers and returned sources for unsupported
 attributes. An explicit two-ID request with "both" failed before retrieval.
 These observations precede any graph call. They justify testing shared
 English routing and eligibility before considering another encoder.
+
+## Run the public gate
+
+The [candidate code](https://github.com/kaiello/NEAT_v2/commit/96b82036756d913cefd2a533af74b79e55e66e77)
+is frozen. Only the review notes may follow it. Review [the current
+evidence](acceptance.md#card-6c-development-results) first. This is an
+offline application build after one Git fetch. Use regular Windows
+PowerShell at the original NEAT_v2 checkout root. Use Python 3.12 with
+the [local dependencies](../README.md#local-quickstart), writable Git
+metadata and temporary hard-link support. Check that `podman info`
+works with the existing default local machine. Leave container connection
+overrides unset.
+
+Retain the approved caches in the main checkout's ignored `out/` folder.
+The runner validates `models/`, the 33 search wheels in `wheels5c/` and
+`review-6801984/out/reader.zip`. It also needs the existing ingest build
+layers, pinned Python base and Neo4j Community 5.26.12 image. A missing
+layer blocks the offline build. No download fallback is provided.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$code = '96b82036756d913cefd2a533af74b79e55e66e77'
+$origin = git remote get-url origin
+if ($LASTEXITCODE -or $origin -cnotin @('https://github.com/kaiello/NEAT_v2.git','https://github.com/kaiello/NEAT_v2')) { throw 'Unexpected repository' }
+if ((git rev-parse --show-prefix) -or $LASTEXITCODE) { throw 'Start in the main checkout root' }
+git fetch --no-tags --no-recurse-submodules origin refs/heads/review/card6c-evidence
+if ($LASTEXITCODE) { throw 'Fetch failed' }
+$candidate = git rev-parse --verify FETCH_HEAD
+if ($LASTEXITCODE -or $candidate -cnotmatch '^[a-f0-9]{40}$') { throw 'Missing commit' }
+git merge-base --is-ancestor $code $candidate
+if ($LASTEXITCODE) { throw 'Unexpected ancestry' }
+git diff --exit-code --quiet $code $candidate -- . ':(exclude)docs/card6c.md' ':(exclude)docs/acceptance.md'
+if ($LASTEXITCODE) { throw 'Candidate changed. Stop for review.' }
+$work = 'out/card6c-' + [guid]::NewGuid().ToString('N').Substring(0,12)
+git worktree add --detach $work $candidate
+if ($LASTEXITCODE) { throw 'Checkout failed' }
+Set-Location -LiteralPath $work
+python -B tools/check_card6c.py --commit $candidate
+if ($LASTEXITCODE) { throw 'Public checks blocked. Keep the checkout and inspect the reported stage.' }
+```
+
+[The runner](../tools/check_card6c.py) uses new local tags, verifies the
+builds by image ID, exercises packaged handlers with networking disabled,
+requires at least 219 tests with no skips, then runs CLI smoke and public
+evaluations. It preserves the pilot tags, prior worktrees and historical
+reports. It never needs the earlier evaluation pack. No images are pushed.
+
+Keep this worktree and its private `out/card6c-public.json`. Require exit
+0, `result=public_only` and `stage=done`. If a public attempt stops, keep
+that checkout and use a new one after resolving the blocker. To inspect a
+public example from the successful worktree, use the following commands.
+
+```powershell
+$env:NEAT_MODEL_DIR = (Resolve-Path '../models').Path
+$env:NEAT_RANK_TEST = '1'
+python -B -m neat.demo query 'Show both V32A and V32B' --corpus valve --semantic
+python -B -m unittest -v tests.test_card6c.Selection
+```
+
+Expect two figure identifiers and three original page links. The local
+Python diagnostic option `query.lookup(..., trace={})` records the stage,
+inventory size, decision, verified path lengths and response counts.
+On the ordinary multi-clause path it also records eligible and selected
+counts per clause. The handler accepts no trace flag. A count cannot show
+that an individual claim is correct.
+
+## Separate evaluator only
+
+Stop until the public receipt is verified. **Do not reuse the Card 6b
+materials.** After that checkpoint, a different evaluator outside reader
+development creates a new [handoff pack](asset-contract.md#handoff-pack)
+in this worktree's ignored `out/operator6c/`. Keep all originals and
+expected answers private. Include independently grounded positives,
+negatives and clarifications. The evaluator writes `out/card6c-author.json`
+with exactly four string fields.
+
+| Field | Required value |
+| --- | --- |
+| `commit` | Full tested checkout SHA from the public receipt |
+| `public_sha256` | SHA-256 of that receipt |
+| `manifest` | SHA-256 of the new pack's manifest.json |
+| `cases` | SHA-256 of its cases.json |
+
+Use lowercase hex digests of the exact file bytes. The evaluator supplies
+the SHA-256 of the author file separately to the operator. This assumes a
+trusted operator and independent transfer of that digest. Keep the same
+checkout, reader and locally retained images. After checking both pins
+against the evaluator's handoff, run exactly once.
+
+```powershell
+$candidate = git rev-parse --verify HEAD
+$seal = Read-Host 'Evaluator-provided author file SHA-256'
+python -B tools/check_card6c.py --commit $candidate --seal-sha256 $seal
+```
+
+The runner checks the prior public result and artifacts, then exclusively
+reserves `out/card6c-sealed/` in the main checkout before reading the
+cases. This protects linked worktrees of that checkout only. It stores a
+start record, each mode's private report and a final summary on completion.
+An interrupted reservation is spent. Never delete, reset or retry it.
+Exit 2 means blocked, 1 means a completed run with misses and 0 means
+both modes passed. The separate `review` flag uses the thresholds above.
+Preserve every result. A passing score does not approve release.

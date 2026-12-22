@@ -1378,3 +1378,75 @@ A persisted build and package rehearsal remain pending. The Podman endpoint
 was unreachable. Run the public checks above on the updated reader before
 opening any separately sealed pack. Neither independent acceptance nor
 release readiness has been established.
+
+## Card 6c development results
+
+**Draft, awaiting the Windows public gate.** [R46–R49](spec.md#card-6c-evidence-selection)
+start from the reviewed [Card 6b commit](https://github.com/kaiello/NEAT_v2/commit/3fce0f61b45cfa31fa447ad7701623474a0d5d53).
+A later Windows receipt for that earlier commit recorded 205/205 tests
+without skips. The separate first project evaluation scored 30/36 per
+mode, including 15/18 supported, 3/5 clarified and 12/13 withheld.
+Both modes recorded 41 source reopens, six extra links and checked revocation.
+That evaluation is spent. Its scores and private artifacts remain unchanged.
+
+### Development evidence
+
+[Freeze](https://github.com/kaiello/NEAT_v2/commit/dcf4830c53dd02332954056b0f0e001c4fd30819)
+preceded [reader work](https://github.com/kaiello/NEAT_v2/commit/df3c6d4b4bc4cc3573bf8fb08f156a09bf3094c6)
+and [review corrections](https://github.com/kaiello/NEAT_v2/commit/96b82036756d913cefd2a533af74b79e55e66e77).
+The wind tunnel inventory is a visible development set. The tests measure
+exact ordered seeds, clarification choices and complete abstentions.
+
+| Selector | Support | Clarification | Abstention | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Previous lexical | 9/12 | 1/5 | 10/17 | 20/34 |
+| Previous local E5 | 11/12 | 1/5 | 10/17 | 22/34 |
+| Candidate lexical | 12/12 | 5/5 | 17/17 | 34/34 |
+| Candidate local E5 | 12/12 | 5/5 | 17/17 | 34/34 |
+
+The baseline returned multiple candidates for four ambiguous requests.
+These misses were visible before traversal. The new selector checks
+compound names and printed qualifiers, then clarifies fully anchored ties
+or withholds the result. Follow-up probes reproduced incomplete material
+matches and missed guards on contrast and polite commands. Added separate
+tests for those cases. No change to the encoder or OCR.
+
+Tested on Windows, Python 3.12.7, Docling Parse 4.7.1, pypdfium2 4.30.0,
+ONNX Runtime 1.23.2 and tokenizers 0.21.4. This session had read-only
+desktop access. We loaded candidate source in memory over the clean
+Card 6b checkout and checked the published files against the candidate.
+The following targeted tests passed.
+
+| Test group | Passes |
+| --- | ---: |
+| Existing context, discovery, facets, fusion, navigation, NLP and three visual suites | 73/73 |
+| Existing and new verification controls, with process and reservation doubles | 20/20 |
+| New development selection tests | 6/6 |
+| Local E5, Windows import ordering and cache choice | 3/3 |
+
+Each selector mode also passed 475/475 generated cases, 54/54 probes
+and 60/60 safety cases. We invoked the demo CLI parser and handlers in
+memory with synthetic PDF generation, real native extraction and OCR,
+a memory store and a graph path double. Smoke passed. The public
+evaluation arguments were `evaluate dev`, `evaluate holdout`, `bench-eval`,
+`relay-eval` and `valve-eval`. Lexical completed 56/83 supports and
+E5 completed 83/83. Both clarified 14/14, withheld 38/38 and returned
+zero extra links. This reproduces the historical scores under those
+adapters. It does not establish a new Neo4j result.
+
+The Valve CLI example in the [runbook](card6c.md#run-the-public-gate)
+returned both requested IDs and three source links. The separate redirect
+probe recorded one eligible seed, two verified path nodes and three
+evidence records. Viewer pages for the figure moved from 1–2 to 2–3
+with the edition. Byte comparisons, range reads, stale links, access
+and revocation checks passed with the same doubles.
+
+In-memory ZIP assembly reproduced the prior reader digest before applying
+the changes. All 2,833 candidate entries matched their intended bytes
+and passed CRC checks. The simulated ZIP SHA-256 was
+`06c5fc27d8219a4a8e05d7a2864f9c71bc215e3740b7b7a40adb60f17a8b67be`.
+A persisted build, fresh image IDs, package rehearsal, the unskipped
+real graph suite and a new separately authored evaluation remain pending.
+No deployment, independent operator acceptance or release is claimed.
+Use the [Windows commands](card6c.md#run-the-public-gate) before opening
+the next evaluation. Preserve the new receipts privately.
