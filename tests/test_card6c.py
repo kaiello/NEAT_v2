@@ -1,8 +1,12 @@
 """Card 6c development checks. Never access an operator pack here."""
 from base64 import b64decode
 import os
+from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from neat import demo, handlers, nlp, query, valve
 from neat.connection import local_graph
@@ -10,6 +14,36 @@ from neat.local_client import ask, open_source
 from neat.store import LocalStore
 from tests import card6c_cases as wind
 from tests.valve_cases import TRUTH
+
+
+def _e5_matrix(case):
+    if sys.platform != "win32":
+        case.matrix(demo.semantic_rank)
+        return
+    # PDF tests can load Docling before ONNX during Windows discovery.
+    # Keep one real, reusable scorer per matrix without changing DLL paths.
+    code = """
+import sys
+from neat import demo
+demo._semantic()
+from tests.test_card6c import Review, Selection
+case = {"Review": Review, "Selection": Selection}[sys.argv[1]]()
+case.matrix(demo.semantic_rank)
+"""
+    subprocess.run([sys.executable, "-B", "-c", code, type(case).__name__],
+                   cwd=Path(__file__).resolve().parents[1], check=True, timeout=180)
+
+
+class MatrixIsolation(unittest.TestCase):
+    def test_windows_worker_failure_is_not_a_pass(self):
+        for failure in (subprocess.CalledProcessError(1, "worker"),
+                        subprocess.TimeoutExpired("worker", 180)):
+            with self.subTest(error=type(failure).__name__), patch.object(sys, "platform", "win32"), \
+                    patch.object(subprocess, "run", side_effect=failure) as run:
+                with self.assertRaises(type(failure)):
+                    _e5_matrix(Selection())
+                self.assertTrue(run.call_args.kwargs["check"])
+                self.assertGreater(run.call_args.kwargs["timeout"], 0)
 
 
 class Selection(unittest.TestCase):
@@ -32,7 +66,7 @@ class Selection(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "requires pinned E5")
     def test_wind_e5(self):
-        self.matrix(demo.semantic_rank)
+        _e5_matrix(self)
 
     def test_unresolved_tie_cannot_truncate_or_rank_away_an_option(self):
         bank = [wind.asset(f"Q{n}", f"Figure Q{n}: Service platform.", "figure")
@@ -102,7 +136,7 @@ class Review(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "requires pinned E5")
     def test_review_e5(self):
-        self.matrix(demo.semantic_rank)
+        _e5_matrix(self)
 
     def test_caption_ties_depend_on_anchors_not_vector_distance(self):
         pool = [a for a in wind.ASSETS if a["kind"] == "figure"]

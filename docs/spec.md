@@ -228,3 +228,9 @@ See the [development card](card6c.md) for thresholds, baseline and provenance.
 * Verify the exact inventory manifest digest, then compare complete
   digest/path records with multiplicity. Limit public failure diagnostics
   to known exception categories and stages, without arbitrary class names.
+* Windows discovery must exercise both Card 6c semantic matrices even
+  when public PDF extraction loaded Docling first. Use the pinned E5
+  scorer and propagate child failures. Keep every real graph check
+  mandatory. On a failing suite process, preserve only a private,
+  create-once record of checkout and run IDs, exit code and recognized
+  public test names. Never retain raw test output in that record.

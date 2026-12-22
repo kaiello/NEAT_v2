@@ -2,6 +2,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 from unittest.mock import Mock, patch
@@ -124,6 +125,30 @@ class Gate(unittest.TestCase):
                 self.assertEqual(check.main(), 2)
                 self.assertEqual(json.loads(out.call_args.args[0]),
                                  dict(stage="checkout", result="blocked", error=label))
+
+    def test_suite_failure_keeps_only_public_test_names(self):
+        stats = dict(commit="a" * 40, run="b" * 32)
+        errors = (b"ERROR: test_wind_e5 (module.Selection.test_wind_e5) (question='private')\r\n"
+                  b"ERROR: test_wind_e5 (module.Selection.test_wind_e5)\n"
+                  b"FAIL: test_review_e5 (module.Review.test_review_e5)\n"
+                  b"ERROR: test_private (unknown)\nRuntimeError: private\n")
+        suite = subprocess.CompletedProcess(["worker"], 1, stderr=errors)
+        with patch.object(check, "save") as save, self.assertRaises(subprocess.CalledProcessError):
+            check.check_suite(stats, suite)
+        save.assert_called_once_with(check.kit.OUT / "card6c-graph-failure.json",
+                                     dict(stats, returncode=1, failed=["test_review_e5", "test_wind_e5"]))
+
+    def test_suite_failure_preserves_primary_error_and_prior_record(self):
+        stats = dict(commit="a" * 40, run="b" * 32)
+        suite = subprocess.CompletedProcess(["worker"], 3, stderr=b"unrecognized failure")
+        with patch.object(check, "save", side_effect=FileExistsError) as save, \
+                self.assertRaises(subprocess.CalledProcessError) as caught:
+            check.check_suite(stats, suite)
+        self.assertEqual(caught.exception.returncode, 3)
+        self.assertEqual(save.call_args.args[1]["failed"], [])
+        with patch.object(check, "save") as save, self.assertRaises(ValueError):
+            check.check_suite(stats, subprocess.CompletedProcess(["worker"], 0, stderr=b"OK (skipped=1)"))
+        save.assert_not_called()
 
     def test_inventory_lock_and_complete_digest_path_pairs(self):
         kit = check.kit

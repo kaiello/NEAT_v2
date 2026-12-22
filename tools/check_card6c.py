@@ -14,7 +14,7 @@ import export_kit as kit
 from export_kit import require
 
 BASE = "3fce0f61b45cfa31fa447ad7701623474a0d5d53"
-MIN_TESTS = 231  # 205 frozen + 17 development/readback + 9 runner checks.
+MIN_TESTS = 234  # 205 frozen + 18 development/readback + 11 runner checks.
 TOTALS = ("support", "ambiguous", "negatives")
 FIELDS = (*TOTALS, "complete", "clarified", "abstained", "extra_links", "reopened_links",
           "passed", "revocation_checked")
@@ -74,6 +74,28 @@ def build(role, cache, run):
     return kit.inspect(role, name)
 
 
+def check_suite(stats, suite):
+    if suite.returncode:
+        # A subtest header can contain the entire question. Retain only
+        # method names also declared in this checkout's public tests.
+        try:
+            known = {name for path in (kit.ROOT / "tests").glob("test_*.py")
+                     for name in re.findall(rb"(?m)^    def (test_[a-z0-9_]+)\(", kit.checked(path).read_bytes())}
+            failed = set(re.findall(rb"(?m)^(?:FAIL|ERROR): (test_[a-z0-9_]+) \(", suite.stderr))
+            save(kit.OUT / "card6c-graph-failure.json",
+                 dict(commit=stats["commit"], run=stats["run"], returncode=suite.returncode,
+                      failed=sorted(name.decode("ascii") for name in failed & known)))
+        except (OSError, ValueError):
+            # A missing or unwritable diagnostic must not mask the suite failure.
+            pass
+    suite.check_returncode()
+    stats["tests"] = gate.suite_count(suite.stderr)
+    require(stats["tests"] >= MIN_TESTS)
+    for name in ("test_wind_e5", "test_review_e5", "test_card6c_reopen_and_revoke"):
+        require(any(line.startswith(name + " (") and line.endswith(" ... ok")
+                    for line in suite.stderr.decode("utf-8", "replace").splitlines()))
+
+
 def public(stats, cache):
     stats["stage"] = "reader"
     require(not os.path.lexists(kit.OUT / "reader.zip"))
@@ -92,12 +114,7 @@ def public(stats, cache):
                 REPLAY_SEARCH=images["search"]).check_returncode()
     stats["stage"] = "graph_suite"
     suite = gate.python("-m", "unittest", "discover", "-s", "tests", "-v")
-    suite.check_returncode()
-    stats["tests"] = gate.suite_count(suite.stderr)
-    require(stats["tests"] >= MIN_TESTS)
-    for name in ("test_wind_e5", "test_review_e5", "test_card6c_reopen_and_revoke"):
-        require(any(line.startswith(name + " (") and line.endswith(" ... ok")
-                    for line in suite.stderr.decode("utf-8", "replace").splitlines()))
+    check_suite(stats, suite)
     stats["stage"] = "smoke"
     gate.regression(stats)
     require(kit.revision() == stats["commit"] and kit.digest(reader) == stats["reader_sha256"])
