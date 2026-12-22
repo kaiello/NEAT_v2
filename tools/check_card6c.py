@@ -13,7 +13,7 @@ import export_kit as kit
 from export_kit import require
 
 BASE = "3fce0f61b45cfa31fa447ad7701623474a0d5d53"
-MIN_TESTS = 217  # 205 frozen + 6 development/readback + 6 runner checks.
+MIN_TESTS = 219  # 205 frozen + 7 development/readback + 7 runner checks.
 TOTALS = ("support", "ambiguous", "negatives")
 FIELDS = (*TOTALS, "complete", "clarified", "abstained", "extra_links", "reopened_links",
           "passed", "revocation_checked")
@@ -111,6 +111,16 @@ def review(lanes):
         for row in lanes.values())
 
 
+def verify_population(pack, inputs):
+    require(gate.read_seal(pack) == inputs)
+    from verify_handoff import read_pack
+
+    pins = {}
+    _, originals, cases = read_pack(pack, inputs=pins)
+    require(pins == inputs and len(originals) in (3, 4) and 30 <= len(cases) <= 36)
+    require({c["mode"] for c in cases} == {"support", "ambiguous", "abstain"})
+
+
 def paired(stats, folder, pack, inputs):
     # One reservation across all linked worktrees of this checkout.
     # A partial run spends it too. No cleanup or retry path.
@@ -118,6 +128,8 @@ def paired(stats, folder, pack, inputs):
     folder.mkdir(mode=0o700, exist_ok=False)
     save(folder / "started.json", dict(commit=stats["commit"], inputs=inputs,
                                        public_sha256=stats["public_sha256"]))
+    stats["stage"] = "population"
+    verify_population(pack, inputs)
     lanes = stats["lanes"] = {}
     totals = None
     for lane in gate.LANES:
@@ -156,13 +168,6 @@ def sealed(stats, cache, receipt, digest):
     inputs = {"manifest.json": seal["manifest"], "cases.json": seal["cases"]}
     require(all(re.fullmatch(kit.SHA, pin) for pin in inputs.values()))
     pack = kit.checked(kit.OUT / "operator6c", True)
-    require(gate.read_seal(pack) == inputs)
-    from verify_handoff import read_pack
-
-    pins = {}
-    _, originals, cases = read_pack(pack, inputs=pins)
-    require(pins == inputs and len(originals) in (3, 4) and 30 <= len(cases) <= 36)
-    require({c["mode"] for c in cases} == {"support", "ambiguous", "abstain"})
     result = paired(stats, folder, pack, inputs)
     save(folder / "result.json", dict(stats, result=result, stage="done"))
     return result

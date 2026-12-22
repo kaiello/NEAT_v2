@@ -27,16 +27,18 @@ class Gate(unittest.TestCase):
             read.assert_not_called()
         folder = Mock()
         folder.mkdir.side_effect = FileExistsError
-        with patch.object(check.gate, "run_lane") as run:
+        with patch.object(check, "verify_population") as validation, patch.object(check.gate, "run_lane") as run:
             with self.assertRaises(FileExistsError):
                 check.paired({}, folder, None, {})
             folder.mkdir.assert_called_once_with(mode=0o700, exist_ok=False)
+            validation.assert_not_called()
             run.assert_not_called()
 
     def test_interrupted_run_spends_reservation(self):
         stats = dict(commit="a" * 40, public_sha256="b" * 64)
         folder = Path("reserved")
-        with patch.object(Path, "mkdir") as mkdir, patch.object(check, "save") as save, \
+        with patch.object(check, "verify_population"), \
+                patch.object(Path, "mkdir") as mkdir, patch.object(check, "save") as save, \
                 patch.object(check.kit, "revision", return_value=stats["commit"]), \
                 patch.object(check.gate, "read_seal", return_value={}), \
                 patch.object(check.gate, "run_lane", side_effect=RuntimeError) as run:
@@ -73,7 +75,8 @@ class Gate(unittest.TestCase):
                            ambiguous=4, clarified=4, negatives=8, abstained=8, extra_links=0, reopened_links=24,
                            revocation_checked=True, failed_cases=[{}], passed=False)
 
-        with patch.object(Path, "mkdir"), patch.object(check, "save"), \
+        with patch.object(check, "verify_population"), \
+                patch.object(Path, "mkdir"), patch.object(check, "save"), \
                 patch.object(check.kit, "revision", return_value=commit), \
                 patch.object(check.gate, "read_seal", return_value=pins), \
                 patch.object(check.gate, "run_lane", side_effect=lane):
@@ -83,10 +86,29 @@ class Gate(unittest.TestCase):
 
     def test_changed_seal_does_not_reach_second_lane(self):
         stats = dict(commit="a" * 40, public_sha256="b" * 64)
-        with patch.object(Path, "mkdir"), patch.object(check, "save"), \
+        with patch.object(check, "verify_population"), \
+                patch.object(Path, "mkdir"), patch.object(check, "save"), \
                 patch.object(check.kit, "revision", return_value=stats["commit"]), \
                 patch.object(check.gate, "read_seal", side_effect=[{}, {"changed": True}]), \
                 patch.object(check.gate, "run_lane", return_value=(0, {})) as run:
             with self.assertRaises(ValueError):
                 check.paired(stats, Path("reserved"), Path("pack"), {})
             self.assertEqual(run.call_count, 1)
+
+    def test_population_binds_both_digests_and_requires_all_three_modes(self):
+        inputs = {"manifest.json": "a" * 64, "cases.json": "b" * 64}
+        cases = [dict(mode=k) for k in ("support", "ambiguous", "abstain")] * 10
+
+        def read_pack(pack, *, inputs):
+            inputs.update(pins)
+            return {}, {1: None, 2: None, 3: None}, cases
+
+        pins = inputs.copy()
+        with patch.object(check.gate, "read_seal", return_value=inputs), \
+                patch.dict(sys.modules, {"verify_handoff": Mock(read_pack=read_pack)}):
+            check.verify_population(None, inputs)
+            with patch.dict(pins, {"cases.json": "c" * 64}), self.assertRaises(ValueError):
+                check.verify_population(None, inputs)
+            cases = [dict(mode="support")] * 30
+            with self.assertRaises(ValueError):
+                check.verify_population(None, inputs)

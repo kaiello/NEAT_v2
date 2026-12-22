@@ -432,6 +432,8 @@ def contrast(text, inv, marker):
         if CODE.search(part) and asset["kind"] in ("figure", "image"):
             if not intent.visual_match(part, [asset], MODES.keys(), inv.docs):
                 return EMPTY
+    if not _explicit_detail(_unframe(positive, inv.docs), inv.chains[a]):
+        return EMPTY
     if not supports(text, inv.chains[a]):
         return EMPTY
     return ("sources", [(a, "reference")]) if left else ("candidates", [(a, "lexical")])
@@ -448,6 +450,13 @@ def component(text, pool, inv, owners):
                     return None
         modifiers = words(text) & group.keys()
         members = [a for a in group.values() if a in pool]
+        feature = re.search(r"\b(?:made (?:of|from)|have|include|contain) (.+)$", text)
+        if feature:
+            wanted = set(intent.tokens(feature[1]))
+            members = [a for a in members if wanted and any(
+                wanted <= set(intent.tokens(p["quote"])) for p in a["parts"])]
+            if not members:
+                return EMPTY
         if len(modifiers) == 1:
             asset = group[next(iter(modifiers))]
             if asset in members:
@@ -466,10 +475,6 @@ def component(text, pool, inv, owners):
         if key:
             return "candidates", [(key, "lexical")]
         if not all(supports(text, inv.chains[a["key"]]) for a in members):
-            return EMPTY
-        feature = re.search(r"\b(?:made (?:of|from)|have|include|contain) (.+)$", text)
-        if feature and not any(set(intent.tokens(feature[1])) <= set(intent.tokens(quote(a)))
-                               for a in members):
             return EMPTY
         choices = sorted(a["key"] for a in members)
         return ("ambiguous", choices) if 2 <= len(choices) <= LIMIT else EMPTY
@@ -544,13 +549,13 @@ def _explicit_detail(text, chain):
 
 def _caption_detail(text, asset, docs):
     """A request for a specific view must not combine details across captions."""
-    if asset["kind"] not in ("figure", "image") or not re.match(r"(?:show|find|locate|open) ", text):
+    if asset["kind"] not in ("figure", "image") or not intent.NAV_VERB.match(text):
         return True
     if not (words(text) & MODES.keys()) or JOIN.search(text):
         return True
     for doc in sorted(docs):
         text = re.sub(r"\b(?:in|within|from) (?:the )?" + re.escape(doc) + r"\b", " ", text)
-    wanted = concepts(text)
+    wanted = concepts(intent.NAV_VERB.sub("", text))
     return any(wanted <= concepts(p["quote"].lower()) for p in asset["parts"])
 
 

@@ -64,6 +64,17 @@ class Selection(unittest.TestCase):
                        ("Find the parked flow rake drawing in the atlas.", "R7A")):
             self.assertEqual([k for k, _ in nlp.select(q, wind.ASSETS, None)[1]], [key])
 
+    def test_evidence_checks_survive_contrast_and_politeness(self):
+        for ranker in (None, lambda _, docs: [.98] + [.5] * (len(docs) - 1)):
+            for q in ("Which bearing block is made of stainless steel?",
+                      "Show the steel inlet bearing block, not the outlet bearing block.",
+                      "Please show the inverted parked flow rake drawing.",
+                      "Could you find the inverted parked flow rake drawing?"):
+                self.assertEqual(nlp.select(q, wind.ASSETS, ranker), ("abstained", []), q)
+            for q, name in (("Which bearing block is made of steel?", wind.OUTLET),
+                            ("Find the brass inlet bearing block, not the outlet bearing block.", wind.INLET)):
+                self.assertEqual([k for k, _ in nlp.select(q, wind.ASSETS, ranker)[1]], [name])
+
     def test_pair_must_be_two_valid_distinct_targets(self):
         for q in ("show both R7A and R7A", "show both R7A and R7X",
                   "show both pages for R7A", "show both R7A and R7B in the guide"):
