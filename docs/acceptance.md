@@ -1535,3 +1535,72 @@ worktrees and all prior reports. Only after that public gate passes
 may a separate evaluator author a genuinely new synthetic pack for one
 guarded evaluation per mode. Stop for review. No release or deployment
 is approved by these checks.
+
+## Card 6c Windows discovery
+
+The public attempt at `2fd4d34715c353f89173023eac6945bdf6c3bec5`
+reached `graph_suite` after reader packaging, both image builds and the
+packaged handler checks. Its process returned `CalledProcessError`.
+The runner at that revision kept child stderr in memory and wrote a
+public receipt only on success. The retained output contained just
+`reader.zip`. Its SHA-256 was
+`52ca60afa79e5a3cedf19c3ea1e371217fb428bf4a4cf83a707a15258c4ab421`.
+All 2,833 ZIP entries passed the CRC check and all 11 reader modules
+matched the checkout bytes. The original failure list is unavailable.
+
+### Reproduction and fix
+
+On Windows with Python 3.12.7, docling-parse 4.7.1 and ONNX Runtime
+1.23.2, discovery put PDF ingestion before the two Card 6c E5 tests.
+The original tests passed in a fresh process. After extracting a
+three-page synthetic guide, the reusable scorer refused to initialize
+after Docling. This reproduced nine subtest errors in `test_review_e5`
+and four in `test_wind_e5`. These errors suffice to fail the suite.
+Other failures in that attempt remain possible.
+
+[07866c9](https://github.com/kaiello/NEAT_v2/commit/07866c976a3d66a8108e88b6ae4e94fe9ed19b70)
+runs each Windows matrix in a fresh interpreter with the same pinned
+scorer and original assertions. No application modules, models, graph
+checks or retrieval rules changed. A nonzero suite exit now triggers a
+private, exclusive diagnostic write. A test with the reproduced stderr
+identified both public methods and retained no subtest arguments.
+
+The following public regression can run in the new checkout with the
+approved cache. The full gate below remains mandatory.
+
+```powershell
+$env:NEAT_RANK_TEST = '1'
+$env:NEAT_MODEL_DIR = (Resolve-Path '../models').Path
+@'
+import unittest
+from neat import bench, extract
+extract.extract(bench.sample("r1")["guide"][0])
+suite = unittest.defaultTestLoader.loadTestsFromNames([
+    "tests.test_card6c.Review.test_review_e5",
+    "tests.test_card6c.Selection.test_wind_e5",
+])
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+raise SystemExit(0 if result.wasSuccessful() and result.testsRun == 2 and not result.skipped else 1)
+'@ | python -B -
+if ($LASTEXITCODE) { throw 'Docling-first E5 regression failed' }
+```
+
+### Evidence and open gate
+
+The read-only session compiled all 67 tracked Python files and loaded
+the revised test and runner sources in memory over the exact failed
+checkout. We confirmed Docling was loaded and ONNX absent in the parent.
+Both real E5 matrices then passed. Pointing to a nonexistent model
+directory made both workers fail. We ran the following 119 targeted
+tests with zero errors, failures or skips after extraction.
+
+* Card 6c MatrixIsolation, Review and Selection, both runner control
+  suites, context, discovery, facets, fusion, navigation and NLP.
+* Visual completeness, language and scope, invariant freeze and safety
+  extension, and the local E5 and model directory tests.
+
+Discovery counted 234 methods. The full unskipped suite with real Neo4j,
+the new checkout's local builds and public CLI checks are still pending.
+Use the [first public block](card6c.md#run-the-public-gate) once in a
+fresh worktree. Preserve the earlier attempt. Keep the separate
+evaluation closed pending public success. No historical scores changed.

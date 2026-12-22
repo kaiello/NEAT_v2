@@ -51,9 +51,9 @@ Keep the selector changes separate from any local experimental selector.
 
 ## Run the public gate
 
-The [candidate code](https://github.com/kaiello/NEAT_v2/commit/44074f1a597ebc5495d88499ea46bf5d78399f93)
+The [candidate code](https://github.com/kaiello/NEAT_v2/commit/07866c976a3d66a8108e88b6ae4e94fe9ed19b70)
 is frozen. Use its single documentation successor for this review.
-Read [the evidence](acceptance.md#card-6c-review-regression) first. This is an
+Read [the evidence](acceptance.md#card-6c-windows-discovery) first. This is an
 offline application build after one Git fetch. Use regular Windows
 PowerShell at the original NEAT_v2 checkout root. Use Python 3.12 with
 the [local dependencies](../README.md#local-quickstart), writable Git
@@ -69,7 +69,7 @@ layer blocks the offline build. No download fallback is provided.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$code = '44074f1a597ebc5495d88499ea46bf5d78399f93'
+$code = '07866c976a3d66a8108e88b6ae4e94fe9ed19b70'
 $origin = git remote get-url origin
 if ($LASTEXITCODE -or $origin -cnotin @('https://github.com/kaiello/NEAT_v2.git','https://github.com/kaiello/NEAT_v2')) { throw 'Unexpected repository' }
 if ((git rev-parse --show-prefix) -or $LASTEXITCODE) { throw 'Start in the main checkout root' }
@@ -91,11 +91,18 @@ if ($LASTEXITCODE) { throw 'Public checks blocked. Keep the checkout and inspect
 
 [The runner](../tools/check_card6c.py) uses new local tags, verifies the
 builds by image ID, exercises packaged handlers with networking disabled,
-requires at least 231 tests with no skips, then runs CLI smoke and public
+requires at least 234 tests with no skips, then runs CLI smoke and public
 evaluations. It preserves the pilot tags, prior worktrees and historical
 reports. A blocked check reports a stage and a bounded exception category.
 Return those fields without source files, questions or child logs.
 It never needs the earlier evaluation pack. No images are pushed.
+
+If the graph suite exits nonzero, the runner also tries to save
+`out/card6c-graph-failure.json` once. Inspect it locally in that new
+worktree with `Get-Content -LiteralPath .\out\card6c-graph-failure.json`.
+It contains only commit and run IDs, the exit code and recognized public
+test method names. A missing file or an empty list cannot rule out a
+failure. Never copy raw test output into the PR.
 
 Keep this worktree and its private `out/card6c-public.json`. Require exit
 0, `result=public_only` and `stage=done`. If a public attempt stops, keep
