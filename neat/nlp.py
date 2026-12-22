@@ -79,8 +79,8 @@ class Inventory:
         groups = defaultdict(dict)
         for key, asset in self.by_lower.items():
             pair = key.split()
-            if len(pair) == 2 and all(t.isalpha() for t in pair):
-                groups[pair[1]][pair[0]] = asset
+            if 2 <= len(pair) <= 4 and all(t.isalpha() for t in pair):
+                groups[" ".join(pair[1:])][pair[0]] = asset
             match = re.fullmatch(r"([a-z]+\d+)(?:[a-z]|\([a-z0-9]+\))", key)
             if match:
                 self.prefix[match[1]].append(asset["key"])
@@ -102,9 +102,9 @@ class Inventory:
         return [key for _, _, key in sorted(spans)]
 
     def family(self, text):
-        tokens = words(text)
-        return [(n, group) for n, group in self.families.items()
-                if {n, n + "s", plural(n)} & tokens]
+        # Match the whole shared suffix, never just the last noun of a compound.
+        return [(n, self.families[n]) for n in sorted(self.families, key=lambda n: (-len(n), n))
+                if any(literal(text, form) for form in (n, n + "s", plural(n)))]
 
     def pool(self, text, shared):
         # A direction belongs to a particular endpoint. A scoped document
@@ -370,7 +370,7 @@ def ranked(text, pool, inventory, ranker):
         hybrid.append((-(score + bonus), key, "hybrid" if overlap else "semantic"))
     if lexical:
         best = min(lexical)[0]
-        return [(key, basis) for count, _, key, basis in sorted(lexical) if count == best][:LIMIT]
+        return [(key, basis) for count, _, key, basis in sorted(lexical) if count == best]
     hybrid.sort()
     value, key, basis = hybrid[0]
     terminal = inventory.chains[key][-1]["key"]
@@ -444,7 +444,7 @@ def component(text, pool, inv, owners):
         for asset in pool:
             if asset["kind"] == "table":
                 title = asset["parts"][0]["quote"].partition(":")[2].split(".")[0].strip().lower()
-                if noun in words(title) and len(words(title)) > 1 and literal(text, title):
+                if literal(title, noun) and len(words(title)) > 1 and literal(text, title):
                     return None
         modifiers = words(text) & group.keys()
         members = [a for a in group.values() if a in pool]
@@ -458,11 +458,19 @@ def component(text, pool, inv, owners):
         # Retain a possessive owner as context. Reject unknown adjectival
         # lookups rather than reassigning them to some existing sibling.
         adjacent = re.search(r"\b(?:the|a|show|find) ([a-z]+) " + noun + r"s?\b", text)
-        if adjacent and adjacent[1] not in owners | FUNCTION | {"current"}:
-            return EMPTY
         key = unique_cue(concepts(text), members)
+        if adjacent and adjacent[1] not in owners | FUNCTION | {"current"}:
+            # A descriptive adjective must itself identify the sibling.
+            if not key or key != unique_cue({adjacent[1]}, members):
+                return EMPTY
         if key:
             return "candidates", [(key, "lexical")]
+        if not all(supports(text, inv.chains[a["key"]]) for a in members):
+            return EMPTY
+        feature = re.search(r"\b(?:made (?:of|from)|have|include|contain) (.+)$", text)
+        if feature and not any(set(intent.tokens(feature[1])) <= set(intent.tokens(quote(a)))
+                               for a in members):
+            return EMPTY
         choices = sorted(a["key"] for a in members)
         return ("ambiguous", choices) if 2 <= len(choices) <= LIMIT else EMPTY
     return None
@@ -488,7 +496,7 @@ def clauses(text, inv):
         return [], strict
     if len(parts) == 2:
         for noun, group in inv.family(parts[1]):
-            if noun not in words(parts[0]) and words(parts[0]) & group.keys() and words(parts[1]) & group.keys():
+            if not literal(parts[0], noun) and words(parts[0]) & group.keys() and words(parts[1]) & group.keys():
                 return [re.sub(r"\b(?:" + plural(noun) + "|" + noun + r"s)\b", noun, p)
                         for p in (parts[0] + " " + noun, parts[1])], True
     merged = [parts[0]]
@@ -502,13 +510,80 @@ def clauses(text, inv):
     return merged, strict
 
 
-def select(question, assets, ranker):
+def _unframe(text, docs):
+    # Only the detail check ignores the frame. Inventory.pool still binds it.
+    prefix, comma, tail = text.partition(",")
+    label = DOCUMENT.match(prefix)
+    return tail.strip() if comma and label and label[2] in docs else text
+
+
+def _explicit_detail(text, chain):
+    """A named feature or material must occur on one printed evidence line."""
+    name = re.escape(chain[0]["key"].lower())
+    subject = r"(?:the )?" + name
+    feature = re.fullmatch(r"(?:does|do) " + subject
+                           + r" (?:have|include|contain|provide|use) (.+)", text)
+    material = re.fullmatch(r"(?:is|are) " + subject + r" made (?:of|from) (.+)", text)
+    contents = re.fullmatch(r"(?:are|is) there (?:any )?(.+) in (?:the )?(?:table )?" + name, text)
+    detail = feature or material or contents
+    if detail:
+        required = set(intent.tokens(detail[1]))
+    elif chain[0]["kind"] in ("definition", "text"):
+        modifier = re.fullmatch(r"(?:please )?(?:show|find|open|locate) (?:me )?"
+                                r"([a-z0-9 -]+) " + name, text)
+        if not modifier or re.search(r"\b(?:by|for|of|from|on|at|in|to|and|with)\b", modifier[1]):
+            return True
+        required = set(intent.tokens(modifier[1])) - {"current", "original", "printed", "both"}
+        if not required:
+            return True
+    else:
+        return True
+    return bool(required) and any(required <= set(intent.tokens(p["quote"]))
+                                  for a in chain for p in a["parts"])
+
+
+def _caption_detail(text, asset, docs):
+    """A request for a specific view must not combine details across captions."""
+    if asset["kind"] not in ("figure", "image") or not re.match(r"(?:show|find|locate|open) ", text):
+        return True
+    if not (words(text) & MODES.keys()) or JOIN.search(text):
+        return True
+    for doc in sorted(docs):
+        text = re.sub(r"\b(?:in|within|from) (?:the )?" + re.escape(doc) + r"\b", " ", text)
+    wanted = concepts(text)
+    return any(wanted <= concepts(p["quote"].lower()) for p in asset["parts"])
+
+
+def _clarify(text, hits, inv):
+    # A lexical tie is not a list request. A partial token overlap may
+    # hide a missing qualifier, so require complete descriptive coverage.
+    keys = sorted(key for key, _ in hits)
+    if not 2 <= len(keys) <= LIMIT or len({inv.by_key[k]["kind"] for k in keys}) != 1:
+        return EMPTY
+    wanted = concepts(text)
+    if not wanted or not all(wanted <= concepts(quote(inv.by_key[k]).lower())
+                             and supports(text, inv.chains[k]) for k in keys):
+        return EMPTY
+    return "ambiguous", keys
+
+
+def select(question, assets, ranker, *, trace=None):
     """Plan the bounded request, then score only eligible pools. Emit no prose."""
     text = normalize(question).rstrip(".?!")
+    if trace is not None:
+        trace.update(inventory=len(assets), route="policy")
     if not assets:
         return EMPTY
     owners = set(re.findall(r"([a-z0-9]+)['’]s\b", question.lower()))
     inv = Inventory(assets)
+    # Normalize an explicit two-ID list without removing "both pages"
+    # from a continuation request. Unknown IDs still fail validation.
+    pair = re.fullmatch(r"((?:show|find|open|compare) )both (" + CODE.pattern
+                        + r" and " + CODE.pattern + r")", text)
+    if pair:
+        if len(set(pair[2].split(" and "))) != 2:
+            return EMPTY
+        text = pair[1] + pair[2]
     if "mean" in text:
         # Strip a recognized outer scope only for parsing the definition.
         # The original request still determines document eligibility.
@@ -567,8 +642,23 @@ def select(question, assets, ranker):
         if len(codes) > 1 and intent.PAIR.search(text):
             return EMPTY
         text = intent.page_request(text)
+    if trace is not None:
+        trace.update(route="navigation" if navigation else "context")
+    mentioned = inv.mentions(text)
+    if len(mentioned) == 1:
+        key = mentioned[0]
+        if not _explicit_detail(_unframe(text, inv.docs), inv.chains[key]):
+            return EMPTY
+        # Preserve the possessive distinction lost by general normalization.
+        possessive = re.fullmatch(r"(?:what|which) (?:is |are )?(?:the )?"
+                                  + re.escape(key.lower()) + r"'s (.+)",
+                                  " ".join(question.lower().replace("’", "'").split()).rstrip(".?!"))
+        if possessive and not navigation:
+            text = "what is the " + possessive[1] + " of " + key.lower()
     contextual = None if navigation else intent.resolve(text, inv, ranker, supports, codes)
     if contextual is not None:
+        if trace is not None:
+            trace["eligible"] = [len(inv.pool(text, set()))]
         return contextual
     # A leading document frame is shared context, not a comma-list item.
     prefix, comma, rest = text.partition(",")
@@ -585,14 +675,20 @@ def select(question, assets, ranker):
         shared = {MODES[t] for t in words(pieces[0]) & MODES.keys()
                   if t.endswith("s") and t not in inv.docs}
     plans = []
+    if trace is not None:
+        trace.update(route="navigation" if navigation else "facets", clauses=len(pieces), eligible=[])
     for piece in pieces:
         pool = inv.pool(piece, shared)
+        if trace is not None:
+            trace["eligible"].append(len(pool))
         literal_keys = inv.mentions(piece)
         if not pool or len(literal_keys) > 1:
             return EMPTY
         if literal_keys:
             key = literal_keys[0]
             if inv.by_key[key] not in pool:
+                return EMPTY
+            if not _explicit_detail(_unframe(piece, inv.docs), inv.chains[key]):
                 return EMPTY
             target = inv.chains[key][-1]
             if REVERSE.search(piece) and len(inv.chains[key]) < 2:
@@ -615,6 +711,12 @@ def select(question, assets, ranker):
     answers = {}
     for piece, pool, choices in plans:
         hits = choices or ranked(piece, pool, inv, ranker)
+        if trace is not None:
+            trace.setdefault("selected", []).append(len(hits))
+        if not choices and any(not _caption_detail(piece, inv.by_key[key], inv.docs) for key, _ in hits):
+            return EMPTY
+        if len(hits) > 1 and len(plans) == 1:
+            return _clarify(piece, hits, inv)
         if not hits or (len(plans) > 1 and len(hits) != 1):
             return EMPTY
         for key, basis in hits:

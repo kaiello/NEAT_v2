@@ -1,0 +1,117 @@
+"""Card 6c development checks. Never access an operator pack here."""
+from base64 import b64decode
+import os
+from tempfile import TemporaryDirectory
+import unittest
+
+from neat import demo, handlers, nlp, query, valve
+from neat.connection import local_graph
+from neat.local_client import ask, open_source
+from neat.store import LocalStore
+from tests import card6c_cases as wind
+from tests.valve_cases import TRUTH
+
+
+class Selection(unittest.TestCase):
+    def matrix(self, model):
+        for question, keys in wind.SUPPORT:
+            with self.subTest(question=question):
+                status, hits = nlp.select(question, wind.ASSETS, model)
+                self.assertIn(status, ("candidates", "sources"))
+                self.assertEqual([k for k, _ in hits], keys)
+        for question, choices in wind.CLARIFY:
+            with self.subTest(question=question):
+                self.assertEqual(nlp.select(question, wind.ASSETS, model),
+                                 ("ambiguous", sorted(choices)))
+        for question in wind.WITHHOLD:
+            with self.subTest(question=question):
+                self.assertEqual(nlp.select(question, wind.ASSETS, model), ("abstained", []))
+
+    def test_wind_lexical(self):
+        self.matrix(None)
+
+    @unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "requires pinned E5")
+    def test_wind_e5(self):
+        self.matrix(demo.semantic_rank)
+
+    def test_unresolved_tie_cannot_truncate_or_rank_away_an_option(self):
+        bank = [wind.asset(f"Q{n}", f"Figure Q{n}: Service platform.", "figure")
+                for n in range(4)]
+        for size in (2, 3, 4):
+            pool = bank[:size][::-1]
+            trace = {}
+            got = nlp.select("Find the service platform drawing", pool,
+                             lambda q, items: [1.] + [0.] * (len(items) - 1), trace=trace)
+            expected = (("ambiguous", sorted(a["key"] for a in pool)) if size <= 3
+                        else ("abstained", []))
+            self.assertEqual(got, expected)
+            self.assertEqual(trace["eligible"], [size])
+            self.assertEqual(trace["selected"], [size])
+
+    def test_qualifiers_cannot_borrow_evidence(self):
+        for q in ("Show the figure of the inverted parked flow rake.",
+                  "Which bearing block is made of titanium?",
+                  "Show the stainless steel inlet bearing block",
+                  "Is the outlet bearing block made of brass?",
+                  "What is the torque for the bearing block?",
+                  "Does the bearing block have a grease port?",
+                  "From the guide, show the steel inlet bearing block.",
+                  "Are there any spare vanes in J4?",
+                  "Does J4 include steel pins?"):
+            self.assertEqual(nlp.select(q, wind.ASSETS, None), ("abstained", []), q)
+        for q, key in (("Is the outlet bearing block made of steel?", wind.OUTLET),
+                       ("Does J4 include brass pins?", "J4"),
+                       ("Find the parked flow rake drawing in the atlas.", "R7A")):
+            self.assertEqual([k for k, _ in nlp.select(q, wind.ASSETS, None)[1]], [key])
+
+    def test_pair_must_be_two_valid_distinct_targets(self):
+        for q in ("show both R7A and R7A", "show both R7A and R7X",
+                  "show both pages for R7A", "show both R7A and R7B in the guide"):
+            self.assertEqual(nlp.select(q, wind.ASSETS, None), ("abstained", []), q)
+
+
+@unittest.skipUnless(os.getenv("NEAT_GRAPH_TEST") == "1", "requires local Neo4j")
+class Retrieval(unittest.TestCase):
+    def test_card6c_reopen_and_revoke(self):
+        access = {"read": ["reader", "limited"], "source": ["reader"]}
+        question = "From the guide, which two pages does seat check point to in the schematics?"
+        with TemporaryDirectory() as directory, local_graph() as graph:
+            rt = handlers.Runtime(LocalStore(directory), "valve", graph, "local", "local")
+            old = []
+            for offset, edition in enumerate(("r1", "r2")):
+                build = demo.build(rt, edition)
+                # An edition change inherits the active grant set.
+                demo.promote(rt, build, offset, **({} if offset else {"access": access}))
+                trace = {}
+                got = query.lookup(rt, "reader", {"question": question}, trace=trace)
+                self.assertEqual(got, ask(rt, question, edition=edition, generation=offset + 1))
+                self.assertEqual(got["candidates"], ["seat check"])
+                self.assertEqual([p["via"] for p in got["hits"][0]["path"]],
+                                 ["DIRECT", "REFERENCES"])
+                self.assertEqual((trace["paths"], trace["evidence"], trace["stage"]), ([2], 3, "done"))
+                self.assertNotIn("trace", got)
+                expected = [(doc, page + (offset if doc == "schematics" else 0), label, line, text)
+                            for doc, page, label, line, text in TRUTH["seat check"] + TRUTH["V32A"]]
+                self.assertEqual([(p["document"], p["page"], p["label"], p["line"], p["quote"])
+                                  for p in got["evidence"]], expected)
+                self.assertEqual(ask(rt, "Show both V32A and V32B")["candidates"], ["V32A", "V32B"])
+                self.assertEqual(ask(rt, "Does seat check have a warning buzzer?"), {"status": "abstained"})
+                self.assertEqual(ask(rt, question, "outsider"), {"status": "withheld"})
+                self.assertEqual(ask(rt, question, edition="r1" if offset else "r2"), {"status": "withheld"})
+                self.assertTrue(all("link" not in p for p in ask(rt, question, "limited")["evidence"]))
+                for link in old:
+                    self.assertEqual(open_source(rt, link)["statusCode"], 404)
+                originals = valve.sample(edition)
+                old = demo.inspect(rt, got)
+                for part, link in zip(got["evidence"], old, strict=True):
+                    raw = b64decode(open_source(rt, link)["body"], validate=True)
+                    self.assertEqual(raw, originals[part["document"]][0])
+                    partial = open_source(rt, link, "bytes=0-4")
+                    self.assertEqual((partial["statusCode"], b64decode(partial["body"])), (206, raw[:5]))
+                    self.assertEqual(open_source(rt, link, "bytes=0-4", "limited")["statusCode"], 404)
+
+            demo.promote(rt, build, 2, access={"read": [], "source": []})
+            self.assertEqual(ask(rt, question), {"status": "withheld"})
+            for link in old:
+                for value in (None, "bytes=0-4"):
+                    self.assertEqual(open_source(rt, link, value)["statusCode"], 404)

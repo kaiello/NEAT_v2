@@ -257,8 +257,8 @@ print(json.dumps(scan('neat') | (scan('models') if (root / 'models').exists() el
 """
 
 
-def inspect(role):
-    image = f"localhost/neat-{role}:pilot1"
+def inspect(role, image=None):
+    image = image or f"localhost/neat-{role}:pilot1"
     ident, platform = run("podman", "image", "inspect", "--format",
                           "{{.Id}} {{.Os}}/{{.Architecture}}", image).split()
     ident = ident.removeprefix("sha256:")
