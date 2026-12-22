@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -13,7 +14,7 @@ import export_kit as kit
 from export_kit import require
 
 BASE = "3fce0f61b45cfa31fa447ad7701623474a0d5d53"
-MIN_TESTS = 219  # 205 frozen + 7 development/readback + 7 runner checks.
+MIN_TESTS = 231  # 205 frozen + 17 development/readback + 9 runner checks.
 TOTALS = ("support", "ambiguous", "negatives")
 FIELDS = (*TOTALS, "complete", "clarified", "abstained", "extra_links", "reopened_links",
           "passed", "revocation_checked")
@@ -94,7 +95,7 @@ def public(stats, cache):
     suite.check_returncode()
     stats["tests"] = gate.suite_count(suite.stderr)
     require(stats["tests"] >= MIN_TESTS)
-    for name in ("test_wind_e5", "test_card6c_reopen_and_revoke"):
+    for name in ("test_wind_e5", "test_review_e5", "test_card6c_reopen_and_revoke"):
         require(any(line.startswith(name + " (") and line.endswith(" ... ok")
                     for line in suite.stderr.decode("utf-8", "replace").splitlines()))
     stats["stage"] = "smoke"
@@ -195,8 +196,13 @@ def main():
             require(re.fullmatch(kit.SHA, args.seal_sha256))
             result = sealed(stats, cache, receipt, args.seal_sha256)
         stats.update(stage="done", result=result)
-    except (Exception, KeyboardInterrupt):
-        stats.update(result="blocked", error="verification_failed")
+    except (Exception, KeyboardInterrupt) as exc:
+        # Only fixed class names may leave this process, never arbitrary
+        # subclass names, arguments, paths or child stderr.
+        known = (KeyboardInterrupt, ValueError, OSError, FileNotFoundError, PermissionError,
+                 FileExistsError, RuntimeError, ImportError, ModuleNotFoundError,
+                 json.JSONDecodeError, subprocess.CalledProcessError, subprocess.TimeoutExpired)
+        stats.update(result="blocked", error=type(exc).__name__ if type(exc) in known else "Exception")
     print(json.dumps(stats, sort_keys=True))
     return {"blocked": 2, "misses": 1}.get(stats["result"], 0)
 

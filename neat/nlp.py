@@ -46,6 +46,7 @@ def words(text):
 
 
 def concepts(text):
+    text = re.sub(r"^(?:(?:could|would|can) you )?(?:please )?look up\b", " ", text)
     tokens = words(text.replace("spread out", "open")) - FUNCTION - MODES.keys()
     return {STATES.get(t, t) for t in tokens}
 
@@ -69,7 +70,8 @@ def plural(noun):
 
 class Inventory:
     """Mirror the sealed projection for scoring. Search verifies the real paths separately."""
-    def __init__(self, assets):
+    def __init__(self, assets, owners=frozenset()):
+        self.owners = owners
         self.assets = assets
         self.by_key = {a["key"]: a for a in assets}
         self.by_lower = {k.lower(): a for k, a in self.by_key.items()}
@@ -110,6 +112,7 @@ class Inventory:
         # A direction belongs to a particular endpoint. A scoped document
         # name such as "drawings" isn't itself an asset type restriction.
         sources, destinations, frames = set(), set(), set()
+        sources.update(doc for doc in self.owners & self.docs if literal(text, doc))
         modalities = text
         for match in DOCUMENT.finditer(text):
             direction, slug = match.groups()
@@ -273,12 +276,15 @@ def _requested(text, attr, units):
                      r"|\bin (?:" + units + r")\b", text)
 
 
+def _measured(text):
+    return (intent.METRIC.search(text) or intent.MEASURE.search(text) or intent.THRESHOLD.search(text)
+            or re.search(r"\b(?:duration|elapsed time|how long)\b", text) or UNIT_REQUEST.search(text)
+            or any(_requested(text, attr, units) for attr, units in UNITS.items()))
+
+
 def supports(text, chain):
     """Require compatible dimensions on the selected evidence, not elsewhere."""
-    if chain[-1]["kind"] == "table" and (
-            intent.METRIC.search(text) or intent.MEASURE.search(text) or intent.THRESHOLD.search(text)
-            or re.search(r"\b(?:duration|elapsed time|how long)\b", text) or UNIT_REQUEST.search(text)
-            or any(_requested(text, attr, units) for attr, units in UNITS.items())):
+    if chain[-1]["kind"] == "table" and _measured(text):
         fields = ROW_FIELDS | {"current", "amperage"} if electrical(text) else ROW_FIELDS
         return intent.table_evidence(text, chain, _supports, UNIT_REQUEST, fields)
     return _supports(text, chain)
@@ -361,7 +367,11 @@ def ranked(text, pool, inventory, ranker):
     for a, q, score in zip(pool, quotes, scores):
         key = a["key"]
         terms = table_tokens if a["kind"] == "table" else tokens
-        overlap = len(terms & concepts(q.lower()))
+        content = concepts(q.lower())
+        if a["kind"] in ("figure", "image"):
+            terms = {singular(t) for t in terms}
+            content = {singular(t) for t in content}
+        overlap = len(terms & content)
         if overlap == len(terms) or (overlap >= 2 and overlap * 3 >= len(terms) * 2):
             lexical.append((-overlap, -score, key, "hybrid" if score >= .8 else "lexical"))
         if head and named == [key] and head[1] in words(q):
@@ -432,7 +442,7 @@ def contrast(text, inv, marker):
         if CODE.search(part) and asset["kind"] in ("figure", "image"):
             if not intent.visual_match(part, [asset], MODES.keys(), inv.docs):
                 return EMPTY
-    if not _explicit_detail(_unframe(positive, inv.docs), inv.chains[a]):
+    if not _explicit_detail(_unframe(positive, inv.docs), inv.chains[a], inv.owners):
         return EMPTY
     if not supports(text, inv.chains[a]):
         return EMPTY
@@ -516,35 +526,79 @@ def clauses(text, inv):
 
 
 def _unframe(text, docs):
-    # Only the detail check ignores the frame. Inventory.pool still binds it.
-    prefix, comma, tail = text.partition(",")
-    label = DOCUMENT.match(prefix)
-    return tail.strip() if comma and label and label[2] in docs else text
+    # Eligibility is checked on the original clause. Only remove locations
+    # already recognized by Inventory.pool, never arbitrary prepositions.
+    spans = []
+    for m in DOCUMENT.finditer(text):
+        if m[2] in docs and not text[:m.start()].endswith("made "):
+            spans.append((m.start(), m.end(2)))
+    for start, end in reversed(spans):
+        text = text[:start] + " " + text[end:]
+    return " ".join(text.strip(" ,").split())
 
 
-def _explicit_detail(text, chain):
+DETAIL_META = {"current", "original", "printed", "both", "entry", "note", "term",
+               "instruction", "passage", "item"}
+
+
+def _explicit_detail(text, chain, owners=frozenset()):
     """A named feature or material must occur on one printed evidence line."""
-    name = re.escape(chain[0]["key"].lower())
-    subject = r"(?:the )?" + name
+    key = chain[0]["key"].lower()
+    name = re.escape(key)
+    # A first-person task in its own sentence is not an adjective on
+    # the next command. Keep the complete question for scope and units.
+    lead = re.match(r"(?:i|we) (?:need|want|have) to [^.!?]+\.\s+", text)
+    if lead and not literal(lead[0], key) and literal(text[lead.end():], key):
+        text = text[lead.end():]
+    for owner in sorted(owners):
+        text = re.sub(r"\b" + re.escape(owner) + r" (?=" + name + r"\b)", "", text)
+    subject = r"(?:the )?(?P<mod>.*?)(?<![\w(-])" + name
     feature = re.fullmatch(r"(?:does|do) " + subject
-                           + r" (?:have|include|contain|provide|use) (.+)", text)
+                           + r" (?:have|include|contain|hold|carry|provide|use) (?:any )?(.+)", text)
     material = re.fullmatch(r"(?:is|are) " + subject + r" made (?:of|from) (.+)", text)
     contents = re.fullmatch(r"(?:are|is) there (?:any )?(.+) in (?:the )?(?:table )?" + name, text)
     detail = feature or material or contents
     if detail:
-        required = set(intent.tokens(detail[1]))
-    elif chain[0]["kind"] in ("definition", "text"):
-        modifier = re.fullmatch(r"(?:please )?(?:show|find|open|locate) (?:me )?"
-                                r"([a-z0-9 -]+) " + name, text)
-        if not modifier or re.search(r"\b(?:by|for|of|from|on|at|in|to|and|with)\b", modifier[1]):
+        if contents:
+            required = set(intent.tokens(contents[1]))
+        else:
+            required = set(intent.tokens(detail[2]))
+            required |= set(intent.tokens(detail["mod"])) - DETAIL_META
+    elif chain[-1]["kind"] == "table":
+        # Unit and count requests already bind their subjects on a row.
+        # Navigation is validated separately by visual_match.
+        if (intent.PAGE.search(text) or _measured(text) or COUNT_INTENT.search(text)
+                or REDIRECT.search(text) or REVERSE.search(text)):
             return True
-        required = set(intent.tokens(modifier[1])) - {"current", "original", "printed", "both"}
+        return intent.table_fields(text, chain)
+    elif chain[0]["kind"] in ("definition", "text"):
+        if re.match(r"(?:is|are|does|do) (?:the )?" + name + r" (?:in|from|within) ", text):
+            return False
+        command = intent.NAV_VERB.match(text)
+        # Page and caption descriptors are validated against the visual
+        # asset, never against the literal glossary term in the command.
+        if not command or intent.PAGE.search(text) or REVERSE.search(text) or (
+                len(chain) > 1 and chain[-1]["kind"] in ("figure", "image") and REDIRECT.search(text)):
+            return True
+        request = re.sub(r" in the current (?:edition|revision)$", "", text[command.end():])
+        match = literal(request, key)
+        if not match:
+            return False
+        before = request[:match.start()]
+        after = request[match.end():].strip(" ,")
+        after = re.sub(r"^(?:made (?:of|from)|with)\b", "", after)
+        required = (set(intent.tokens(before)) - owners) | set(intent.tokens(after))
+        required -= DETAIL_META
         if not required:
             return True
     else:
         return True
-    return bool(required) and any(required <= set(intent.tokens(p["quote"]))
-                                  for a in chain for p in a["parts"])
+    return bool(required) and any(required <= set(intent.tokens(line))
+                                  for a in chain for p in a["parts"] for line in p["quote"].splitlines())
+
+
+def _descriptors(text, docs):
+    return {singular(t) for t in concepts(intent.NAV_VERB.sub("", _unframe(text, docs)))}
 
 
 def _caption_detail(text, asset, docs):
@@ -553,10 +607,9 @@ def _caption_detail(text, asset, docs):
         return True
     if not (words(text) & MODES.keys()) or JOIN.search(text):
         return True
-    for doc in sorted(docs):
-        text = re.sub(r"\b(?:in|within|from) (?:the )?" + re.escape(doc) + r"\b", " ", text)
-    wanted = concepts(intent.NAV_VERB.sub("", text))
-    return any(wanted <= concepts(p["quote"].lower()) for p in asset["parts"])
+    wanted = _descriptors(text, docs)
+    return any(wanted <= {singular(t) for t in concepts(p["quote"].lower())}
+               for p in asset["parts"])
 
 
 def _clarify(text, hits, inv):
@@ -565,8 +618,9 @@ def _clarify(text, hits, inv):
     keys = sorted(key for key, _ in hits)
     if not 2 <= len(keys) <= LIMIT or len({inv.by_key[k]["kind"] for k in keys}) != 1:
         return EMPTY
-    wanted = concepts(text)
-    if not wanted or not all(wanted <= concepts(quote(inv.by_key[k]).lower())
+    wanted = _descriptors(text, inv.docs)
+    if not wanted or not all(any(wanted <= {singular(t) for t in concepts(p["quote"].lower())}
+                                 for p in inv.by_key[k]["parts"])
                              and supports(text, inv.chains[k]) for k in keys):
         return EMPTY
     return "ambiguous", keys
@@ -579,8 +633,8 @@ def select(question, assets, ranker, *, trace=None):
         trace.update(inventory=len(assets), route="policy")
     if not assets:
         return EMPTY
-    owners = set(re.findall(r"([a-z0-9]+)['’]s\b", question.lower()))
-    inv = Inventory(assets)
+    owners = set(re.findall(r"([a-z0-9-]+)['’]s\b", question.lower()))
+    inv = Inventory(assets, owners)
     # Normalize an explicit two-ID list without removing "both pages"
     # from a continuation request. Unknown IDs still fail validation.
     pair = re.fullmatch(r"((?:show|find|open|compare) )both (" + CODE.pattern
@@ -598,10 +652,18 @@ def select(question, assets, ranker, *, trace=None):
             scoped = re.sub(r"^" + location + r",\s*|\s+" + location + r"(?=\s+mean$|$)", "", scoped)
         meaning = intent.MEANING.fullmatch(scoped)
         if meaning:
-            term = inv.by_lower.get(meaning[1].strip("\"'"))
-            if (term and term in inv.pool(text, set())
-                    and all(a["kind"] == "definition" for a in inv.chains[term["key"]])):
-                return "sources", [(term["key"], "reference")]
+            subject = meaning[1].strip("\"'")
+            term = inv.by_lower.get(subject)
+            pool = inv.pool(text, set())
+            if term:
+                if term in pool and all(a["kind"] == "definition" for a in inv.chains[term["key"]]):
+                    return "sources", [(term["key"], "reference")]
+                return EMPTY
+            siblings = inv.families.get(subject, {})
+            keys = sorted(a["key"] for a in siblings.values() if a in pool)
+            if 2 <= len(keys) <= LIMIT and all(
+                    a["kind"] == "definition" for k in keys for a in inv.chains[k]):
+                return "ambiguous", keys
             return EMPTY
     if BLOCK.search(text):
         return EMPTY
@@ -610,7 +672,10 @@ def select(question, assets, ranker, *, trace=None):
     if any(m.start() and text[m.start()-1] in "-/(" for m in spans):
         return EMPTY
     if intent.VISUAL_QUESTION.search(text) and (codes or words(text) & MODES.keys()):
-        return EMPTY
+        table = inv.by_lower.get(codes[0]) if len(codes) == 1 else None
+        if (not table or table["kind"] != "table"
+                or intent.VISUAL_QUESTION.search(intent.table_question(_unframe(text, inv.docs), table))):
+            return EMPTY
     unknown = [c for c in codes if c not in inv.by_lower]
     if unknown:
         field = re.search(r"\bwhat (?:is the )?([a-z]+)", text)
@@ -652,7 +717,7 @@ def select(question, assets, ranker, *, trace=None):
     mentioned = inv.mentions(text)
     if len(mentioned) == 1:
         key = mentioned[0]
-        if not _explicit_detail(_unframe(text, inv.docs), inv.chains[key]):
+        if not _explicit_detail(_unframe(text, inv.docs), inv.chains[key], owners):
             return EMPTY
         # Preserve the possessive distinction lost by general normalization.
         possessive = re.fullmatch(r"(?:what|which) (?:is |are )?(?:the )?"
@@ -660,7 +725,8 @@ def select(question, assets, ranker, *, trace=None):
                                   " ".join(question.lower().replace("’", "'").split()).rstrip(".?!"))
         if possessive and not navigation:
             text = "what is the " + possessive[1] + " of " + key.lower()
-    contextual = None if navigation else intent.resolve(text, inv, ranker, supports, codes)
+    contextual = None if navigation else intent.resolve(
+        text, inv, ranker, supports, codes, detail_text=_unframe(text, inv.docs))
     if contextual is not None:
         if trace is not None:
             trace["eligible"] = [len(inv.pool(text, set()))]
@@ -693,7 +759,7 @@ def select(question, assets, ranker, *, trace=None):
             key = literal_keys[0]
             if inv.by_key[key] not in pool:
                 return EMPTY
-            if not _explicit_detail(_unframe(piece, inv.docs), inv.chains[key]):
+            if not _explicit_detail(_unframe(piece, inv.docs), inv.chains[key], owners):
                 return EMPTY
             target = inv.chains[key][-1]
             if REVERSE.search(piece) and len(inv.chains[key]) < 2:
@@ -702,6 +768,8 @@ def select(question, assets, ranker, *, trace=None):
                 if not intent.visual_match(piece, inv.chains[key], MODES.keys(), inv.docs):
                     return EMPTY
                 piece = re.sub(r"\bpages? numbers?\b", "page", piece)
+            if target["kind"] == "table":
+                piece = _unframe(piece, inv.docs)
             choices = [(key, "reference")]
         else:
             if navigation:

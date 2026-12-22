@@ -80,6 +80,7 @@ class Selection(unittest.TestCase):
                   "show both pages for R7A", "show both R7A and R7B in the guide"):
             self.assertEqual(nlp.select(q, wind.ASSETS, None), ("abstained", []), q)
 
+
 class Review(unittest.TestCase):
     def matrix(self, ranker):
         from tests import card6c_review as cases
@@ -122,11 +123,68 @@ class Review(unittest.TestCase):
     def test_document_scope_precedes_caption_selection(self):
         more = wind.asset("L9", "Figure L9: Flow rake at the lower stop.", "figure", "annex")
         q = "Show the flow rake caption in the annex"
+
         def rank(_, docs):
             self.assertEqual(docs, [more["parts"][0]["quote"]])
             return [.9]
+
         self.assertEqual(nlp.select(q, wind.ASSETS + [more], rank), ("candidates", [("L9", "hybrid")]))
         self.assertEqual(nlp.select(q.replace("annex", "guide"), wind.ASSETS + [more], rank), nlp.EMPTY)
+
+    def test_framing_never_erases_a_second_material_or_qualifier(self):
+        for q in ("Show the steel inlet bearing block please.",
+                  "Find the steel inlet bearing block in the archive.",
+                  "Is the guide's inlet bearing block made of steel?",
+                  "Show the outlet bearing block made of brass.",
+                  "Look up the steel inlet bearing block entry.",
+                  "Show a brass outlet bearing block with a grease port.",
+                  "Does the guide's inlet bearing block have a grease port?",
+                  "Show the atlas's brass inlet bearing block.",
+                  "What is the service life of the inlet bearing block in the guide?"):
+            with self.subTest(question=q):
+                self.assertEqual(nlp.select(q, wind.ASSETS, None), nlp.EMPTY)
+        for q in ("Show the brass inlet bearing block please.",
+                  "Is the guide's inlet bearing block made of brass?",
+                  "Show the inlet bearing block made of brass.",
+                  "Look up the brass inlet bearing block entry."):
+            with self.subTest(question=q):
+                self.assertEqual(nlp.select(q, wind.ASSETS, None), ("sources", [(wind.INLET, "reference")]))
+
+    def test_introductory_task_does_not_qualify_a_second_sentence(self):
+        prefix = "I need to adjust the rotor. "
+        for q in ("What is the trim cycle?", "How many seconds for the trim cycle?"):
+            self.assertEqual(nlp.select(prefix + q, wind.ASSETS, None),
+                             ("sources", [("trim cycle", "reference")]))
+        for q in ("Show the steel inlet bearing block.", "Does the zero dial have a latch?",
+                  "How many hours for the trim cycle?"):
+            self.assertEqual(nlp.select(prefix + q, wind.ASSETS, None), nlp.EMPTY)
+
+    def test_labels_cannot_break_a_caption_tie(self):
+        docs = [wind.asset(k, f"Figure {k}: Engine space.", "figure") for k in ("Z8", "Z9(J)")]
+        for model in (None, lambda *_: [.98, .81]):
+            self.assertEqual(nlp.select("Find the engine space caption.", docs, model),
+                             ("ambiguous", ["Z8", "Z9(J)"]))
+
+    def test_qualifier_and_property_must_hold_together(self):
+        for q in ("What color is listed for the inlet bearing block in the guide?",
+                  "Is the steel inlet bearing block in the guide made of steel?",
+                  "Does the brass inlet bearing block have a grease port?"):
+            self.assertEqual(nlp.select(q, wind.ASSETS, None), nlp.EMPTY)
+        self.assertEqual(nlp.select("Is the brass inlet bearing block made of brass?",
+                                    wind.ASSETS, None), ("sources", [(wind.INLET, "reference")]))
+
+    def test_scoped_active_table_subject(self):
+        from tests.card6c_review import LOG
+
+        data = LOG + [wind.asset("cap", "cap: a seal.", document="parts")]
+        self.assertEqual(nlp.select("What hold is listed for chamber 4 in D9?", data, None), nlp.EMPTY)
+        self.assertEqual(nlp.select("Does D9 hold any brass rings?", data, None),
+                         ("sources", [("D9", "reference")]))
+        for q in ("What voltage does D9 in the ledger list for chamber 4?",
+                  "What voltage does D9 list for chamber 4 in the ledger?"):
+            self.assertEqual(nlp.select(q, data, None), ("sources", [("D9", "reference")]))
+            self.assertEqual(nlp.select(q.replace("ledger", "parts"), data, None), nlp.EMPTY)
+            self.assertEqual(nlp.select(q.replace("4", "8"), data, None), nlp.EMPTY)
 
     def test_family_definition_cannot_offer_a_visual_redirect(self):
         pair = [wind.asset("front duct", "front duct: See H1.", see="H1"),

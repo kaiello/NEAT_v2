@@ -133,7 +133,8 @@ def count_object(text, rows):
 
 
 FIELD = re.compile(r"\b(?:what|which) (?:is |are )?(?:the )?(?:average |maximum |minimum )?"
-                   r"([a-z]+(?: [a-z]+)?) (?:of|for) (?:a |the |an )?(.+)$")
+                   r"([a-z]+(?: [a-z]+)?)(?: (?:is|are) (?:listed|given|reported|shown))?"
+                   r" (?:of|for) (?:a |the |an )?(.+)$")
 DIMENSION = re.compile(r"\b(?:length|width|height|thickness|depth|diameter|distance)\b")
 THRESHOLD = re.compile(r"\b(?:above|below|over|under|than|least|most) \d")
 BINDERS = {"above", "below", "under", "over", "than", "least", "most", "equal"}
@@ -160,8 +161,17 @@ find see display on in of from to at for with within and by as does link links
 """.split())
 
 
+# A final navigation command with no new subject belongs to the current
+# target. Leave the requested cardinality and continuation checks intact.
+NAV_TAIL = re.compile(
+    r" and (?:please )?(?:open|show|display|read(?: back)?|retrieve|list|give)(?: me)? "
+    r"(?=((?:the |both |two |2 |all )?(?:original |printed )?(?:pages?|captions?)|"
+    r"(?:the |its )?continuation)$)")
+
+
 def page_request(text):
     """One source can supply a caption and its original page together."""
+    text = NAV_TAIL.sub(" ", text)
     return re.sub(r"\b(pages?|captions?) and (?:the |its )?(?=(?:printed |original )?"
                   r"(?:captions?|pages?)\b)", r"\1 ", text)
 
@@ -238,6 +248,36 @@ TABLE_FRAME = re.compile(
     r"|^(?:please )?(?:list|report|give|specify)\b")
 
 
+def table_question(text, table):
+    """Strip only verbs in a literal table question, never a field named 'record'."""
+    name = re.escape(table["key"].lower())
+    active = (r"\b(?:does|did) (?:the )?(?:table )?" + name
+              + r" (?:list|record|report|show|give|specify)(?= (?:for|in|on|at)\b)")
+    text = re.sub(active, " ", text)
+    if text.startswith("how long "):
+        text = re.sub(r"\b(?:lasts?|takes?)(?= (?:in|on|for|at)\b|$)", " ", text)
+    return text
+
+
+def table_fields(text, chain):
+    """A named non-numeric field and all its qualifiers must share one line."""
+    table = chain[-1]
+    content = table_question(text, table)
+    content = re.sub(r"\b(?:still current|current (?:edition|revision))\b", " ", content)
+    content = NAV_VERB.sub("", content)
+    for asset in chain:
+        content = re.sub(r"(?<![\w(-])" + re.escape(asset["key"].lower()) + r"(?![\w()-])",
+                         " ", content)
+    content = TABLE_FRAME.sub(" ", content)
+    needed = set(tokens(content))
+    if not needed:
+        return True
+    labels = group_labels(content)
+    return any(needed <= set(tokens(line)) and all(
+        re.search(r"\b" + re.escape(label) + r"\b", line, re.I) for label in labels)
+        for part in table["parts"] for line in part["quote"].splitlines())
+
+
 def table_evidence(text, chain, check_units, unit_request, dimensions):
     """Test a whole measured request on one row, including literal-ID routes."""
     table = chain[-1]
@@ -245,7 +285,7 @@ def table_evidence(text, chain, check_units, unit_request, dimensions):
     header = set(tokens(parts[0]["quote"].lower()))
     # Remove operators before normalization so e.g. a literal "small"
     # qualifier survives when "smallest" is the requested operation.
-    content = THRESHOLD_VALUE.sub(" ", text)
+    content = THRESHOLD_VALUE.sub(" ", table_question(text, table))
     content = METRIC.sub(" ", unit_request.sub(" ", content))
     content = re.sub(r"\bhow long\b", " ", content)
     for asset in chain:
@@ -290,6 +330,16 @@ def _printed_superlative(text, asset, query, body):
         word in body or word + "ing" in body for word in query)
 
 
+def _captions(asset, query):
+    """Only the printed caption body can anchor an ID-less request."""
+    if asset["kind"] in ("figure", "image", "table"):
+        prefix = asset["kind"].title() + " " + asset["key"]
+        for part in asset["parts"]:
+            label, _, body = part["quote"].partition(":")
+            if label in (prefix, prefix + " (continued)") and query <= set(tokens(body)):
+                yield body
+
+
 def _anchored(text, asset, query, caption, supports):
     lines = [part["quote"].lower() for part in asset["parts"]]
     body = set(tokens(" ".join(lines)))
@@ -299,8 +349,8 @@ def _anchored(text, asset, query, caption, supports):
     if not (query & DIRECTIONS) <= body:
         return False
     if caption:
-        return (asset["kind"] in ("figure", "image", "table") and query <= body
-                and (asset["kind"] != "table" or supports(text, [asset])))
+        # A row or a continuation cannot supply a missing caption word.
+        return any(_captions(asset, query)) and supports(text, [asset])
     if asset["kind"] in ("figure", "image"):
         return False
     if asset["kind"] == "table":
@@ -335,8 +385,21 @@ def _passage(text, pool, ranker, supports, caption):
         values = ranker(text, list(docs.values()))
         require(isinstance(values, (list, tuple)) and len(values) == len(docs))
         scores = dict(zip(docs, values, strict=True))
+    if caption:
+        # Remove IDs, unrelated rows and nonmatching continuations from
+        # lexical ranking. A vector cannot decide a tied printed anchor.
+        docs = {a["key"]: " ".join(_captions(a, query)) for a in pool if a["key"] in docs}
     hits = fuse(text, docs, scores)
-    if not hits or (len(hits) > 1 and hits[0][1] == hits[1][1]):
+    if not hits:
+        return EMPTY
+    if caption and len(docs) > 1:
+        lexical = fuse(text, docs, None) if scores is not None else hits
+        tied = lexical if lexical[0][1] == lexical[1][1] else hits
+        keys = sorted(k for k, v in tied if v == tied[0][1])
+        if len(keys) > 1:
+            kinds = {a["kind"] for a in pool if a["key"] in keys}
+            return ("ambiguous", keys) if len(keys) <= 3 and len(kinds) == 1 else EMPTY
+    if len(hits) > 1 and hits[0][1] == hits[1][1]:
         return EMPTY
     winner = hits[0][0]
     basis = "hybrid" if scores and scores[winner] >= .79 else "lexical"
@@ -359,7 +422,7 @@ def _missing_field(text, mentioned, inv):
                    for p in a["parts"])
 
 
-def resolve(text, inv, ranker, supports, codes):
+def resolve(text, inv, ranker, supports, codes, *, detail_text=None):
     """Return None to retain the direct, facet or explicit redirect route."""
     pool = inv.pool(text, set())
     comparison = _comparison(text, pool)
@@ -373,7 +436,7 @@ def resolve(text, inv, ranker, supports, codes):
     if terms is not None:
         return terms
     mentioned = inv.mentions(text)
-    if _missing_field(text, mentioned, inv):
+    if _missing_field(detail_text or text, mentioned, inv):
         return EMPTY
     caption = bool(CAPTION.search(text))
     if codes:
@@ -401,4 +464,9 @@ def resolve(text, inv, ranker, supports, codes):
         # Restrict to material actually mentioning each subject.
         pool = [a for a in pool if all(any(re.search(r"\b" + re.escape(k) + r"\b", p["quote"], re.I)
                                            for p in a["parts"]) for k in mentioned)]
+    if detail_text is not None:
+        if caption:
+            text = NAV_VERB.sub("", detail_text)
+        elif codes and inv.by_lower[codes[0]]["kind"] == "table":
+            text = detail_text
     return _passage(text, pool, ranker, supports, caption)
