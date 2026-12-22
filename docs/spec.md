@@ -201,3 +201,36 @@ the opt-in tests and the E5 verifier process. Verify the pinned files
 before testing. A blocked run may identify its stage and error class only,
 without child diagnostics or operator inputs. Keep the sealed evaluation
 closed until the public checks pass.
+
+## Card 6c evidence selection
+
+| ID | Acceptance condition |
+| --- | --- |
+| R46 | After scope and edition checks, resolve a shared multiword component name against the eligible inventory. Support explicit coordinated siblings in request order. A single-target tie must never emit several links. Ask for two or three eligible alternatives, otherwise abstain. Preserve explicit comparison and list behavior. |
+| R47 | Bind requested properties and qualifiers to the selected evidence. Withhold unsupported direct and redirected requests, contradictions and incomplete comparisons. Never use a rank or a link as evidence of a property. |
+| R48 | Use public synthetic development examples to distinguish routing, eligible candidates, selection, graph verification and response checks. Trace only stages and counts locally. Keep identifiers, claims and diagnostics out of the reader response. Check both editions, exact source bytes, access boundaries and revocation. |
+| R49 | Pin a clean candidate above the Card 6b verification head. Rebuild offline, verify packages by image ID, run the full unskipped Windows and Neo4j suite, public regression gates and CLI. After freeze and public success, a separate evaluator supplies a new sealed synthetic pack. Reserve once before evaluation, preserve both mode receipts even on a miss and stop for review. |
+
+See the [development card](card6c.md) for thresholds, baseline and provenance.
+
+### R46–R49 review controls
+
+* For a caption without an ID, anchor all requested details in one printed
+  caption. A tied best lexical match between two or three eligible assets
+  of the same kind needs clarification even when their vector scores
+  differ. Preserve fusion on unequal lexical ranks and direct ID precedence.
+* Apply document constraints before removing location words for matching.
+  Keep command prefixes separate from requested materials and attributes.
+  Bind literal table fields and qualifiers on one row, including active
+  question forms. Never combine unrelated rows to satisfy one request.
+* A bare shared definition head can clarify. A coordinated request for
+  both pages still requires two actual caption pages of the same target.
+* Verify the exact inventory manifest digest, then compare complete
+  digest/path records with multiplicity. Limit public failure diagnostics
+  to known exception categories and stages, without arbitrary class names.
+* Windows discovery must exercise both Card 6c semantic matrices even
+  when public PDF extraction loaded Docling first. Use the pinned E5
+  scorer and propagate child failures. Keep every real graph check
+  mandatory. On a failing suite process, preserve only a private,
+  create-once record of checkout and run IDs, exit code and recognized
+  public test names. Never retain raw test output in that record.

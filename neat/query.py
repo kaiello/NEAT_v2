@@ -71,7 +71,11 @@ def _candidate_keys(ranker, term, assets):
     return ("candidates", keys) if keys else ("abstained", [])
 
 
-def lookup(rt, subject, body):
+def lookup(rt, subject, body, *, trace=None):
+    """Optional local diagnostics contain only counts and fixed status words."""
+    if trace is not None:
+        trace.clear()
+        trace["stage"] = "authorization"
     head = current(rt, subject)
     for k in ("generation", "edition"):
         require(body.get(k, head[k]) == head[k])
@@ -101,6 +105,8 @@ def lookup(rt, subject, body):
     if rt.proposal:
         require(current(rt, subject) == head)
     assets = index["assets"]
+    if trace is not None:
+        trace.update(stage="selection", inventory=len(assets), paths=[])
     by_name = {a["key"].lower(): a for a in assets}
     status, seeds = "abstained", []
     if term in by_name:
@@ -114,17 +120,22 @@ def lookup(rt, subject, body):
         # Preserve punctuation for scoped exclusions. Legacy comparators use
         # the original normalization and unchanged tokenization.
         text = body["question"] if mode == "v3" else question
-        status, seeds = selectors[mode].select(text, assets, ranker)
+        options = {"trace": trace} if mode == "v3" and trace is not None else {}
+        status, seeds = selectors[mode].select(text, assets, ranker, **options)
     else:
         # R16 comparator retains the original key-only result for non-exact hits.
         if prefix:
             assets = [a for a in assets if a["kind"] == prefix[1]]
         status, seeds = _candidate_keys(ranker, term, assets)
     require(current(rt, subject) == head)
+    if trace is not None:
+        trace.update(stage="path", decision=status, seeds=len(seeds))
     result = {"status": "abstained"}
     if seeds and (status == "ambiguous" or (not rt.expand and status != "verified")):
         for key in seeds:
-            authorized_path(rt, head, subject, index, key)
+            path, _ = authorized_path(rt, head, subject, index, key)
+            if trace is not None:
+                trace["paths"].append(len(path))
         result = dict(status=status, candidates=seeds)
     elif seeds and (rt.follow or all("see" not in by_name[k.lower()] for k, _ in seeds)):
         # Reopen original bytes, the pinned manifest and its completed extraction
@@ -135,6 +146,8 @@ def lookup(rt, subject, body):
         for key, basis in seeds:
             require(current(rt, subject) == head)
             path, chain = authorized_path(rt, head, subject, reopened, key)
+            if trace is not None:
+                trace["paths"].append(len(path))
             hits.append(dict(seed=key, basis=basis, path=path,
                              relevance="lookup" if basis in ("exact", "reference") else "related"))
             for a in chain:
@@ -157,7 +170,11 @@ def lookup(rt, subject, body):
             result["path"] = hits[0]["path"]
         else:
             result["hits"] = hits
+    if trace is not None:
+        trace["stage"] = "response"
     require(current(rt, subject) == head)
+    if trace is not None:
+        trace.update(stage="done", status=result["status"], evidence=len(result.get("evidence", [])))
     return result
 
 

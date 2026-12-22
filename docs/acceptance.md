@@ -1378,3 +1378,229 @@ A persisted build and package rehearsal remain pending. The Podman endpoint
 was unreachable. Run the public checks above on the updated reader before
 opening any separately sealed pack. Neither independent acceptance nor
 release readiness has been established.
+
+## Card 6c development results
+
+**Draft, awaiting the Windows public gate.** [R46–R49](spec.md#card-6c-evidence-selection)
+start from the reviewed [Card 6b commit](https://github.com/kaiello/NEAT_v2/commit/3fce0f61b45cfa31fa447ad7701623474a0d5d53).
+A later Windows receipt for that earlier commit recorded 205/205 tests
+without skips. The separate first project evaluation scored 30/36 per
+mode, including 15/18 supported, 3/5 clarified and 12/13 withheld.
+Both modes recorded 41 source reopens, six extra links and checked revocation.
+That evaluation is spent. Its scores and private artifacts remain unchanged.
+
+### Development evidence
+
+[Freeze](https://github.com/kaiello/NEAT_v2/commit/dcf4830c53dd02332954056b0f0e001c4fd30819)
+preceded [reader work](https://github.com/kaiello/NEAT_v2/commit/df3c6d4b4bc4cc3573bf8fb08f156a09bf3094c6)
+and [review corrections](https://github.com/kaiello/NEAT_v2/commit/96b82036756d913cefd2a533af74b79e55e66e77).
+The wind tunnel inventory is a visible development set. The tests measure
+exact ordered seeds, clarification choices and complete abstentions.
+
+| Selector | Support | Clarification | Abstention | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Previous lexical | 9/12 | 1/5 | 10/17 | 20/34 |
+| Previous local E5 | 11/12 | 1/5 | 10/17 | 22/34 |
+| Candidate lexical | 12/12 | 5/5 | 17/17 | 34/34 |
+| Candidate local E5 | 12/12 | 5/5 | 17/17 | 34/34 |
+
+The baseline returned multiple candidates for four ambiguous requests.
+These misses were visible before traversal. The new selector checks
+compound names and printed qualifiers, then clarifies fully anchored ties
+or withholds the result. Follow-up probes reproduced incomplete material
+matches and missed guards on contrast and polite commands. Added separate
+tests for those cases. No change to the encoder or OCR.
+
+Tested on Windows, Python 3.12.7, Docling Parse 4.7.1, pypdfium2 4.30.0,
+ONNX Runtime 1.23.2 and tokenizers 0.21.4. This session had read-only
+desktop access. We loaded candidate source in memory over the clean
+Card 6b checkout and checked the published files against the candidate.
+The following targeted tests passed.
+
+| Test group | Passes |
+| --- | ---: |
+| Existing context, discovery, facets, fusion, navigation, NLP and three visual suites | 73/73 |
+| Existing and new verification controls, with process and reservation doubles | 20/20 |
+| New development selection tests | 6/6 |
+| Local E5, Windows import ordering and cache choice | 3/3 |
+
+Each selector mode also passed 475/475 generated cases, 54/54 probes
+and 60/60 safety cases. We invoked the demo CLI parser and handlers in
+memory with synthetic PDF generation, real native extraction and OCR,
+a memory store and a graph path double. Smoke passed. The public
+evaluation arguments were `evaluate dev`, `evaluate holdout`, `bench-eval`,
+`relay-eval` and `valve-eval`. Lexical completed 56/83 supports and
+E5 completed 83/83. Both clarified 14/14, withheld 38/38 and returned
+zero extra links. This reproduces the historical scores under those
+adapters. It does not establish a new Neo4j result.
+
+The Valve CLI example in the [runbook](card6c.md#run-the-public-gate)
+returned both requested IDs and three source links. The separate redirect
+probe recorded one eligible seed, two verified path nodes and three
+evidence records. Viewer pages for the figure moved from 1–2 to 2–3
+with the edition. Byte comparisons, range reads, stale links, access
+and revocation checks passed with the same doubles.
+
+In-memory ZIP assembly reproduced the prior reader digest before applying
+the changes. All 2,833 candidate entries matched their intended bytes
+and passed CRC checks. The simulated ZIP SHA-256 was
+`06c5fc27d8219a4a8e05d7a2864f9c71bc215e3740b7b7a40adb60f17a8b67be`.
+A persisted build, fresh image IDs, package rehearsal, the unskipped
+real graph suite and a new separately authored evaluation remain pending.
+No deployment, independent operator acceptance or release is claimed.
+Use the [Windows commands](card6c.md#run-the-public-gate) before opening
+the next evaluation. Preserve the new receipts privately.
+
+## Card 6c review regression
+
+[Reviewed draft](https://github.com/kaiello/NEAT_v2/commit/4a81cd299d61a5ca3c955c65519cc0b750f6aba5)
+→ [public fixture and test checkpoint](https://github.com/kaiello/NEAT_v2/commit/e3f48c755196e482416111e4e20c7b1fa6db83e7)
+→ [new code freeze](https://github.com/kaiello/NEAT_v2/commit/44074f1a597ebc5495d88499ea46bf5d78399f93).
+This is a post-inspection regression. The submitted review consulted a
+spent evaluation pack. We did not open or rerun that pack. Its original
+30/36 per mode remains the historical result. No post-inspection
+rescore is a generalization estimate.
+
+### Independent reproduction on public inputs
+
+The [61 visible cases](../tests/card6c_review.py) include contrasting
+requests as well as reproductions. They are project development tests,
+not a reconstruction of the reviewer's private harness. The table
+records exact seed or clarification choices and abstentions.
+
+| Revision and selector | Support | Clarification | Abstention | Overall |
+| --- | ---: | ---: | ---: | ---: |
+| Reviewed lexical | 7/22 | 0/7 | 15/32 | 22/61 |
+| Reviewed E5 | 7/22 | 0/7 | 14/32 | 21/61 |
+| Revised lexical | 22/22 | 7/7 | 32/32 | 61/61 |
+| Revised E5 | 22/22 | 7/7 | 32/32 | 61/61 |
+
+A vector could select a single figure on an equal lexical match. The
+reader now checks each caption separately and compares lexical ranks
+without IDs. It clarifies two or three tied choices of one kind.
+Ordinary fusion still applies to unequal lexical ranks. No new cosine
+threshold was fitted. Document and direction checks precede ranking.
+Commands, possessives and table verbs no longer suffice to prove a
+requested property. A field and its qualifiers must occur together.
+The new tests also check reversed documents, omitted fields, repeated
+labels, split rows, continuation requests and unsupported materials.
+
+The checksum control reproduced the ordering failure with synthetic
+inventory records. Verification now checks the manifest lock on the
+same bytes it parses, then compares all digest/path pairs with duplicate
+counts preserved. Only known error classes may be named on failure.
+A custom class name, message or path cannot become the error label.
+
+### Final in-memory checks
+
+The Windows session remained read-only. Python 3.12.7 loaded reviewed
+Git objects and candidate source in memory over the clean Card 6b
+checkout. We used real public PDF generation, native extraction, OCR
+and pinned local E5. The CLI exercised the normal argument parser and
+handlers with SQLite in memory and a graph test double using the
+projection validator. No real Neo4j server was used for these results.
+
+* All 66 Python sources compiled in memory. 116 targeted tests passed
+  (94 selector, safety and model tests plus 22 runner controls). The
+  latter include simulated processes, inventory I/O and reservation
+  failures. The original 34 wind tunnel cases passed in both modes.
+* Both modes passed 475/475 generated cases, 54/54 reviewer probes and
+  60/60 safety checks. A development build wrongly treated a separate
+  introductory sentence as a modifier. A new public control reproduced
+  this on a different fixture. We corrected the sentence boundary and
+  reran all four matrices after the last code change.
+* The CLI smoke check passed. The query for both V32 variants yielded
+  two IDs and three links. Asking for an unlisted lubricant in P8
+  yielded no evidence. The two-edition redirect, exact byte, range,
+  access, stale-link and revocation assertions passed with the adapters.
+* In-memory reader assembly first reproduced the earlier reader checksum,
+  then checked 2,833 entries and CRCs. The simulated revised SHA-256 was
+  `52ca60afa79e5a3cedf19c3ea1e371217fb428bf4a4cf83a707a15258c4ab421`. No persisted ZIP or image is certified here.
+
+The CLI arguments were `evaluate dev`, `evaluate holdout`, `bench-eval`,
+`relay-eval` and `valve-eval`. Strict completion required the expected
+evidence set. Counts below include both splits of each public matrix.
+
+| Public regression | Strict support | Clarified | Withheld | Overall | Links checked | Extra links |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lexical | 56/83 | 14/14 | 38/38 | 108/135 | 115 | 0 |
+| Local E5 | 83/83 | 14/14 | 38/38 | 135/135 | 162 | 0 |
+
+### Still required
+
+Use the first [PowerShell block](card6c.md#run-the-public-gate) after
+review. Require new image IDs, persisted package checks and at least
+231 tests with no skips, including Neo4j and local E5. Preserve earlier
+worktrees and all prior reports. Only after that public gate passes
+may a separate evaluator author a genuinely new synthetic pack for one
+guarded evaluation per mode. Stop for review. No release or deployment
+is approved by these checks.
+
+## Card 6c Windows discovery
+
+The public attempt at `2fd4d34715c353f89173023eac6945bdf6c3bec5`
+reached `graph_suite` after reader packaging, both image builds and the
+packaged handler checks. Its process returned `CalledProcessError`.
+The runner at that revision kept child stderr in memory and wrote a
+public receipt only on success. The retained output contained just
+`reader.zip`. Its SHA-256 was
+`52ca60afa79e5a3cedf19c3ea1e371217fb428bf4a4cf83a707a15258c4ab421`.
+All 2,833 ZIP entries passed the CRC check and all 11 reader modules
+matched the checkout bytes. The original failure list is unavailable.
+
+### Reproduction and fix
+
+On Windows with Python 3.12.7, docling-parse 4.7.1 and ONNX Runtime
+1.23.2, discovery put PDF ingestion before the two Card 6c E5 tests.
+The original tests passed in a fresh process. After extracting a
+three-page synthetic guide, the reusable scorer refused to initialize
+after Docling. This reproduced nine subtest errors in `test_review_e5`
+and four in `test_wind_e5`. These errors suffice to fail the suite.
+Other failures in that attempt remain possible.
+
+[07866c9](https://github.com/kaiello/NEAT_v2/commit/07866c976a3d66a8108e88b6ae4e94fe9ed19b70)
+runs each Windows matrix in a fresh interpreter with the same pinned
+scorer and original assertions. No application modules, models, graph
+checks or retrieval rules changed. A nonzero suite exit now triggers a
+private, exclusive diagnostic write. A test with the reproduced stderr
+identified both public methods and retained no subtest arguments.
+
+The following public regression can run in the new checkout with the
+approved cache. The full gate below remains mandatory.
+
+```powershell
+$env:NEAT_RANK_TEST = '1'
+$env:NEAT_MODEL_DIR = (Resolve-Path '../models').Path
+@'
+import unittest
+from neat import bench, extract
+extract.extract(bench.sample("r1")["guide"][0])
+suite = unittest.defaultTestLoader.loadTestsFromNames([
+    "tests.test_card6c.Review.test_review_e5",
+    "tests.test_card6c.Selection.test_wind_e5",
+])
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+raise SystemExit(0 if result.wasSuccessful() and result.testsRun == 2 and not result.skipped else 1)
+'@ | python -B -
+if ($LASTEXITCODE) { throw 'Docling-first E5 regression failed' }
+```
+
+### Evidence and open gate
+
+The read-only session compiled all 67 tracked Python files and loaded
+the revised test and runner sources in memory over the exact failed
+checkout. We confirmed Docling was loaded and ONNX absent in the parent.
+Both real E5 matrices then passed. Pointing to a nonexistent model
+directory made both workers fail. We ran the following 119 targeted
+tests with zero errors, failures or skips after extraction.
+
+* Card 6c MatrixIsolation, Review and Selection, both runner control
+  suites, context, discovery, facets, fusion, navigation and NLP.
+* Visual completeness, language and scope, invariant freeze and safety
+  extension, and the local E5 and model directory tests.
+
+Discovery counted 234 methods. The full unskipped suite with real Neo4j,
+the new checkout's local builds and public CLI checks are still pending.
+Use the [first public block](card6c.md#run-the-public-gate) once in a
+fresh worktree. Preserve the earlier attempt. Keep the separate
+evaluation closed pending public success. No historical scores changed.

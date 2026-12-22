@@ -114,11 +114,12 @@ def sums(files):
 
 
 def ingest_files(folder, lock):
-    require(re.fullmatch(SHA, lock) and digest(folder / "SHA256SUMS") == lock)
+    manifest = checked(folder / "SHA256SUMS").read_bytes()
+    require(re.fullmatch(SHA, lock) and sha256(manifest).hexdigest() == lock)
     entries = {f"{sub}/{name}": pin for sub, ext in (("debs", "deb"), ("wheels", "whl"))
                for name, pin in inventory(folder / sub, ext).items()}
-    lines = (folder / "SHA256SUMS").read_bytes().splitlines()
-    require(sorted(lines) == sums(entries).splitlines())
+    # The lock binds byte order. Compare complete pairs with multiplicity.
+    require(sorted(manifest.splitlines()) == sorted(sums(entries).splitlines()))
     return {"SHA256SUMS": lock, **entries}
 
 
@@ -257,8 +258,8 @@ print(json.dumps(scan('neat') | (scan('models') if (root / 'models').exists() el
 """
 
 
-def inspect(role):
-    image = f"localhost/neat-{role}:pilot1"
+def inspect(role, image=None):
+    image = image or f"localhost/neat-{role}:pilot1"
     ident, platform = run("podman", "image", "inspect", "--format",
                           "{{.Id}} {{.Os}}/{{.Architecture}}", image).split()
     ident = ident.removeprefix("sha256:")
