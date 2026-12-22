@@ -212,3 +212,19 @@ closed until the public checks pass.
 | R49 | Pin a clean candidate above the Card 6b verification head. Rebuild offline, verify packages by image ID, run the full unskipped Windows and Neo4j suite, public regression gates and CLI. After freeze and public success, a separate evaluator supplies a new sealed synthetic pack. Reserve once before evaluation, preserve both mode receipts even on a miss and stop for review. |
 
 See the [development card](card6c.md) for thresholds, baseline and provenance.
+
+### R46–R49 review controls
+
+* For a caption without an ID, anchor all requested details in one printed
+  caption. A tied best lexical match between two or three eligible assets
+  of the same kind needs clarification even when their vector scores
+  differ. Preserve fusion on unequal lexical ranks and direct ID precedence.
+* Apply document constraints before removing location words for matching.
+  Keep command prefixes separate from requested materials and attributes.
+  Bind literal table fields and qualifiers on one row, including active
+  question forms. Never combine unrelated rows to satisfy one request.
+* A bare shared definition head can clarify. A coordinated request for
+  both pages still requires two actual caption pages of the same target.
+* Verify the exact inventory manifest digest, then compare complete
+  digest/path records with multiplicity. Limit public failure diagnostics
+  to known exception categories and stages, without arbitrary class names.

@@ -80,6 +80,60 @@ class Selection(unittest.TestCase):
                   "show both pages for R7A", "show both R7A and R7B in the guide"):
             self.assertEqual(nlp.select(q, wind.ASSETS, None), ("abstained", []), q)
 
+class Review(unittest.TestCase):
+    def matrix(self, ranker):
+        from tests import card6c_review as cases
+
+        for pool, q, key in cases.SUPPORT:
+            with self.subTest(question=q):
+                status, hits = nlp.select(q, pool, ranker)
+                self.assertIn(status, ("sources", "candidates"))
+                self.assertEqual([k for k, _ in hits], [key])
+        for pool, q, keys in cases.CLARIFY:
+            with self.subTest(question=q):
+                self.assertEqual(nlp.select(q, pool, ranker), ("ambiguous", sorted(keys)))
+        for pool, q in cases.WITHHOLD:
+            with self.subTest(question=q):
+                self.assertEqual(nlp.select(q, pool, ranker), nlp.EMPTY)
+
+    def test_review_lexical(self):
+        self.matrix(None)
+
+    @unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "requires pinned E5")
+    def test_review_e5(self):
+        self.matrix(demo.semantic_rank)
+
+    def test_caption_ties_depend_on_anchors_not_vector_distance(self):
+        pool = [a for a in wind.ASSETS if a["kind"] == "figure"]
+        q = "Show the caption for the flow rake"
+        for scores in ([.94, .93], [1., -.5]):
+            for ordered in (pool, pool[::-1]):
+                self.assertEqual(nlp.select(q, ordered, lambda *_: scores),
+                                 ("ambiguous", ["R7A", "R7B"]))
+        with self.assertRaises(ValueError):
+            nlp.select(q, pool, lambda *_: [.94, float("nan")])
+        image = wind.asset("I4", "Image I4: Flow rake in the extended position.", "image")
+        self.assertEqual(nlp.select(q, [pool[0], image], None), nlp.EMPTY)
+        # A very close dense score cannot erase a unique grounded qualifier.
+        for scores in (None, lambda _, docs: [.91] * len(docs)):
+            got = nlp.select(q + " in the parked position", pool, scores)
+            self.assertEqual([k for k, _ in got[1]], ["R7A"])
+
+    def test_document_scope_precedes_caption_selection(self):
+        more = wind.asset("L9", "Figure L9: Flow rake at the lower stop.", "figure", "annex")
+        q = "Show the flow rake caption in the annex"
+        def rank(_, docs):
+            self.assertEqual(docs, [more["parts"][0]["quote"]])
+            return [.9]
+        self.assertEqual(nlp.select(q, wind.ASSETS + [more], rank), ("candidates", [("L9", "hybrid")]))
+        self.assertEqual(nlp.select(q.replace("annex", "guide"), wind.ASSETS + [more], rank), nlp.EMPTY)
+
+    def test_family_definition_cannot_offer_a_visual_redirect(self):
+        pair = [wind.asset("front duct", "front duct: See H1.", see="H1"),
+                wind.asset("rear duct", "rear duct: the exit conduit."),
+                wind.asset("H1", "Figure H1: Entrance.", "figure")]
+        self.assertEqual(nlp.select("What does duct mean?", pair, None), nlp.EMPTY)
+
 
 @unittest.skipUnless(os.getenv("NEAT_GRAPH_TEST") == "1", "requires local Neo4j")
 class Retrieval(unittest.TestCase):

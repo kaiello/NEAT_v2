@@ -1,4 +1,6 @@
 """R49 control tests. These use synthetic metadata only, never a sealed pack."""
+from hashlib import sha256
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -112,3 +114,40 @@ class Gate(unittest.TestCase):
             cases = [dict(mode="support")] * 30
             with self.assertRaises(ValueError):
                 check.verify_population(None, inputs)
+
+    def test_diagnostics_are_bounded(self):
+        for exc, label in ((ValueError("private"), "ValueError"),
+                           (FileExistsError("private"), "FileExistsError"),
+                           (type("private", (Exception,), {})(), "Exception")):
+            with patch.object(sys, "argv", ["check", "--commit", "a" * 40]), \
+                    patch.object(check, "preflight", side_effect=exc), patch("builtins.print") as out:
+                self.assertEqual(check.main(), 2)
+                self.assertEqual(json.loads(out.call_args.args[0]),
+                                 dict(stage="checkout", result="blocked", error=label))
+
+    def test_inventory_lock_and_complete_digest_path_pairs(self):
+        kit = check.kit
+        root = Path("cache")
+        pins = {"debs/a.deb": "f" * 64, "debs/b.deb": "2" * 64, "wheels/c.whl": "b" * 64}
+        rows = kit.sums(pins).splitlines(keepends=True)
+        first, second, third = rows
+
+        def inventory(folder, suffix):
+            return {Path(k).name: v for k, v in pins.items() if k.endswith("." + suffix)}
+
+        def verify(raw, expected=None):
+            lock = expected or sha256(raw).hexdigest()
+            with patch.object(kit, "inventory", side_effect=inventory), \
+                    patch.object(kit, "checked", side_effect=lambda p: p), \
+                    patch.object(kit, "digest", return_value=sha256(raw).hexdigest()), \
+                    patch.object(Path, "read_bytes", return_value=raw):
+                return kit.ingest_files(root, lock)
+
+        for raw in (b"".join(rows), b"".join(reversed(rows))):
+            self.assertEqual(verify(raw), {"SHA256SUMS": sha256(raw).hexdigest(), **pins})
+        with self.assertRaises(ValueError):
+            verify(b"".join(rows), sha256(b"".join(reversed(rows))).hexdigest())
+        for raw in (first + second, first + first + third, first + second + third + first,
+                    first[:64] + second[64:] + second[:64] + first[64:] + third):
+            with self.assertRaises(ValueError):
+                verify(raw)
