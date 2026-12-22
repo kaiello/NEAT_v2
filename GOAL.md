@@ -116,3 +116,10 @@ A measured value must be supported by the requested row. Verify the
 document of the entry as well as the destination of a link. Preserve
 ordinary requests for a verbatim caption or an original page without
 interpreting an image. See [R42-R45](docs/spec.md#card-6b-safety-and-navigation).
+
+## Card 6c
+
+Return all and only the evidence requested. Clarify a shared name or
+caption before showing sources. Keep the printed qualifications on each
+request and withhold unsupported details, even for an exact asset name.
+[Card 6c](docs/card6c.md) tracks the review gate and remaining evidence.
