@@ -18,7 +18,7 @@ A new dependency or production integration is outside this card.
 1. Freeze `tests/card6d_cases.py` and its explicit part truth. Check it
    against independent extraction with `python -B -m unittest -v tests.test_card6d_corpus`.
 2. Build `neat/plan.py` and `neat/evidence.py` behind the pinned search
-   boundary. Retrieve before routing. Keep at most 16 seed choices and up
+   boundary. Retrieve before routing. Keep at most eight seed choices and up
    to three requested targets. Authorize every graph path and recheck
    original bytes. Never infer a diagram's meaning.
 3. Exercise `python -B -m unittest -v tests.test_selector6d` offline.
