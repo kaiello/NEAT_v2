@@ -235,3 +235,21 @@ page and grant. Figure lookup never grants access to an arbitrary page,
 generates text, extracts a crop or interprets a graphic. These bounded
 English rules can miss legitimate phrasing. See the
 [navigation evaluation](acceptance.md#original-page-results).
+
+## Card 6d selection boundary
+
+Search authenticates the caller and pins the active head, then loads the
+authorized projection. A request plan carries the qualifiers for each
+target. Local recall scores bounded windows, individual captions and
+header-plus-row passages. Candidates keep their asset and part identity.
+A shortlist limits eligible roots. An explicit reference can expand only
+along recorded relationships. A selector must account for every target
+before a link is returned. The existing graph traversal, second source
+snapshot and final release check remain mandatory.
+
+The synthetic comparison runs in a separate operator tool. It assigns
+opaque IDs within one authorized candidate set. It permits only an
+enumerated disposition and IDs from that set. No credentials, source
+locators, graph commands or generated prose can travel back into Search.
+The model and hybrid share one proposal per question. Ranking and proposal
+validity never establish a grant.
