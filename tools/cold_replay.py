@@ -13,7 +13,7 @@ from uuid import uuid4
 from export_kit import verify
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTAINERFILE = "9fd616d36db9f43f8e4d69ca72846e30c7e20a95dcf861c8fa33714b776115d2"
+CONTAINERFILE = "cfbf5e065e7d1c565fe0683ee62d7e424c261da046a4a829e3c5546ec552450a"
 
 
 def run(cwd, *args, **settings):

@@ -12,7 +12,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).absolute().parents[1]
 OUT = ROOT / "out"
 LOCK = ROOT / "requirements-reader.txt"
-MODULES = ("__init__", "core", "discovery", "facets", "intent", "nlp", "query", "store", "connection", "graph", "handlers")
+MODULES = ("__init__", "core", "discovery", "facets", "intent", "nlp", "plan", "evidence",
+           "query", "store", "connection", "graph", "handlers")
 PACKAGES = {"boto3", "botocore", "jmespath", "neo4j", "python-dateutil",
             "pytz", "s3transfer", "six", "urllib3"}
 

@@ -26,9 +26,9 @@ archive = sys.argv[1]
 sys.path.insert(0, archive)
 import boto3
 import neo4j
-from neat import facets, handlers, intent, nlp
+from neat import evidence, facets, handlers, intent, nlp, plan
 
-for module in (boto3, neo4j, facets, handlers, intent, nlp):
+for module in (boto3, neo4j, evidence, facets, handlers, intent, nlp, plan):
     loader = module.__loader__
     if not isinstance(loader, zipimporter) or not os.path.samefile(loader.archive, archive):
         raise RuntimeError("module outside ZIP")
@@ -51,11 +51,13 @@ import json
 import re
 import sys
 
-from neat import core, facets, handlers, intent, nlp
+from neat import core, evidence, facets, handlers, intent, nlp, plan
 from neat.store import LocalStore
 
 if intent.__file__ != "/var/task/neat/intent.py":
     raise RuntimeError("unexpected intent module location")
+if evidence.__file__ != "/var/task/neat/evidence.py" or plan.__file__ != "/var/task/neat/plan.py":
+    raise RuntimeError("unexpected retrieval module location")
 
 for name in ("rank", "router", "demo", "local", "fixtures", "bench", "relay", "valve"):
     if find_spec("neat." + name) is not None:
@@ -154,11 +156,13 @@ from unittest.mock import patch, Mock
 
 import boto3
 import neo4j
-from neat import core, handlers, intent, nlp, rank
+from neat import core, evidence, handlers, intent, nlp, plan, rank
 from neat.store import LocalStore
 
 if intent.__file__ != "/var/task/neat/intent.py":
     raise RuntimeError("unexpected intent module location")
+if evidence.__file__ != "/var/task/neat/evidence.py" or plan.__file__ != "/var/task/neat/plan.py":
+    raise RuntimeError("unexpected retrieval module location")
 
 for name in ("router", "demo", "local", "fixtures", "bench", "relay", "valve", "extract"):
     if find_spec("neat." + name) is not None:
