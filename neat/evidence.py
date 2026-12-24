@@ -291,11 +291,12 @@ def _vote_windows(target: plan.Target, inv: nlp.Inventory, windows: list, score,
     return [best.get(k, original[k]) for k in ordered if k not in target.exclusions], votes
 
 
-def window_pool(question: str, assets: list[dict], score, expanded: bool = True) -> Pool:
+def window_pool(question: str, assets: list[dict], score, expanded: bool = True,
+                *, aliases: dict[str, str] | None = None) -> Pool:
     require(1 <= len(assets) <= 128)
     owners = set(re.findall(r"([a-z0-9-]+)['’]s\b", question.lower()))
     inv = nlp.Inventory(assets, owners)
-    targets = plan.parse(question, inv)
+    targets = plan.reviewed(question, inv, aliases)
     windows = list(islice(passages(assets), RERANK + 1))
     if not targets or len(windows) > RERANK:
         return Pool(targets, inv, (), bool(targets))
@@ -355,6 +356,9 @@ def _row_ids(demand: plan.Demand, asset: dict) -> tuple[str, ...]:
 
 def _support(demand: plan.Demand, end: dict) -> tuple[str, ...]:
     t, parts = demand.target, end["parts"]
+    if t.alias and (end["kind"] != "definition" or len(parts) != 1 or
+                    parts[0]["quote"] != f"{end['key']}: Also called {t.alias}."):
+        return ()
     kind = end["kind"]
     if set(t.modalities) - {kind} or (intent.CAPTION.search(t.text) and kind not in ("image", "figure")):
         return ()
@@ -443,15 +447,17 @@ def grounded(pool: Pool, semantic: bool) -> tuple[str, list, tuple[Witness, ...]
     if len(set(m.key for m in proofs)) != len(proofs):
         return refuse
     mode = "hybrid" if semantic else "lexical"
-    seeds = [(m.key, "reference" if m.demand.target.keys else mode) for m in proofs]
+    seeds = [(m.key, "reference" if m.demand.target.keys and not m.demand.target.alias else mode)
+             for m in proofs]
     return ("sources" if all(b == "reference" for _, b in seeds) else "candidates"), seeds, tuple(proofs)
 
 
-def recheck(question: str, assets: list[dict], pool: Pool, semantic: bool, decision: tuple) -> None:
+def recheck(question: str, assets: list[dict], pool: Pool, semantic: bool, decision: tuple,
+            *, aliases: dict[str, str] | None = None) -> None:
     """Reconstruct witnesses from the reopened projection without a second ranking call."""
     owners = set(re.findall(r"([a-z0-9-]+)['’]s\b", question.lower()))
     inv = nlp.Inventory(assets, owners)
     bank = set(passages(assets))
     require(all((c.key, c.part, c.passage) in bank for c in pool.choices))
-    fresh = Pool(plan.parse(question, inv), inv, pool.choices, pool.overflow)
+    fresh = Pool(plan.reviewed(question, inv, aliases), inv, pool.choices, pool.overflow)
     require(grounded(fresh, semantic) == decision)

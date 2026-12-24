@@ -28,6 +28,8 @@ class Runtime:
     previous: bool = False  # Evaluation injection only, never accepted from a request.
     selector: str = "v3"
     test_selector: Callable | None = None  # Python-only local evaluation, never an event field.
+    reviewer: str = ""  # Trusted offline configuration only.
+    semantic_revision: int | None = None
 
 
 @lru_cache(maxsize=1)
