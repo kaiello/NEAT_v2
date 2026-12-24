@@ -243,3 +243,41 @@ Expect 42 explicit Card 8A tests per mode in this native subset. Combine
 with the eight separately reported Linux OCR checks only when both have
 run against identical source. Verify discovery count and skipped tests
 manually. No package build or download is part of this command sequence.
+
+## Native Windows completion
+
+2026-12-24 UTC. The exact handoff commit
+a26443b031885e9f8c16ca8513045c2c5901e3bb passed all eleven native
+Windows CPython 3.12 / local Podman steps with the pinned Neo4j image
+and offline local E5. Source and fixture pins were unchanged.
+
+| Step | Normal | Optimized |
+| --- | --- | --- |
+| Card 8A targeted native subset | 42/42 | 42/42 |
+| Synthetic inventory CLI | 22/22 names; 19/19 pages; 18/18 crops; four expected fallbacks | Same |
+| Reader CLI, each lane | Three searches, 6/6 regions and reopens; five denied probes overall; revocation and rollback passed | Same |
+| Portable CLI | Two assets, two pages, three relations; 376-byte pointer; single-page read and validated retry passed | Same |
+| Prior Card 7A, 7B, 8 and lifecycle | 40/40 | 40/40 |
+| Full unchanged public discovery | 294/294, zero skips (703.06 s wall time) | Not run |
+
+All eleven executed steps exited zero. The targeted native subset excluded
+the eight POSIX OCR tests and the public NASA-original CLI lane; their
+separate Linux receipts at the tested source above stand. No claims of
+Windows OCRmyPDF ACL validation or native NASA reprocessing follow.
+All returned synthetic regions were verified from the original bytes.
+The original two Linux digest failures are preserved in the earlier receipt;
+the native replay passes without changing the frozen tests.
+
+This closes the native public engineering regression only. The independent
+acceptance gate is still open, the two public anchor pages were a bounded
+development rehearsal, the OpenMetadata transport and publication were
+simulated locally, and no new AWS deployment or packaging was performed.
+The default reader remains unchanged. Card 9 was not started.
+
+Future registry design review: maintain distinct source, logical document,
+immutable snapshot, processing run, extraction, atomic evidence and physical
+asset identities, plus a separate active release record. Native transport
+is not storage-specific. The promotion guard must compare the activation
+generation as well as the pinned package; an old attempt must remain
+stale after A-to-B-to-A rollback even if the active package ID matches.
+This is a future acceptance case, not a newly tested claim.
