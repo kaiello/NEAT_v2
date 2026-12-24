@@ -47,6 +47,10 @@ class Objects(LocalStore):
             self.cas(key, 0, value)
         require(self.read(key) == value)
 
+    def prepare_release(self, graph, index: dict, old: dict | None, head: dict) -> None:
+        from .release import prepare
+        prepare(self, graph, index, old, head)
+
     def snapshot(self, *keys: str) -> tuple[dict | None, ...]:
         """Observe related state at one SQLite statement boundary."""
         slots = ", ".join("?" for _ in keys)

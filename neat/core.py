@@ -315,6 +315,10 @@ def publish(store, scope, graph, event):
     head = dict(scope=scope, build=index["build"], edition=index["edition"],
                 generation=expected + 1, access=access)
     head["ticket"] = identify("ticket", head)
-    graph.prepare(index, head["ticket"], access["read"])
+    # A local release store can gate every ticket, including grant-only updates.
+    if hasattr(type(store), "prepare_release"):
+        store.prepare_release(graph, index, old, head)
+    else:
+        graph.prepare(index, head["ticket"], access["read"])
     require(store.cas(pk, expected, head))
     return {key: head[key] for key in ("build", "generation", "edition")}

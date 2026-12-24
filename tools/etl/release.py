@@ -75,8 +75,16 @@ def review(rt: handlers.Runtime, run: str, active: bool = False) -> dict:
                 plan=root["plan"]["sha256"], e5=info["e5"] is not None)
 
 
-def _predecessor(store: Objects, head: dict) -> portable.Ref:
-    """Verify the outgoing release before recording it as a rollback target."""
+def _validate_head(head: dict) -> None:
+    core.shape(head, "scope build edition generation access ticket")
+    require(type(head["generation"]) is int and head["generation"] > 0)
+    require(head["scope"] == SCOPE and core.grants(head["access"]) == head["access"])
+    require(head["ticket"] == core.identify("ticket", {k: v for k, v in head.items() if k != "ticket"}))
+
+
+def _active(store: Objects, head: dict) -> tuple[portable.Ref, dict]:
+    """Reopen the approved release for a grant update or rollback checkpoint."""
+    _validate_head(head)
     record = store.read("REGISTRY#" + head["build"])
     core.shape(record, "generation ref")
     require(type(record["generation"]) is int and record["generation"] == 1)
@@ -84,9 +92,32 @@ def _predecessor(store: Objects, head: dict) -> portable.Ref:
     info = _open(store, root["plan"])
     require(root["build"] == head["build"] and info["edition"] == head["edition"]
             and info["scope"] == head["scope"] and info["expected"] < head["generation"])
-    previous, _ = _build(store, info["run"], None)
+    previous, verified = _build(store, info["run"], None)
     require(previous == record["ref"])
-    return previous
+    return previous, verified
+
+
+def prepare(store: Objects, backend, index: dict, old: dict | None, head: dict) -> None:
+    """One readiness gate for approved builds and direct same-build grant changes."""
+    if isinstance(backend, Checked):
+        candidate = backend
+        require(candidate.old == old)
+    else:
+        require(old and head["build"] == old["build"])
+        _, root = _active(store, old)
+        candidate = Checked(backend, old, root)
+    require(head["scope"] == SCOPE and candidate.root["build"] == head["build"])
+    info = _open(store, candidate.root["plan"])
+    native = info["e5"] is not None and isinstance(candidate.graph, NeoGraph)
+    require(candidate.encoder is None or native)
+    require(store.read("HEAD#" + SCOPE) == old)
+    candidate.prepare(index, head["ticket"], head["access"]["read"])
+    if native:
+        from .hybrid import bench
+
+        rt = runtime(store, candidate.graph)
+        bench.prepare(rt, info["run"], candidate.root, head, old, candidate.encoder)
+    require(store.read("HEAD#" + SCOPE) == old)
 
 
 def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False,
@@ -99,10 +130,7 @@ def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollba
     old = rt.store.read("HEAD#" + SCOPE)
     require(expected == (old["generation"] if old else 0))
     if old:
-        core.shape(old, "scope build edition generation access ticket")
-        require(type(old["generation"]) is int and old["generation"] > 0)
-        require(old["scope"] == SCOPE and core.grants(old["access"]) == old["access"])
-        require(old["ticket"] == core.identify("ticket", {k: v for k, v in old.items() if k != "ticket"}))
+        _validate_head(old)
     # Check the publication request against metadata before opening originals.
     root = portable._json(rt.store, seal, portable.ROOT_LIMIT)
     info = _open(rt.store, root["plan"])
@@ -116,25 +144,11 @@ def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollba
     require(verified == seal)
     event = dict(build=root["build"], expected=expected)
     if old:
-        previous = _predecessor(rt.store, old)
+        previous, _ = _active(rt.store, old)
         require(rt.store.read("HEAD#" + SCOPE) == old)
         rt.store.checkpoint("PRIOR#" + old["build"], previous)
     else:
         event["access"] = dict(read=["reader", "limited"], source=["reader"])
 
-    # Only the E5-enabled Neo4j integration has native indexes. The local
-    # graph double and lexical-only releases do not claim native readiness.
-    native = info["e5"] is not None and isinstance(rt.graph, NeoGraph)
-    require(encoder is None or native)
-
-    def prepare(index: dict, ticket: str, readers: list[str]) -> None:
-        from .hybrid import bench
-
-        access = core.grants(old["access"] if old else event["access"])
-        require(access["read"] == readers and index["build"] == root["build"])
-        head = dict(scope=SCOPE, build=index["build"], edition=index["edition"], ticket=ticket,
-                    generation=expected+1, access=access)
-        bench.prepare(rt, run, root, head, old, encoder)
-
-    checked = Checked(rt.graph, prepare if native else None)
-    return handlers.index(event, None, runtime=replace(rt, graph=checked))
+    candidate = Checked(rt.graph, old, root, encoder)
+    return handlers.index(event, None, runtime=replace(rt, graph=candidate))

@@ -1,5 +1,5 @@
 """R04/R07/R11. Local graph double and pre-activation path checks."""
-from collections.abc import Callable
+from dataclasses import dataclass
 
 from neat import core, graph, handlers, query
 from neat.store import LocalStore
@@ -45,13 +45,14 @@ class LocalGraph:
         return graph._walk(self, pin, graph._grant(ticket, subject), key)
 
 
+@dataclass(frozen=True)
 class Checked:
     """Read every staged path before core.publish can switch the active head."""
 
-    def __init__(self, backend: LocalGraph | graph.NeoGraph,
-                 before_activation: Callable[[dict, str, list[str]], None] | None = None):
-        self.graph = backend
-        self.before_activation = before_activation
+    graph: LocalGraph | graph.NeoGraph
+    old: dict | None
+    root: dict
+    encoder: object | None = None
 
     def prepare(self, index: dict, ticket: str, readers: list[str]) -> None:
         self.graph.prepare(index, ticket, readers)
@@ -61,5 +62,3 @@ class Checked:
             subject = "reader" if "reader" in readers else readers[0]
             for asset in index["assets"]:
                 query.authorized_path(rt, head, subject, index, asset["key"])
-        if self.before_activation:
-            self.before_activation(index, ticket, readers)

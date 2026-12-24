@@ -111,6 +111,68 @@ class Activation(unittest.TestCase):
                 again.verify()
             self.assertEqual(ask(rt, "T7")["status"], "withheld")
 
+    def test_retain_reader_on_grant_update(self):
+        store = etl.Objects(self.enterContext(TemporaryDirectory()))
+        rt = release.runtime(store, self.graph)
+        sealed = _ingest(store, "rights", "r1", 0, 2, True)
+        release.publish(rt, "rights", sealed["sha256"], 0)
+        pk = "HEAD#bench"
+        old = store.read(pk)
+        previous = bench.stage(rt, "rights")
+        link = ask(rt, "T7")["evidence"][0]["link"]
+        event = dict(build=old["build"], expected=1, access=dict(read=["reader"], source=["reader"]))
+        events = []
+        eligible, cas = native.Native._eligible, store.cas
+
+        def checked(engine, tx, who):
+            eligible(engine, tx, who)
+            events.append(("verified", engine.head["ticket"]))
+
+        def switch(key, expected, state):
+            if key == pk:
+                events.append(("activate", state["ticket"]))
+            return cas(key, expected, state)
+
+        with patch.object(store, "cas", side_effect=switch):
+            with patch.object(native.Native, "_eligible", side_effect=ValueError), self.assertRaises(ValueError):
+                handlers.index(event, None, runtime=rt)
+            self.assertEqual(events, [])
+            self.assertEqual(store.read(pk), old)
+            self.assertEqual(previous.verify()["passages"], 17)
+            self.assertEqual(open_source(rt, link)["statusCode"], 200)
+            with patch.object(native.Native, "_eligible", checked):
+                handlers.index(event, None, runtime=rt)
+        head = store.read(pk)
+        self.assertEqual(events, [("verified", head["ticket"]), ("activate", head["ticket"])])
+        self.assertEqual(head["generation"], 2)
+        self.assertEqual(head["access"], event["access"])
+        self.assertNotEqual(head["ticket"], old["ticket"])
+        self.assertEqual(open_source(rt, link)["statusCode"], 404)
+        with self.assertRaises(ValueError):
+            previous.verify()
+
+        def reader(who, generation, denied):
+            with patch.object(native.Native, "_write", side_effect=AssertionError("read path write")):
+                active = bench.stage(rt, "rights", operator=who)
+                self.assertEqual(active.verify()["online"], ["fulltext", "vector"])
+                pins = dict(edition="r1", generation=generation)
+                found = bench.retrieve(rt, active, who, "T7", **pins)
+                current = found["evidence"][0]["link"]
+                self.assertEqual(b64decode(open_source(rt, current, who=who)["body"]),
+                                 etl._fixture("r1")["atlas"][0])
+                self.assertEqual(ask(rt, "T7", who=denied), dict(status="withheld"))
+                self.assertEqual(open_source(rt, current, who=denied)["statusCode"], 404)
+                with self.assertRaises(ValueError):
+                    active.compare(denied, "T7", **pins)
+                return current
+
+        second = reader("reader", 2, "limited")
+        with self.assertRaises(ValueError):
+            handlers.index(event, None, runtime=rt)
+        handlers.index(dict(event, expected=2, access=dict(read=["next"], source=["next"])), None, runtime=rt)
+        reader("next", 3, "reader")
+        self.assertEqual(open_source(rt, second)["statusCode"], 404)
+
     def test_ordinary_table_without_cell_annotations(self):
         from neat.fixtures import _draw
 

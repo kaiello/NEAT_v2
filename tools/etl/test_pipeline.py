@@ -161,6 +161,31 @@ class Slice(unittest.TestCase):
                 cas.assert_not_called()
                 index.assert_not_called()
 
+    def test_grants_require_the_current_approved_release(self):
+        first = self.build()
+        build = core.decode(self.store.get(first))["build"]
+        rights = dict(read=["reader"], source=["reader"])
+        with self.assertRaises(ValueError):
+            handlers.index(dict(expected=0, build=build, access=rights), None, runtime=self.rt)
+        self.assertIsNone(self.store.read("HEAD#bench"))
+        release.publish(self.rt, "first", first["sha256"], 0)
+        active = self.store.read("HEAD#bench")
+        second = core.decode(self.store.get(self.build("next", "r2", 1)))["build"]
+        with self.assertRaises(ValueError):
+            handlers.index(dict(expected=1, build=second), None, runtime=self.rt)
+        event = dict(expected=1, build=build, access=rights)
+        read = self.store.read
+        with (patch.object(self.store, "read", side_effect=lambda k: None if k == "REGISTRY#" + build else read(k)),
+              patch.object(self.rt.graph, "prepare") as prepare, self.assertRaises(ValueError)):
+            handlers.index(event, None, runtime=self.rt)
+        prepare.assert_not_called()
+        with patch.object(self.rt.graph, "resolve", return_value=[]), self.assertRaises(ValueError):
+            handlers.index(event, None, runtime=self.rt)
+        self.assertEqual(self.store.read("HEAD#bench"), active)
+        handlers.index(event, None, runtime=self.rt)
+        self.assertEqual(ask(self.rt, "T7", who="limited"), dict(status="withheld"))
+        self.assertEqual(ask(self.rt, "T7")["status"], "verified")
+
     def test_graph_failure_rollback_and_revocation(self):
         a = self.build()
         with self.assertRaises(ValueError):
