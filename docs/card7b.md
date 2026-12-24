@@ -48,3 +48,13 @@ all negatives withheld and revocation checked in the opt-in path. A safety
 failure stops progression. Incomplete recall keeps readiness open.
 All examples are visible. Do not change old assertions or inspect a
 private pack. The legacy raster pin errors and native checks remain open.
+
+### R57 · Leading document frames
+
+The first development run recalled every required seed, but one ordered
+request produced an empty result. The planner treated a navigation verb
+following a leading document phrase as an evidence qualifier. Add separate
+controls on the greenhouse fixture before normalizing the verb position.
+Bind the frame to every clause first. Then strip the recognized leading
+frame for verb parsing only. Preserve qualifiers, reject a different
+document and withhold the entire result if any clause lacks support.

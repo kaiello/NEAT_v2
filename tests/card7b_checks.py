@@ -209,3 +209,11 @@ class EvidenceFirst(unittest.TestCase):
                      "What is visible on G27A?", "Open G27A and the", "Open G27A and T32 in the folio"):
             with self.subTest(question=text):
                 self.assertEqual(ask(self.rt, text), {"status": "abstained"})
+
+    def test_framed_navigation_retains_order_and_all_modifiers(self):
+        items = "brass spout and ceramic spout"
+        for command in ("fetch", "please return", "could you retrieve"):
+            request = f"Within the nursery, {command} {items}"
+            self.assertEqual(ask(self.rt, request)["candidates"], ["brass spout", "ceramic spout"])
+            for old, new in (("nursery", "almanac"), ("brass", "blue brass"), ("ceramic", "copper")):
+                self.assertEqual(ask(self.rt, request.replace(old, new)), {"status": "abstained"})
