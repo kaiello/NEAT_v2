@@ -82,6 +82,8 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
         wanted = wanted[1:]
     if not wanted:
         return ()
+    plural = visual and re.search(r"\b(?:pages|captions)\b", t.text)
+    matches = []
     for p in asset["parts"]:
         line = p["quote"].partition(":")[2] if visual else p["quote"]
         if not visual and asset["kind"] == "definition":
@@ -106,8 +108,20 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
                     del words[i:i+2]
                     break
         if any(tuple(words[i:i+len(wanted)]) == wanted for i in range(len(words))):
-            return (p["id"],)
-    return ()
+            matches.append(p["id"])
+            if not plural:
+                break
+    return tuple(matches)
+
+
+def _whole_object(asset: dict, text: str) -> bool:
+    """Only an explicit request for the entire named view can include unmatched pages."""
+    match = re.fullmatch(r"(?:all|both|two) (?:original |printed )?(?:pages|captions) "
+                         r"(?:for|of) (?:the )?(.+) ([a-z]+)", intent.NAV_VERB.sub("", text))
+    if not match or nlp.MODES.get(match[2]) != asset["kind"]:
+        return False
+    title = asset["parts"][0]["quote"].partition(":")[2]
+    return _words(match[1]) == _words(title)
 
 
 def _roles(t: plan.Target) -> tuple[plan.Target, str] | None:
@@ -194,8 +208,11 @@ def _witness(asset: dict, d: plan.Demand, terminal: dict, dest: str) -> Pick | N
         captions = _captions(asset, d)
         if not captions:
             return None
-        if not detail or d.pair or re.search(r"\b(?:pages|captions)\b", t.text):
+        # A page satisfying the description does not prove its siblings.
+        if not detail or _whole_object(asset, t.text):
             proof = captions
+        elif d.pair and len(proof) != 2:
+            return None
     return Pick(key, proof, d.redirect, detail, dest)
 
 
@@ -289,6 +306,10 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
                 return nlp.EMPTY
             return "ambiguous", sorted(p.key for p in matches)
         picks.extend(matches)
+    # The parser shares a type across bare list members, never a content
+    # condition. Decline coordinated detail until each member can bind it.
+    if len(picks) > 1 and any(p.detail for p in picks):
+        return nlp.EMPTY
     if len(set(p.key for p in picks)) != len(picks):
         return nlp.EMPTY
     # Count only the owners needing proof, after discovery and competition.

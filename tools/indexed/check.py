@@ -109,7 +109,10 @@ def main():
     with cli.launcher(parser.parse_args().standalone) as graph, TemporaryDirectory() as folder:
         reports = run(graph, folder)
     print(core.canonical(reports).decode())
-    return int(any(reports[k]["misses"] for k in ("indexed", "documents", "qualified", "review", "book_review", "guards")))
+    groups = ("indexed", "documents", "qualified", "review", "book_review", "guards")
+    # The guard pairs require the correctly labelled opener for each late match.
+    return int(any(reports[k]["misses"] for k in groups)
+               or reports["guards"]["context"] != sum(len(case.context) for case in GUARDS))
 
 
 if __name__ == "__main__":
