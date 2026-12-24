@@ -126,4 +126,4 @@ python -B tools/evaluate8.py --model-dir "$NEAT_MODEL_DIR"
 python -B tools/evaluate6d.py
 ```
 
-All 40 targeted checks passed on the cloud Linux graph adapter. Full native Windows/Podman review remains a separate check. The independent final gate is not part of Card 8.
+All 40 targeted checks passed on the cloud Linux graph adapter. Native Windows/Podman replay at 95b3d2c subsequently passed 40/40 in each mode, all three public evaluators and 294/294 full public discovery with zero skips. See the [native completion receipt](https://github.com/kaiello/NEAT_v2/blob/research/card8-governed-aliases/docs/card8-acceptance.md#native-windows-completion). The independent final gate remains unpassed and is not part of this development checkpoint.
