@@ -5,6 +5,10 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
+**Card 6d snapshot** · [Research and handoff status](docs/research-index.md) ·
+[Test suites and commands](docs/test-index.md). The independent gate failed.
+The notes below describe earlier revisions.
+
 **[Card 6b draft](docs/acceptance.md#card-6b-review-results)**. The reader
 checks a measurement against one table row and distinguishes the entry's
 document from a linked figure's document. Both search modes correctly
