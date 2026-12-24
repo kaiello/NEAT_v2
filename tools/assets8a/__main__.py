@@ -96,9 +96,12 @@ def _comparison(args) -> tuple[dict, int]:
     for edition, synthetic_count in (("r1", 9), ("r2", 10)):
         if args.command == "synthetic":
             from tests.card8a_fixture import fixture, gold
+            from tools.cloud_evidence import observe
             pages = list(range(1, synthetic_count+1))
-            rows[edition] = measure(fixture(edition), "pavilion", edition, "manual", pages,
+            raw = fixture(edition)
+            rows[edition] = measure(raw, "pavilion", edition, "manual", pages,
                                     gold(edition), page_count=synthetic_count)
+            rows[edition]["input"] = observe("pavilion/manual", edition, raw)
         else:
             from tests.card8a_public import PUBLIC
             item = PUBLIC[edition]

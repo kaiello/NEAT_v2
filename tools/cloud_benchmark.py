@@ -16,6 +16,7 @@ def measure(report: dict) -> None:
     from neat.connection import local_graph
     from neat.local_client import request
     from neat.store import LocalStore
+    from tools.cloud_evidence import STAGE, observe
 
     event = dict(request("reader"), httpMethod="POST", body=json.dumps({"question": "Show B23(J)"}))
     report["stage"] = "graph"
@@ -34,7 +35,9 @@ def measure(report: dict) -> None:
 
         # Verify all responses after timing, including both full Source reads per request.
         report["stage"] = "readback"
-        index, _ = core.load(rt.store, rt.scope, build)
+        index, raw = core.load(rt.store, rt.scope, build)
+        item = observe(index["scope"], index["edition"], raw)
+        demo.check(index["source"]["sha256"] == item["sha256"])
         reads = 0
         for _, _, response in calls:
             demo.check(response["statusCode"] == 200)
@@ -49,7 +52,8 @@ def measure(report: dict) -> None:
         report["stage"] = "cleanup"
 
     warm = sorted((end - start) // 1000 for start, end, _ in calls[1:])
-    report.update(stage="done", passed=True, readbacks=reads, warm_n=len(warm),
+    report.update(stage="done", passed=item == STAGE, input=item, matches_pin=item == STAGE,
+                  readbacks=reads, warm_n=len(warm),
                   cold_us=(calls[0][1] - calls[0][0]) // 1000,
                   warm_p50_us=int(median(warm)), warm_p95_us=warm[ceil(0.95 * len(warm)) - 1],
                   warm_searches_per_second=round(len(warm) * 1e9 / (calls[-1][1] - calls[1][0]), 2),
@@ -67,3 +71,4 @@ if __name__ == "__main__":
             raise SystemExit(2) from None
         finally:
             print(json.dumps(report, sort_keys=True), file=output)
+    raise SystemExit(0 if report["passed"] else 1)

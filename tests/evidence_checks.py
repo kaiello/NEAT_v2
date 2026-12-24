@@ -2,7 +2,7 @@
 from hashlib import sha256
 import unittest
 
-from tools.verify import aggregate
+from tools.cloud_evidence import aggregate, benchmark_mismatch, observe
 
 
 def pavilion(edition):
@@ -11,7 +11,6 @@ def pavilion(edition):
 
 class Evidence(unittest.TestCase):
     def test_observed_input(self):
-        from tools.cloud_evidence import observe
         raw = b"%PDF-synthetic\n%%EOF"
         self.assertEqual(observe("pavilion/manual", "r1", raw),
                          dict(pavilion("r1"), size=len(raw), sha256=sha256(raw).hexdigest()))
@@ -26,7 +25,6 @@ class Evidence(unittest.TestCase):
                    process_peak_rss_kib=1000, readbacks=42)
         self.assertEqual(aggregate("benchmark", row)["input"], source)
         for change in (dict(size=23113), dict(sha256="f" * 64)):
-            from tools.cloud_evidence import benchmark_mismatch
             bad = dict(row, input=dict(source, **change))
             with self.assertRaises(ValueError):
                 aggregate("benchmark", bad)
@@ -76,6 +74,12 @@ class Evidence(unittest.TestCase):
         self.assertEqual(aggregate("reader-O", row), row)
         with self.assertRaises(ValueError):
             aggregate("reader", dict(row, rollback=1))
+        history = [dict(generation=n, edition=e, pages=p, labels=["B-1", "B-2"])
+                   for n, e, p in ((1, "r1", [3, 4]), (2, "r2", [4, 5]), (3, "r1", [3, 4]))]
+        verified = dict(SEE_ALSO=2, REFERENCES=3, B16A=1, B16B=1, B16C=1, T4=2, I4=1, marker=1)
+        smoke = dict(status="passed", stale_links_withheld=2, graph_off_abstained=2,
+                     history=history, verified=verified)
+        self.assertEqual(aggregate("smoke", smoke), dict(generations=3, stale_links_withheld=2))
+        history[0]["generation"] = True
         with self.assertRaises(ValueError):
-            aggregate("smoke", dict(status="passed", stale_links_withheld=2, graph_off_abstained=False,
-                                    history=[dict(pages=p) for p in ([3, 4], [4, 5], [3, 4])]))
+            aggregate("smoke", smoke)
