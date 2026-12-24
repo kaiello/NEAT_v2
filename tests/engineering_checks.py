@@ -210,9 +210,10 @@ class Trace(unittest.TestCase):
         parent, = eng.git_files("rev-parse", "HEAD^")
         self.data["result"]["CorrectedCI"]["commit"] = parent
         self.reject()
-        for key in CORRECTED:
-            self.data["result"][key]["commit"] = FIRST_CLOUD
-        self.reject()
+        for old in (FIRST_CLOUD, "43fccfddda24dbb6ca6ff89092d30ddb1fd3ecbd"):
+            for key in CORRECTED:
+                self.data["result"][key]["commit"] = old
+            self.reject()
 
     def test_built_prerequisite_cannot_hide_an_unmet_gate_or_dependency(self):
         for field, value in (("gates", "Handoff"), ("needs", "Pending")):
