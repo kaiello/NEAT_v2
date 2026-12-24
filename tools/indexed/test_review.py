@@ -81,7 +81,7 @@ class Review(unittest.TestCase):
                                 ["X7", "drive gear"]), ("abstained", []))
         status, picks = select("Open both photos Y8 and X7", items, ["X7", "Y8"])
         self.assertEqual((status, [p.key for p in picks]), ("sources", ["Y8", "X7"]))
-        for q in ("Find images X7 and J8", "Find table J8 and image X7 and J9",
+        for q in ("Open both photos Y8 and table J8", "Find images X7 and J8", "Find table J8 and image X7 and J9",
                   "Show image X7 and image J8", "Show image Y8 and table J8 on page 2"):
             self.assertEqual(select(q, items, ["X7", "Y8", "J8"]), ("abstained", []))
 

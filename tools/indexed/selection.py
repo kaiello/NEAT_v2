@@ -73,6 +73,7 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
         return ()
     # Reject relations the demand parser would remove as framing.
     request = re.sub(r"\b(upstream|downstream) of\b", r"\1", t.text)
+    request = re.sub(r"\b(?:pages?|captions?) of\b", " ", request)
     if (re.search(r"\b(?:in|at|by|from|of|within|into)\b", request)
             or visual and re.search(r"\bto\b", request)):
         return ()
@@ -246,6 +247,8 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
         family = sorted(k for k in inv.prefix[prefix] if not typed or inv.by_key[k]["kind"] == typed[1])
         return ("ambiguous", family) if 2 <= len(family) <= nlp.LIMIT and set(family) <= allowed else nlp.EMPTY
     subject = intent.NAV_VERB.sub("", text).removeprefix("the ")
+    if subject not in inv.by_lower and subject not in inv.families:
+        subject = nlp.singular(subject)
     if subject in inv.families and subject not in inv.by_lower:
         siblings = inv.families[subject].values()
         family = sorted(a["key"] for a in siblings)
@@ -264,13 +267,19 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
             len({(t.frames, t.sources, t.destinations) for t in targets}) != 1)):
         return nlp.EMPTY
     picks, shared = [], ()
-    for t in targets:
+    for i, t in enumerate(targets):
         if len(targets) > 1:
             if intent.PAGE.search(t.text) or nlp.REDIRECT.search(t.text):
                 return nlp.EMPTY
             if t.modalities:
                 shared = t.modalities
-            elif shared and t.identifiers:
+                if not i and len(targets) == 2:
+                    both = re.search(r"\bboth ([a-z]+s)\b", t.text)
+                    if both and both[1] in nlp.MODES:
+                        if targets[1].modalities and targets[1].modalities != shared:
+                            return nlp.EMPTY
+                        t = replace(t, text=t.text[:both.start()] + t.text[both.start(1):])
+            elif shared:
                 t = replace(t, modalities=shared)
         matches = _matches(t, inv, owners)
         if not 1 <= len(matches) <= nlp.LIMIT or any(p.key not in allowed for p in matches):
