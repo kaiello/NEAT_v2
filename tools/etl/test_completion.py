@@ -1,5 +1,6 @@
 """R04. Interrupt ordinary SQLite finalization through the CLI and retry."""
 from contextlib import closing, redirect_stdout
+from functools import partial
 from io import StringIO
 import json
 from pathlib import Path
@@ -45,6 +46,31 @@ class Completion(unittest.TestCase):
         self.assertEqual(self.store.read("REGISTRY#" + root["build"]), dict(generation=1, ref=seal))
         self.assertEqual(result["sha256"], seal["sha256"])
         self.assertEqual(self.invoke()["sha256"], result["sha256"])
+        self.assertIsNone(self.store.read("HEAD#bench"))
+
+    def test_concurrent_winner_during_completion_read(self):
+        # Stage the actual CLI artifacts, then let a second connection finish.
+        with patch.object(etl.Objects, "complete", side_effect=sqlite3.OperationalError) as pending:
+            self.assertEqual(self.invoke(1)["status"], "blocked")
+        run, build, seal = pending.call_args.args
+        refs = core.decode(self.store.get(seal))["shards"]
+        winner = etl.Objects.existing(self.store.path.parent)
+        commits = []
+
+        class Interleave(sqlite3.Connection):
+            def execute(db, sql, parameters=()):
+                result = super().execute(sql, parameters)
+                # The empty SELECT has finished. A second statement would see the new pair.
+                if "SEAL#" + run in parameters and not commits:
+                    commits.append(run)
+                    winner.complete(run, build, seal)
+                return result
+
+        connect = partial(sqlite3.connect, factory=Interleave)
+        with patch.object(sqlite3, "connect", connect):
+            self.assertEqual(etl.assemble(self.store, run, refs), seal)
+        self.assertEqual(commits, [run])
+        self.assertEqual(self.invoke()["sha256"], seal["sha256"])
         self.assertIsNone(self.store.read("HEAD#bench"))
 
     def test_damaged_completion_is_never_repaired(self):

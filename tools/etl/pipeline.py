@@ -9,7 +9,7 @@ from typing import TypedDict
 
 from neat import core, nlp
 from neat.core import canonical, require
-from neat.store import LocalStore, _change, _check_size, _key
+from neat.store import LocalStore, _change, _check_size, _decode, _key
 from tools.assets8a import catalog, contract, portable
 from tools.assets8a.portable import Ref
 from . import embeddings, registry
@@ -47,6 +47,14 @@ class Objects(LocalStore):
             self.cas(key, 0, value)
         require(self.read(key) == value)
 
+    def snapshot(self, *keys: str) -> tuple[dict | None, ...]:
+        """Observe related state at one SQLite statement boundary."""
+        slots = ", ".join("?" for _ in keys)
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute(f"SELECT pk, generation, payload FROM state WHERE pk IN ({slots})", keys)
+            states = {key: _decode(str(generation), data) for key, generation, data in rows}
+        return tuple(states.get(key) for key in keys)
+
     def complete(self, run: str, build: str, seal: Ref) -> None:
         """Commit both lookup keys or neither. Never fill in a damaged pair."""
         keys = ("SEAL#" + run, "REGISTRY#" + build)
@@ -83,11 +91,11 @@ def _fixture(edition: str) -> dict:
 
 def _completion(store: Objects, run: str, build: str) -> dict | None:
     """Refuse inconsistent state before planning retries as well as at finalization."""
-    state = store.read("SEAL#" + run)
-    require(state == store.read("REGISTRY#" + build))
+    state, record, head, prior = store.snapshot(
+        "SEAL#" + run, "REGISTRY#" + build, "HEAD#" + SCOPE, "PRIOR#" + build)
+    require(state == record)
     if state is None:
-        head = store.read("HEAD#" + SCOPE)
-        require((head is None or head["build"] != build) and store.read("PRIOR#" + build) is None)
+        require((head is None or head["build"] != build) and prior is None)
     return state
 
 
@@ -123,9 +131,9 @@ def _object(store: Objects, key: str, raw: bytes, write: bool, version: str | No
 
 def plan(store: Objects, run: str, edition: str, expected: int, e5: bool = False) -> Ref:
     require(core.matches(core.SLUG, run))
-    prior = store.read("PLAN#" + run)
+    prior, seal = store.snapshot("PLAN#" + run, "SEAL#" + run)
     if prior is None:
-        require(store.read("SEAL#" + run) is None)
+        require(seal is None)
         if e5 is True:
             embeddings.runtime()  # Prepare before the fixture imports Docling.
     ref = _pin(store, run, edition, expected, e5, write=prior is None)
@@ -219,10 +227,10 @@ def worker(event: Task, context, *, store: Objects) -> Ref:
         require(event["parent"] == parent)
         lines = _lines(part["pages"][0])
     slot = _slot(event)
-    state = store.read(slot)
+    state, seal = store.snapshot(slot, "SEAL#" + info["run"])
     if state and state["ref"]:
         return _read(store, event)[0]
-    require(store.read("SEAL#" + info["run"]) is None)
+    require(seal is None)
     generation = state["generation"] if state else 0
     try:
         doc = core._manifest(store, SCOPE, info["manifest"])
@@ -405,7 +413,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     seal = _object(store, f"etl/{run}/release.json", raw, write)
     if write:
         store.complete(run, build, seal)
-    require(sealed(store, run) == seal and store.read("REGISTRY#" + build) == dict(generation=1, ref=seal))
+    require(_completion(store, run, build) == dict(generation=1, ref=seal))
     return seal, root
 
 
