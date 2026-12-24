@@ -189,3 +189,11 @@ class Portable(unittest.TestCase):
         writes = list(self.store.objects)[before:]
         self.assertEqual(len(writes), 1)
         self.assertTrue(writes[0][0].endswith("/pages/0001.json"))
+
+    def test_observation_in_a_partial_window_is_stable_but_withheld(self):
+        window = inventory(self.raw, "pavilion", "r1", "manual", "v1", pages=[2])
+        pointer = portable.export(self.store, window, self.source)
+        only, = self.load(pointer)["assets"]
+        self.assertEqual(only["id"], self.manifest["assets"][1]["id"])
+        self.assertEqual((only["status"], only["reason"]), ("unresolved", "missing_predecessor"))
+        self.assertTrue(only["box"])
