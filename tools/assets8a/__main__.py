@@ -93,10 +93,12 @@ def _comparison(args) -> tuple[dict, int]:
     from .metrics import measure, score
     from time import perf_counter
     rows, inputs = {}, []
-    for edition in ("r1", "r2"):
+    for edition, synthetic_count in (("r1", 9), ("r2", 10)):
         if args.command == "synthetic":
             from tests.card8a_fixture import fixture, gold
-            rows[edition] = measure(fixture(edition), "pavilion", edition, "manual", None, gold(edition))
+            pages = list(range(1, synthetic_count+1))
+            rows[edition] = measure(fixture(edition), "pavilion", edition, "manual", pages,
+                                    gold(edition), page_count=synthetic_count)
         else:
             from tests.card8a_public import PUBLIC
             item = PUBLIC[edition]
@@ -104,16 +106,14 @@ def _comparison(args) -> tuple[dict, int]:
             digest = sha256(raw).hexdigest()
             require(len(raw) == item["size"] and digest == item["sha256"])
             start = perf_counter()
-            m = inventory(raw, "public", edition, "handbook", digest, item["pages"])
+            m = inventory(raw, "public", edition, "handbook", digest, item["pages"].copy())
             elapsed = round((perf_counter()-start)*1000)
             require(m["page_count"] == item["page_count"])
-            rows[edition] = dict(score(raw, m, item["gold"]), inventory_ms=elapsed)
+            rows[edition] = dict(score(raw, m, item["gold"], pages=item["pages"],
+                                       page_count=item["page_count"]), inventory_ms=elapsed)
             if args.graph:
                 inputs.append((raw, m, sha256(core.canonical(m)).hexdigest()))
-    complete = all(row["caption"] == row["label"] == row["expected"] == row["matched"]
-                   == row["discovered"] and row["verified_crops"] == row["localizable"]
-                   and row["continuations"] == row["expected_continuations"]
-                   and not row["wrong_boxes"] for row in rows.values())
+    complete = all(row["complete"] is True for row in rows.values())
     report = dict(editions=rows, complete=complete)
     if inputs and complete:
         from .projection import rehearse
