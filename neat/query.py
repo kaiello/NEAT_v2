@@ -124,6 +124,7 @@ def lookup(rt, subject, body, *, trace=None):
         require(current(rt, subject) == head)
         if rt.semantic_revision is not None:
             require(semantic.active(rt, head, index) == aliases)
+            require(current(rt, subject) == head)
 
     def scoped_ranker(term, quotes):
         check_grants()
