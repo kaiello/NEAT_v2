@@ -6,7 +6,7 @@ from neat import core, handlers, query
 from neat.core import require
 from neat.local_client import ask, open_source
 from .graph import Checked, LocalGraph
-from .pipeline import Objects, SCOPE, _build, _open
+from .pipeline import Objects, SCOPE, _build, _open, sealed
 
 
 def runtime(store: Objects, graph=None) -> handlers.Runtime:
@@ -45,11 +45,17 @@ def review(rt: handlers.Runtime, run: str, active: bool = False) -> dict:
 
 
 def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False) -> dict:
-    seal, root = _build(rt.store, run, None, replay=True)
-    require(approved == seal["sha256"] and type(expected) is int)
-    info = _open(rt.store, root["plan"])
+    require(type(expected) is int and type(rollback) is bool and core.matches(core.SLUG, run))
+    require(rt.scope == SCOPE and approved == sealed(rt.store, run)["sha256"])
     old = rt.store.read("HEAD#" + SCOPE)
     require(expected == (old["generation"] if old else 0))
+    if old:
+        core.shape(old, "scope build edition generation access ticket")
+        require(old["scope"] == SCOPE and core.grants(old["access"]) == old["access"])
+        require(old["ticket"] == core.identify("ticket", {k: v for k, v in old.items() if k != "ticket"}))
+    seal, root = _build(rt.store, run, None, replay=True)
+    require(approved == seal["sha256"])
+    info = _open(rt.store, root["plan"])
     if rollback:
         require(old and old["build"] != root["build"] and rt.store.read("PRIOR#" + root["build"])
                 == dict(generation=1, ref=seal))

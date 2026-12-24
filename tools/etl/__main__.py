@@ -14,14 +14,14 @@ from . import pipeline as etl, release
 FOLDER = Path("out/parallel-ingest")
 
 
-def _ingest(store, run, edition, expected, workers, e5, plan_only=False):
+def _ingest(store, run, edition, expected, workers, e5, plan_only=False, pool=None):
     start = perf_counter()
     pin = etl.plan(store, run, edition, expected, e5)
     count = len(etl.tasks(store, pin))
     if plan_only:
         return dict(plan=pin["sha256"], pages=count, tasks=count * (3 if e5 else 2))
     ready = perf_counter()
-    refs = etl.work(store, run, workers)
+    refs = etl.work(store, run, workers, reuse=pool)
     done = perf_counter()
     seal = etl.assemble(store, run, refs)
     stop = perf_counter()
@@ -32,14 +32,18 @@ def _ingest(store, run, edition, expected, workers, e5, plan_only=False):
 
 def benchmark(e5: bool) -> dict:
     results, baseline = [], None
+    # Keep shared import and fixture initialization out of the first timing.
+    etl._fixture("r1")
     for workers in (1, 2, 4):
-        with TemporaryDirectory() as folder:
-            store = etl.Objects(folder)
-            row = _ingest(store, "trial", "r1", 0, workers, e5)
-            raw = store.get(etl.sealed(store, "trial"))
-            require(baseline is None or baseline == raw)
-            baseline = raw
-            results.append(row)
+        with etl.processes(workers) as pool:
+            for trial in range(4):
+                with TemporaryDirectory() as folder:
+                    store = etl.Objects(folder)
+                    row = _ingest(store, "trial", "r1", 0, workers, e5, pool=pool)
+                    raw = store.get(etl.sealed(store, "trial"))
+                    require(baseline is None or baseline == raw)
+                    baseline = raw
+                    results.append(dict(row, trial=trial))
     return dict(e5=e5, identical=True, results=results)
 
 

@@ -1,13 +1,14 @@
 """R01–R04, R61–R67. Synthetic input gate, immutable tasks and ordered join."""
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from contextlib import closing
+from contextlib import closing, nullcontext
 from hashlib import sha256
+from multiprocessing import get_context
 from pathlib import Path
 import sqlite3
 from typing import TypedDict
 
 from neat import core, nlp
-from neat.core import canonical, decode, require
+from neat.core import canonical, require
 from neat.store import LocalStore, _check_size, _key
 from tools.assets8a import catalog, contract, portable
 from tools.assets8a.portable import Ref
@@ -103,6 +104,9 @@ def plan(store: Objects, run: str, edition: str, expected: int, e5: bool = False
 
 
 def _open(store: Objects, ref: Ref) -> dict:
+    core.shape(ref, "key version sha256")
+    require(core.matches(r"etl/[a-z][a-z0-9-]{0,47}/plan\.json", ref["key"])
+            and ref["version"] == ref["sha256"])
     info = portable._json(store, ref, portable.ROOT_LIMIT)
     require(info["schema"] == SCHEMA and info["profile"] == contract.PROFILE and info["scope"] == SCOPE)
     require(store.read("PLAN#" + info["run"]) == dict(generation=1, ref=ref))
@@ -137,6 +141,7 @@ def _read(store: Objects, task: Task) -> tuple[Ref, dict]:
     require(state and state["ref"])
     ref = state["ref"]
     portable._ref(ref, _key_for(task))
+    require(ref["version"] == ref["sha256"])
     row = portable._json(store, ref, portable.PAGE_LIMIT)
     core.shape(row, "task result")
     require(canonical(row["task"]) == canonical(task))
@@ -166,7 +171,8 @@ def worker(event: Task, context, *, store: Objects) -> Ref:
     require(len(canonical(event)) <= 2048 and type(event["page"]) is int)
     info = _open(store, event["plan"])
     page = Task(plan=event["plan"], document=event["document"], page=event["page"], stage="page", parent=None)
-    require(page in tasks(store, event["plan"]))
+    require(any(p["document"] == page["document"] and p["page"] == page["page"]
+                for p in info["pages"]))
     stage = event["stage"]
     require(stage in ("page", "signals") or (stage == "e5" and info["e5"] == embeddings.profile()))
     if stage == "page":
@@ -194,9 +200,15 @@ def worker(event: Task, context, *, store: Objects) -> Ref:
         require(len(raw) <= portable.PAGE_LIMIT)
         ref = store.put(_key_for(event), raw)
     except Exception:
-        store.cas(slot, generation, dict(generation=generation+1, ref=None))
+        if generation == 0:
+            store.cas(slot, 0, dict(generation=1, ref=None))
+        if store.read(slot)["ref"]:
+            return _read(store, event)[0]
         raise ValueError("quarantined task") from None
-    store.cas(slot, generation, dict(generation=generation+1, ref=ref))
+    if not store.cas(slot, generation, dict(generation=generation+1, ref=ref)):
+        # A concurrent first-attempt failure may have won the empty slot.
+        if store.read(slot) == dict(generation=1, ref=None):
+            store.cas(slot, 1, dict(generation=2, ref=ref))
     require(_read(store, event)[0] == ref)
     return ref
 
@@ -205,13 +217,18 @@ def _children(task: Task, parent: Ref, e5: bool) -> list[Task]:
     return [dict(task, stage=s, parent=parent) for s in (("signals", "e5") if e5 else ("signals",))]
 
 
-def work(store: Objects, run: str, workers: int) -> list[Ref]:
+def processes(workers: int) -> ProcessPoolExecutor:
+    require(type(workers) is int and workers in (1, 2, 4))
+    return ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn"))
+
+
+def work(store: Objects, run: str, workers: int, *, reuse: ProcessPoolExecutor | None = None) -> list[Ref]:
     require(type(workers) is int and workers in (1, 2, 4))
     pin = planned(store, run)
     enabled = _open(store, pin)["e5"] is not None
     pages = tasks(store, pin)
     results = {}
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with nullcontext(reuse) if reuse else processes(workers) as pool:
         jobs = {pool.submit(worker, t, None, store=store): i for i, t in enumerate(pages)}
         tail = []
         for job in as_completed(jobs):
@@ -246,14 +263,14 @@ def incomplete(store: Objects, run: str) -> dict:
     return dict(missing=missing, quarantined=quarantined)
 
 
-def _entries(index: dict, parts: dict, vectors: dict) -> dict:
+def _entries(index: dict, physical: dict, vectors: dict) -> dict:
     """Crosswalk every trusted evidence part to zero or one physical occurrence."""
     entries, passages = {}, {}
     for asset in index["assets"]:
         for part in asset["parts"]:
             name, n, eid = part["document"], part["page"], part["id"]
-            candidates = [a for a in parts[name][n-1]["assets"]
-                          if a["kind"] == asset["kind"] and a["name"] == asset["key"]
+            candidates = [a for a in physical[name]
+                          if a["page"] == n and a["kind"] == asset["kind"] and a["name"] == asset["key"]
                           and a["caption"] == part["quote"]]
             require(eid not in entries and len(candidates) <= 1)
             obj = candidates[0] if candidates else None
@@ -300,7 +317,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     parts, refs, counts, passages = _collect(store, pin, doc, info["e5"] is not None, replay)
     require(not write or canonical(refs) == canonical(submitted))
     previous = {} if write else portable._json(store, sealed(store, run), portable.ROOT_LIMIT)["registry"]
-    packages, pages = {}, {}
+    packages, pages, physical = {}, {}, {}
     boxes = ocr = 0
     for name, item in sorted(doc["documents"].items()):
         source = item["source"]
@@ -321,8 +338,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
         require(entry)
         packages[name] = dict(source=source, pointer=pointer, catalog=entry)
         pages[name] = [dict(method=p["method"], lines=_lines(p)) for p in checked["pages"]]
-        parts[name] = [dict(assets=[a for a in checked["assets"] if a["page"] == p["page"]])
-                       for p in checked["pages"]]
+        physical[name] = checked["assets"]
         ocr += sum(p["method"] == "ocr" for p in checked["pages"])
         boxes += sum(a["status"] == "candidate" for a in checked["assets"])
     index = core.project(doc, pages, info["manifest"], SCOPE)
@@ -330,7 +346,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     assets = index["assets"]
     counts.update(documents=len(pages), pages=len(info["pages"]), ocr=ocr, boxes=boxes,
                   assets=len(assets), evidence=sum(len(a["parts"]) for a in assets))
-    entries = _entries(index, parts, passages)
+    entries = _entries(index, physical, passages)
     counts.update(entries=len(entries), neighbors=sum("candidate" in e for e in entries.values()))
     entry_ref = _object(store, f"etl/{run}/entries.json", canonical(entries), write)
     artifact = _object(store, f"artifacts/{SCOPE}/{build}.json", canonical(index), write)
