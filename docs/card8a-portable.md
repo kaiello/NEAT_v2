@@ -88,3 +88,10 @@ and a versioned in-memory store. Check round-trip equality, independent
 digest verification, immutable retries, scope and version isolation, byte
 bounds, candidate identities and cross-page relation integrity. Report only
 aggregate counts from the optional local smoke check.
+
+The local release simulation uses two exports of one package. Both root
+manifests share a logical key and have distinct immutable versions and
+digests. One unchanged reader loads each pinned version before switching
+an in-memory active pointer. Pairing the first version with the second
+digest must fail and leave the second release readable and active. This
+simulation exercises no AWS services, Lambda builds or atomic publication.

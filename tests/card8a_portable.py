@@ -77,6 +77,31 @@ class Portable(unittest.TestCase):
         self.assertNotEqual(second["root"]["version"], replay["root"]["version"])
         self.assertEqual(self.load(second), self.load(replay))
 
+    def test_local_release_preserves_active_version_after_rejection(self):
+        first = self.pointer
+        second = portable.export(self.store, self.manifest, self.source)
+        old, new = first["root"], second["root"]
+        self.assertEqual(old["key"], new["key"])
+        self.assertNotEqual(old["version"], new["version"])
+        self.assertNotEqual(old["sha256"], new["sha256"])
+        active = None
+
+        def promote(candidate):
+            nonlocal active
+            doc = self.load(candidate)
+            active = deepcopy(candidate)
+            return doc
+
+        expected = promote(first)
+        self.assertEqual(active, first)
+        self.assertEqual(promote(second), expected)
+        self.assertEqual(active, second)
+        mixed = dict(first, root=dict(old, sha256=new["sha256"]))
+        with self.assertRaises(ValueError):
+            promote(mixed)
+        self.assertEqual(active, second)
+        self.assertEqual(self.load(active), expected)
+
     def test_one_page_reads_only_the_pinned_shard(self):
         first, second = self.root()["shards"]
         self.store.objects[first["ref"]["key"], first["ref"]["version"]] = b"broken"
