@@ -48,7 +48,9 @@ class Slice(unittest.TestCase):
                 etl.worker(event, None, store=self.store)
         with self.assertRaises(ValueError):
             etl.assemble(self.store, "a", [])
+        self.assertEqual(etl.incomplete(self.store, "a"), dict(missing=19, quarantined=1))
         one = etl.worker(event, None, store=self.store)
+        self.assertEqual(etl.incomplete(self.store, "a"), dict(missing=19, quarantined=0))
         self.assertEqual(one, etl.worker(event, None, store=self.store))
         refs = etl.work(self.store, "a", 1)
         self.assertEqual(len(refs), 20)
@@ -92,6 +94,18 @@ class Slice(unittest.TestCase):
             self.assertEqual(page["page"]["index"], 0)
         self.assertEqual(page["assets"][0]["box"], [100, 110, 320, 210])
 
+    def test_duplicate_worker_racing_failure(self):
+        plan = etl.plan(self.store, "a", "r1", 0)
+        task = etl.tasks(self.store, plan)[0]
+        original = self.store.cas
+        def race(pk, generation, row):
+            if generation == 0:
+                self.assertTrue(original(pk, 0, dict(generation=1, ref=None)))
+            return original(pk, generation, row)
+        with patch.object(self.store, "cas", side_effect=race):
+            ref = etl.worker(task, None, store=self.store)
+        self.assertEqual(ref, etl.worker(task, None, store=self.store))
+
     def test_graph_failure_rollback_and_revocation(self):
         a = self.build()
         with self.assertRaises(ValueError):
@@ -127,6 +141,15 @@ class Slice(unittest.TestCase):
                        None, runtime=self.rt)
         self.assertEqual(open_source(self.rt, link)["statusCode"], 404)
         self.assertNotIn("link", ask(self.rt, "F21A")["evidence"][0])
+        old = self.store.read("HEAD#bench")
+        read = self.store.read
+        def altered(key):
+            if key == "HEAD#bench":
+                return dict(old, access=dict(read=["reader"], source=["reader"]))
+            return read(key)
+        with patch.object(self.store, "read", side_effect=altered), self.assertRaises(ValueError):
+            release.publish(self.rt, "next", b["sha256"], 4, rollback=True)
+        self.assertEqual(old, read("HEAD#bench"))
         release.publish(self.rt, "next", b["sha256"], 4, rollback=True)
         self.assertNotIn("link", ask(self.rt, "F21A")["evidence"][0])
 
