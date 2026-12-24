@@ -69,3 +69,6 @@
 !/.agents/skills/verify/
 /.agents/skills/verify/*
 !/.agents/skills/verify/SKILL.md
+
+# R69. Only the approved four-sheet synthetic raster stream.
+!/tests/fixtures/scan-sheets.bin
