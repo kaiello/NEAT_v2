@@ -10,7 +10,7 @@ from unittest.mock import patch
 from neat import core, handlers
 from neat.local_client import ask, open_source
 from tools.assets8a import portable
-from . import pipeline as etl, release
+from . import __main__ as cli, pipeline as etl, release
 
 
 class Slice(unittest.TestCase):
@@ -71,6 +71,38 @@ class Slice(unittest.TestCase):
             release.publish(self.rt, "a", seal["sha256"], 0)
         self.assertIsNone(self.store.read("HEAD#bench"))
 
+    def test_completed_retry_validates_without_writing(self):
+        seal = self.build()
+        root = core.decode(self.store.get(seal))
+        plan = core.decode(self.store.get(root["plan"]))
+        atlas = root["registry"]["atlas"]
+        registry = core.decode(self.store.get(atlas["pointer"]["root"]))
+        get = self.store.get
+        with (patch.object(self.store, "put", side_effect=AssertionError("unexpected write")) as put,
+              patch.object(self.store, "cas", side_effect=AssertionError("unexpected CAS")) as cas,
+              patch.object(etl, "processes", side_effect=AssertionError("unexpected workers")) as pool):
+            result = cli._ingest(self.store, "first", "r1", 0, 1, False)
+            self.assertEqual(result["sha256"], seal["sha256"])
+            self.assertEqual(etl.assemble(self.store, "first", root["shards"]), seal)
+            with self.assertRaises(ValueError):
+                etl.assemble(self.store, "first", root["shards"][:-1])
+            for missing in (atlas["source"], plan["manifest"], root["plan"], root["shards"][0],
+                            registry["shards"][0]["ref"], atlas["pointer"]["root"],
+                            root["entries"], root["artifact"], seal):
+                def unavailable(ref):
+                    if ref == missing:
+                        raise ValueError("missing version")
+                    return get(ref)
+
+                with self.subTest(key=missing["key"]), patch.object(self.store, "get", side_effect=unavailable):
+                    with self.assertRaises(ValueError):
+                        cli._ingest(self.store, "first", "r1", 0, 1, False)
+                    with self.assertRaises(ValueError):
+                        cli._ingest(self.store, "first", "r1", 0, 1, False, plan_only=True)
+            put.assert_not_called()
+            cas.assert_not_called()
+            pool.assert_not_called()
+
     def test_parallel_parity_and_read_only_review(self):
         seal = self.build()
         before = self.store.path.read_bytes()
@@ -106,6 +138,25 @@ class Slice(unittest.TestCase):
             ref = etl.worker(task, None, store=self.store)
         self.assertEqual(ref, etl.worker(task, None, store=self.store))
 
+    def test_inconsistent_predecessor_stops_before_writes(self):
+        a = self.build()
+        b = self.build("next", "r2", 1)
+        release.publish(self.rt, "first", a["sha256"], 0)
+        active = release.publish(self.rt, "next", b["sha256"], 1)
+        registry = "REGISTRY#" + active["build"]
+        read = self.store.read
+        for key, value in ((registry, dict(generation=1, ref=a)),
+                           (registry, dict(generation=2, ref=b)),
+                           ("SEAL#next", dict(generation=2, ref=b)),
+                           ("SEAL#first", dict(generation=2, ref=a))):
+            with (self.subTest(record=key, generation=value["generation"]),
+                  patch.object(self.store, "read", side_effect=lambda k: value if k == key else read(k)),
+                  patch.object(self.store, "cas") as cas, patch.object(handlers, "index") as index):
+                with self.assertRaises(ValueError):
+                    release.publish(self.rt, "first", a["sha256"], 2, rollback=True)
+                cas.assert_not_called()
+                index.assert_not_called()
+
     def test_graph_failure_rollback_and_revocation(self):
         a = self.build()
         with self.assertRaises(ValueError):
@@ -131,7 +182,12 @@ class Slice(unittest.TestCase):
         second = ask(self.rt, "F21A")["evidence"]
         self.assertEqual([p["page"] for p in second], [2, 3])
         self.assertNotEqual(first["evidence"][1]["id"], second[0]["id"])
+        with patch.object(self.store, "get") as get, self.assertRaises(ValueError):
+            release.review(self.rt, "first", active=True)
+        get.assert_not_called()
         release.publish(self.rt, "first", a["sha256"], 2, rollback=True)
+        rolled = release.review(self.rt, "first", active=True)
+        self.assertEqual((rolled["expected"], rolled["generation"]), (0, 3))
         with self.assertRaises(ValueError):
             release.publish(self.rt, "next", b["sha256"], 1)
         self.assertEqual(open_source(self.rt, old)["statusCode"], 404)

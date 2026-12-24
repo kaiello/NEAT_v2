@@ -1,4 +1,6 @@
 """R04/R07/R09. Synthetic application entry points with a private working directory."""
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -6,8 +8,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from neat import core
+from . import __main__ as cli
 from .pipeline import Objects
 
 
@@ -24,6 +28,18 @@ class Commands(unittest.TestCase):
                                 env=dict(os.environ, PYTHONPATH=str(root)), timeout=90)
         self.assertEqual(result.returncode, code, result.stderr[-400:])
         return json.loads(result.stdout)
+
+    def test_denied_active_review_stops_before_diagnostics(self):
+        store = Objects(self.folder)
+        with (patch("sys.argv", ["etl", "review", "--run", "first", "--active"]),
+              patch.object(Objects, "existing", return_value=store),
+              patch.object(cli.release.query, "current", side_effect=ValueError),
+              patch.object(cli.etl, "incomplete") as diagnostic,
+              patch.object(store, "get") as get, redirect_stdout(StringIO()) as output):
+            self.assertEqual(cli.main(), 1)
+        diagnostic.assert_not_called()
+        get.assert_not_called()
+        self.assertEqual(json.loads(output.getvalue()), dict(status="blocked", command="review"))
 
     def test_cli_requires_explicit_review_and_publication(self):
         review = ("review", "--run", "first")
@@ -44,11 +60,16 @@ class Commands(unittest.TestCase):
                          ["bench", "r1", "first", 0, False])
         self.assertEqual(checked["entries"], checked["evidence"])
         self.assertEqual(checked["reopened"], 0)
+        self.assertIsNone(checked["generation"])
+        self.assertEqual(self.cli(*ingest)["sha256"], result["sha256"])
+        self.assertEqual(before, store.path.read_bytes())
         publish = ("publish", "--run", "first", "--expected", "0", "--approved")
         self.cli(*publish, "0"*64, code=1)
         self.assertIsNone(store.read("HEAD#bench"))
         self.assertEqual(self.cli(*publish, checked["sha256"])["generation"], 1)
-        self.assertEqual(self.cli(*review, "--active")["reopened"], checked["evidence"])
+        active = self.cli(*review, "--active")
+        self.assertEqual(active["reopened"], checked["evidence"])
+        self.assertEqual(active["generation"], 1)
         self.cli(*publish, checked["sha256"], code=1)
         self.assertEqual(store.read("HEAD#bench")["generation"], 1)
         root = core.decode(store.get(store.read("SEAL#first")["ref"]))
