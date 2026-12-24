@@ -123,3 +123,11 @@ Return all and only the evidence requested. Clarify a shared name or
 caption before showing sources. Keep the printed qualifications on each
 request and withhold unsupported details, even for an exact asset name.
 [Card 6c](docs/card6c.md) tracks the review gate and remaining evidence.
+
+## Card 6d
+
+Find the evidence for each requested detail before choosing a route.
+A number on a different row cannot support a request. Keep long passages
+and every original continuation available. The approved [public comparison](docs/card6d.md)
+may send bounded synthetic candidate excerpts and fictional questions to
+DeepSeek Flash. No real documents or hosted selector in the deployed path.

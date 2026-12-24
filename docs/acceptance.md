@@ -1604,3 +1604,13 @@ the new checkout's local builds and public CLI checks are still pending.
 Use the [first public block](card6c.md#run-the-public-gate) once in a
 fresh worktree. Preserve the earlier attempt. Keep the separate
 evaluation closed pending public success. No historical scores changed.
+
+## Card 6d public acceptance
+
+R50–R54 retain every earlier test and measured floor. Use the
+[Card 6d procedure](card6d.md). Report candidates recalled, exact paths and
+part sets, wrong evidence, clarification and abstention counts, extra links,
+verified source reads, denied access, revocation, cold and warm latency,
+and provider usage separately. A model suggestion must never count as
+a verified hit. Preserve incomplete and failed measurements. Stop at
+the public checkpoint before authoring independent questions.

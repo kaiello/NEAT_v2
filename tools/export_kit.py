@@ -19,7 +19,7 @@ WHEELS = "8a27704130f07f76930d437458823e0c4f80ac56878fbb9a5838a118417a40ed"
 MODELS = {"tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
           "model.onnx": "4b8205be2a3c5fc53c6534d76a2012064f7309c162b806f2889c6ec8ec4fdcba"}
 ROLES = {"ingest": "extract", "search": "rank"}
-MODULES = "__init__ core discovery facets intent nlp query store connection graph handlers".split()
+MODULES = "__init__ core discovery facets intent nlp plan evidence query store connection graph handlers".split()
 SHA = r"[0-9a-f]{64}"
 TEMPLATE = [
     {"question": "Show P8", "mode": "support", "expected": ["P8"]},

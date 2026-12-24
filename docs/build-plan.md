@@ -132,3 +132,15 @@ holdout cases. Console approval is separate.
    Require all negatives and clarifications, zero extra links and at least
    90% E5 support for review consideration. Any missed requirement fails
    handoff. A human decision on contested labels is still required.
+
+## Card 6d (R50–R54)
+
+1. Pin the PR #4 base. Freeze the requirement, three-manual public
+   development inventory, ordered part truth and negative cases.
+2. Test independent target planning and bounded recall before integrating
+   row and caption witnesses. Retain the existing security boundaries.
+3. Test the constrained selector offline. Use the same public shortlist
+   for the deterministic, constrained and hybrid comparison.
+4. Freeze the candidate. Run the [public procedure](card6d.md), record
+   misses and stop. A future independent evaluator must validate the exact
+   frozen structural contract and pins before spending a reservation.

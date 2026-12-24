@@ -234,3 +234,19 @@ See the [development card](card6c.md) for thresholds, baseline and provenance.
   mandatory. On a failing suite process, preserve only a private,
   create-once record of checkout and run IDs, exit code and recognized
   public test names. Never retain raw test output in that record.
+
+## Card 6d planned evidence retrieval
+
+The starting point is the clean Card 6c review commit
+`168275d8489e04bb3a1ae1f03e2abe89edcea460`. The reader remains a bounded
+English source locator. No production inference or graph schema change.
+
+| ID | Acceptance condition |
+| --- | --- |
+| R50 | Plan at most three independent targets before choosing a route. Keep explicit IDs, requested kinds, source and destination, properties, literal values and units, exclusions and navigation intent. An exact identifier outranks a semantic match. Unsupported parts invalidate a compound request. |
+| R51 | Check read grants and pin scope, edition, build, generation and ticket first. Rank authorized passage windows, caption parts and individual table rows with lexical overlap and optional pinned, cached E5. Bound the shortlist before deciding. Resolve only eligible paths through the authorized graph. |
+| R52 | Require a witness for each requested facet. Bind subject, property, value and unit on one row with its header. Bind caption details on a single caption. Return complete verified paths in order with all continuations. Clarify two or three tied alternatives without links. Withhold contradictions, incomplete support and interpretation. Recheck original bytes, active release and grants. |
+| R53 | Compare deterministic, opaque-ID model and hybrid selection on the same authorized public candidates. Strict bounded JSON, no generated claims, links, queries or authorization. Reject invalid decisions. One attempt per public question, up to 36 total after offline negative tests. No client, private or held data. |
+| R54 | Commit independent synthetic development truth before retrieval changes. Verify exact evidence parts, regression floors, real Neo4j, rebuilt packages, CLI, latency, tokens, source reopening, access and revocation. Freeze public results tied to the candidate before any independent pack. Require the exact frozen structural preflight before exclusive reservation, preserve every outcome and stop for human review. |
+
+See [Card 6d](card6d.md) for commands and acceptance thresholds.

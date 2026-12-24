@@ -3,7 +3,8 @@ import math
 import re
 from urllib.parse import urlencode
 
-from . import discovery, facets, nlp
+from . import discovery, facets
+from . import evidence as selection
 from .core import grants, identify, load, require, shape
 
 
@@ -115,7 +116,7 @@ def lookup(rt, subject, body, *, trace=None):
             status, seeds = "verified", [(asset["key"], "exact")]
     elif rt.expand:
         mode = "v1" if rt.previous else rt.selector
-        selectors = {"v1": discovery, "v2": facets, "v3": nlp}
+        selectors = {"v1": discovery, "v2": facets, "v3": selection}
         require(mode in selectors)
         # Preserve punctuation for scoped exclusions. Legacy comparators use
         # the original normalization and unchanged tokenization.

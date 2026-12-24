@@ -15,5 +15,7 @@ neat/*
 !neat/facets.py
 !neat/intent.py
 !neat/nlp.py
+!neat/plan.py
+!neat/evidence.py
 !neat/rank.py
 !requirements-search.txt
