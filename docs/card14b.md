@@ -39,3 +39,16 @@ reader paths. No question selection, scoring, deployment or hosted inference.
 Exercise the ordinary CLI and handlers, plus failure injection at SQLite
 and Neo4j boundaries. Only the upstream adapter can verify a normalized
 bundle against originals. Its digest alone never grants reader access.
+
+## Additional compatibility controls
+
+Before dispatching new tasks or returning a plan, reject incomplete
+lookup pairs and any attempt to recreate a known active or predecessor
+release. A native rollback must preserve source revocation. A trusted
+builder can check its staged projection even with no source readers.
+That capability cannot score questions or issue links. Only the reviewed
+T7 fixture supplies cells. Preserve unannotated rows as whole quotes,
+and retain unnumbered captions as printed anchors without geometry.
+For v2 references only, allow the reader's ASCII case variant of a
+reviewed target while preserving its exact printed span. Redirects and
+qualified/v1 retain literal matching.

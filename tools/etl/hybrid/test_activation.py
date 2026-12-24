@@ -91,10 +91,47 @@ class Activation(unittest.TestCase):
             self.assertEqual(again.verify()["passages"], 17)
             self.assertEqual(again.head["generation"], 3)
             self.assertEqual(open_source(rt, link)["statusCode"], 404)
-            handlers.index(dict(expected=3, build=again.head["build"], access=dict(read=[], source=[])),
+            handlers.index(dict(expected=3, build=again.head["build"], access=dict(read=["reader"], source=[])),
                            None, runtime=rt)
             with self.assertRaises(ValueError):
                 again.verify()
+            release.publish(rt, "b", b["sha256"], 4, rollback=True)
+            self.assertEqual(store.read(pk)["access"], dict(read=["reader"], source=[]))
+            with self.assertRaises(ValueError):
+                bench.stage(rt, "b")
+            self.assertNotIn("link", ask(rt, "T7")["evidence"][0])
+            handlers.index(dict(expected=5, build=store.read(pk)["build"], access=dict(read=[], source=[])),
+                           None, runtime=rt)
+            with self.assertRaises(ValueError):
+                again.verify()
+            self.assertEqual(ask(rt, "T7")["status"], "withheld")
+
+    def test_ordinary_table_without_cell_annotations(self):
+        from neat.fixtures import _draw
+
+        lines = ["Table Spares: Parts.", "Clips 5", "Shims 4"]
+        table = dict(key="Spares", kind="table", parts=[dict(index=0, quote=q) for q in lines])
+        note = "For the wheel, see Table spares."
+        ref = dict(key="wheel", kind="text", see="Spares", parts=[dict(index=0, quote=note)])
+        originals = dict(plates=(_draw([("A-1", lines)]), ["A-1"], [table]),
+                         book=(_draw([("B-1", [note])]), ["B-1"], [ref]))
+        store = etl.Objects(self.enterContext(TemporaryDirectory()))
+        rt = release.runtime(store, self.graph)
+        with patch.object(etl, "_fixture", return_value=originals):
+            result = _ingest(store, "parts", "r1", 0, 1, True)
+            release.publish(rt, "parts", result["sha256"], 0)
+            engine = bench.stage(rt, "parts")
+            self.assertEqual(engine.verify()["passages"], 4)
+            rows = [p for p in engine.rows.values() if p["key"] == "Spares"]
+            self.assertEqual([r["quote"] for r in rows], lines)
+            self.assertTrue(all("cells" not in r for r in rows))
+            self.assertEqual(len({r["occurrence"] for r in rows}), 1)
+            view = release.registry(rt, "parts", "reader", edition="r1", generation=1)
+            raw = core.canonical(view.bundle)
+            _, _, edges = qualified.bridge.project(raw, sha256(raw).hexdigest(), lambda d: d == view.bundle)
+            edge, = edges
+            self.assertEqual((edge["target"], edge["start"], edge["relation"]),
+                             ("Spares", note.index("spares"), "reference"))
 
     def test_normalized_original_routes(self):
         from neat.fixtures import _draw

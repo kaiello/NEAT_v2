@@ -13,7 +13,7 @@ from .check import prepare_collection
 prepare_collection()
 
 from neat import core
-from . import __main__ as cli, pipeline as etl
+from . import __main__ as cli, pipeline as etl, release
 
 
 class Completion(unittest.TestCase):
@@ -58,3 +58,25 @@ class Completion(unittest.TestCase):
         self.assertEqual(self.store.path.read_bytes(), before)
         self.assertIsNone(self.store.read(key))
         self.assertIsNone(self.store.read("HEAD#bench"))
+
+    def test_surviving_registry_blocks_work_before_dispatch(self):
+        self.invoke()
+        with closing(sqlite3.connect(self.store.path)) as db, db:
+            db.execute("DELETE FROM state WHERE pk='SEAL#first' OR pk LIKE 'TASK#%'")
+        before = self.store.path.read_bytes()
+        with patch.object(etl, "processes", side_effect=AssertionError("unexpected work")) as pool:
+            self.assertEqual(self.invoke(1)["status"], "blocked")
+            with self.assertRaises(ValueError):
+                cli._ingest(self.store, "first", "r1", 0, 1, False, plan_only=True)
+            pool.assert_not_called()
+        self.assertEqual(before, self.store.path.read_bytes())
+
+    def test_active_release_cannot_be_recreated(self):
+        result = self.invoke()
+        release.publish(release.runtime(self.store), "first", result["sha256"], 0)
+        with closing(sqlite3.connect(self.store.path)) as db, db:
+            db.execute("DELETE FROM state WHERE pk='SEAL#first' OR pk LIKE 'REGISTRY#%'")
+        before = self.store.path.read_bytes()
+        with self.assertRaises(ValueError):
+            cli._ingest(self.store, "first", "r1", 0, 1, False)
+        self.assertEqual(before, self.store.path.read_bytes())
