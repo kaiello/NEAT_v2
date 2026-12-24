@@ -1,0 +1,128 @@
+"""R71. Convert scoped native nominations into revalidated Search and Source responses."""
+from dataclasses import dataclass
+
+from neat import core, handlers, query
+from neat.core import require
+from tools.etl.hybrid import native
+from . import normalized, selection
+
+
+@dataclass(frozen=True)
+class Bundle:
+    """Ordinary sealed E5 bundles retain the existing reader and Source limits."""
+    engine: native.Native
+    runtime: handlers.Runtime
+
+    def current(self, who: str) -> dict:
+        active = query.current(self.runtime, who, source=True)
+        native.check(self.engine.head, active, who)
+        require(active == self.engine.current(who))
+        return active
+
+    def snapshot(self, who: str) -> dict:
+        head = self.current(who)
+        index, _ = query.snapshot(self.runtime, head)
+        require(self.current(who) == head)
+        return index
+
+    def path(self, who: str, index: dict, key: str) -> tuple[str, list[str], list[dict]]:
+        head = self.current(who)
+        path, chain = query.authorized_path(self.runtime, head, who, index, key)
+        require(self.current(who) == head)
+        return ("redirect" if len(path) > 1 else "direct"), [a["key"] for a in chain], path
+
+    def reopen(self, who: str, eid: str, params: dict) -> tuple[bytes, dict]:
+        self.current(who)
+        return query.reopen(self.runtime, who, eid, params)
+
+
+@dataclass(frozen=True)
+class Reader:
+    adapter: Bundle | normalized.Adapter
+
+    def current(self, who: str) -> dict:
+        head = self.adapter.current(who)
+        native.check(self.adapter.engine.head, head, who)
+        return head
+
+    def reopen(self, who: str, eid: str, params: dict) -> tuple[bytes, dict]:
+        return self.adapter.reopen(who, eid, params)
+
+    def lookup(self, who: str, body: dict) -> dict:
+        head, engine = self.current(who), self.adapter.engine
+        pins = {k: head[k] for k in ("edition", "generation")}
+        require(all(body.get(k, v) == v for k, v in pins.items()))
+        text = body["question"]
+        if not native.literal(text):
+            return dict(status="abstained")
+        ranked = engine.compare(who, text, **pins).ranks["hybrid"]
+        require(self.current(who) == head)
+        # Reconstruct witnesses on reopened source data, never on ranked quotes.
+        index = self.adapter.snapshot(who)
+        require(index["assets"] == engine.inventory.assets)
+        status, picks = selection.select(text, index["assets"], ranked)
+        if status == "ambiguous":
+            for key in picks:
+                outcome, _, _ = self.adapter.path(who, index, key)
+                if outcome not in ("direct", "redirect"):
+                    return dict(status="abstained")
+            result = dict(status=status, candidates=picks)
+        elif picks:
+            result = self._deliver(who, head, index, status, picks)
+        else:
+            result = dict(status="abstained")
+        require(self.current(who) == head)
+        return result
+
+    def _deliver(self, who: str, head: dict, index: dict, status: str, picks: list) -> dict:
+        by_key = {a["key"]: a for a in index["assets"]}
+        rows, hits = {}, []
+        for pick in picks:
+            route, keys, path = self.adapter.path(who, index, pick.key)
+            if route == "ambiguous" and len(picks) == 1 and not pick.detail:
+                return dict(status="ambiguous", candidates=keys)
+            if (route not in ("direct", "redirect") or pick.redirect and route != "redirect"
+                    or route == "redirect" and pick.detail):
+                return dict(status="abstained")
+            require(keys[0] == pick.key and 1 <= len(keys) == len(path) <= 3)
+            delivered = []
+            for i, (key, node) in enumerate(zip(keys, path, strict=True)):
+                asset = by_key[key]
+                parts = asset["parts"]
+                require(node["id"] == asset["id"] and node["evidence"] == [p["id"] for p in parts])
+                included = []
+                for p in parts:
+                    support = i > 0 or p["id"] in pick.support
+                    # Show the opening caption for a requested continuation.
+                    if not support and not (asset["kind"] in ("figure", "image") and p == parts[0]):
+                        continue
+                    item = self._part(index, head, asset, p, "support" if support else "context")
+                    rows[p["id"]] = item
+                    included.append(p["id"])
+                require(included)
+                delivered.append(dict(node, evidence=included))
+            hits.append(dict(seed=pick.key, basis="exact" if status == "verified" else "hybrid",
+                             relevance="lookup", path=delivered))
+        sources = {r["document"]: {k: index["sources"][r["document"]][k] for k in ("version", "sha256")}
+                   for r in rows.values()}
+        result = {k: head[k] for k in ("scope", "edition", "generation", "build")}
+        result.update(status=status, candidates=[h["seed"] for h in hits], evidence=list(rows.values()),
+                      view="original_page_only", sources=sources)
+        if status == "verified":
+            result["path"] = hits[0]["path"]
+        else:
+            result["hits"] = hits
+        return result
+
+    def _part(self, index: dict, head: dict, asset: dict, part: dict, role: str) -> dict:
+        row = self.adapter.engine.rows[head["ticket"] + ":" + part["id"]]
+        source = index["sources"][part["document"]]
+        require(row["evidence"] == part["id"] and row["asset"] == asset["id"]
+                and row["version"] == source["version"] and row["source_sha256"] == source["sha256"]
+                and all(row[k] == asset[k] for k in ("key", "kind"))
+                and all(row[k] == part[k] for k in ("document", "page", "line", "method", "quote")))
+        result = dict(part, asset=asset["key"], asset_id=asset["id"], kind=asset["kind"],
+                      link=query._link(head, part), role=role, occurrence=row.get("occurrence"))
+        if "cells" in row:
+            result["cells"] = row["cells"]
+        return result
