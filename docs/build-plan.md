@@ -96,19 +96,23 @@ stage. The Card 14 synthetic checks grant no access to originals.
 
 1. **Corpus** requires separate permission for the source and environment.
    Verify rights to the public or certified licensed original. Pin the
-   document, edition, immutable version and digest. The planned
-   `validate-corpus` skill compares the private graph and Source
-   responses with the original. Check extraction, physical pages, printed
-   labels, occurrences, table rows and printed links before activation.
+   document, edition, immutable version and digest. The
+   [validate-corpus skill](../.agents/skills/validate-corpus/SKILL.md) compares
+   the private graph and Source responses with the original. Check
+   extraction, physical pages, printed labels, occurrences, table rows
+   and printed links before activation.
 2. **NLQ** requires separate approval. Freeze the release, scorer and
    acceptance criteria. An independent evaluator uses new questions and
-   original-backed evidence with the planned `blind-eval` skill. Run
-   `retrieve` and `evaluate` through Search and Source. Measure ordered
+   original-backed evidence with the
+   [blind-eval skill](../.agents/skills/blind-eval/SKILL.md). Run the
+   retrieval and evaluation phases through Search and Source. Measure ordered
    support, clarification, abstention and missing or extra citations.
    Verify exact pages, full and range reads, stale links and revocation.
    Preserve the [Card 6d miss](research-index.md#card-6d-results).
 
-Keep private inputs, provenance, questions and receipts out of Git.
+The [operator contract and public rehearsals](card15.md) confer no
+private authorization. Keep private inputs, provenance, questions and
+receipts out of Git.
 Preserve the baseline before adding sources. Never tune on evaluation
 questions, reuse held sets or hard-code answers.
 

@@ -3,7 +3,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tools.etl.test_skills import commands
 from . import rehearsal
@@ -31,6 +31,21 @@ class OperatorControls(TestCase):
         with patch.object(rehearsal.cli, "launcher", side_effect=ValueError("private")):
             for skill in ("validate-corpus", "blind-eval"):
                 self.assertEqual(self.invoke(skill), (1, {"synthetic": True, "status": "failed"}))
+
+    def test_frozen_grants_and_release(self):
+        from neat import core
+        from .cases import BOOK, BUNDLE
+        rt = Mock()
+        for pin, readers in ((BOOK, ["reader", "limited"]), (BUNDLE, ["limited", "reader"])):
+            head = dict(scope=pin.scope, edition=pin.edition, build=pin.build, generation=pin.generation,
+                        access=dict(read=readers, source=["reader"]))
+            head["ticket"] = core.identify("ticket", head)
+            rt.indexed.current.return_value = head
+            self.assertEqual(rehearsal._head(rt, pin), head)
+            for change in (dict(build="other"), dict(generation=True), dict(ticket="other"),
+                           dict(access=dict(read=readers, source=readers))):
+                with self.assertRaises(ValueError), patch.dict(head, change):
+                    rehearsal._head(rt, pin)
 
     def test_aggregate(self):
         counts = dict(total=17, matched=17, disposition=17, routes=17, ordered=17, seeds=17,

@@ -80,3 +80,11 @@
 !/.agents/skills/review-ingest/
 /.agents/skills/review-ingest/*
 !/.agents/skills/review-ingest/SKILL.md
+
+# R70/R71. Permit only the two Card 15 procedure files.
+!/.agents/skills/validate-corpus/
+/.agents/skills/validate-corpus/*
+!/.agents/skills/validate-corpus/SKILL.md
+!/.agents/skills/blind-eval/
+/.agents/skills/blind-eval/*
+!/.agents/skills/blind-eval/SKILL.md
