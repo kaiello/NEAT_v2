@@ -53,3 +53,8 @@ class Atlas(unittest.TestCase):
             with self.assertRaises(ValueError):
                 atlas.stage(store, None, seal)
             self.assertIsNone(store.read("HYBRID#atlas"))
+
+
+# These two retrieval probes contain neither exact key. No answer is claimed.
+TILES = (("Light sample from tile 0001", "Lumet 0001"),
+         ("Light sample from tile 1588", "Lumet 1588"))
