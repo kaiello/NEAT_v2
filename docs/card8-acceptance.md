@@ -195,3 +195,29 @@ push or merge is part of this procedure.
 ## Native Windows portability follow-up
 
 The first native normal-Python targeted run at f0207a0 completed 33/40, with seven import errors in Card 7A checks. The tracked tools/select7a.py existed; Python resolved an unrelated installed regular tools package instead of the repository namespace. Mark repository tools as an explicit package to prevent this shadowing. This is a development import fix only; no reader behavior, model, PDF pins or acceptance expectations changed. The optimized run was not attempted after the initial error. Retest results will be recorded separately.
+
+## Native Windows completion
+
+2026-12-24 UTC: Native public-only replay at
+95b3d2cee2608d71d43b9bac779a4ef2b1d68f6a on Windows CPython 3.12
+with local Podman, real Neo4j and pinned offline E5 passed all six
+steps. The earlier Linux byte-pin findings and initial native import
+failure remain recorded above. No test expectations or source pins changed.
+
+| Native step | Result | Elapsed seconds |
+| --- | --- | ---: |
+| Targeted normal | 40/40, zero skips | 328.77 |
+| Targeted optimized | 40/40, zero skips | 341.23 |
+| Museum evaluator | Both lanes: 8/8 supports, 1/1 clarification, 7/7 abstention, 22 reopens, zero extras | 79.67 |
+| Alias evaluator | Both lanes: 0/6 disabled to 6/6 approved, 2/2 exact, 8/8 abstentions, nine approved reopens, zero extras | 84.97 |
+| Public loom evaluator | Both lanes: 18/18 supports, 5/5 clarifications, 13/13 abstentions, 57 reopens, zero extras | 91.25 |
+| Frozen public discovery | 294/294, zero skips | 693.31 |
+
+All six exit codes were zero. Source access and revocation checks
+passed in each of the three evaluators. The native discovery run
+included both graph and rank tests. This closes the native public
+development regression check only, not independent acceptance:
+the earlier sealed Card 6d result remains failed and spent, the
+wider governance probes remain unmeasured on this reader, and no
+new packaging, real-corpus evaluation, AWS or deployment was performed.
+No Card 9 work was started.
