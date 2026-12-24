@@ -1,0 +1,270 @@
+"""R07/R11/R37. Isolated native indexes over one whole, immutable ticket."""
+from collections import Counter
+from contextlib import closing
+from dataclasses import dataclass
+from hashlib import sha256
+import math
+import re
+from time import perf_counter
+from typing import Callable
+
+from neat import core, graph, intent, nlp
+from neat.core import require
+from tools.etl import embeddings
+from . import visual
+
+
+def check(bound: dict, active: dict, who: str) -> None:
+    require(active == bound and type(active["generation"]) is int and active["generation"] > 0)
+    require(active["ticket"] == core.identify("ticket", {k: v for k, v in active.items() if k != "ticket"}))
+    grants = core.grants(active["access"])
+    require(who in grants["read"] and who in grants["source"])
+
+
+def literal(text: str) -> str:
+    """Use only quoted alphanumeric terms in the Lucene query parser."""
+    return " ".join(f'"{word}"' for word in re.findall("[a-z0-9]+", text.lower()))
+
+
+def cells(edition: str, key: str, row: str) -> list[str]:
+    """Synthetic operator annotations only. Never infer cells from whitespace."""
+    require(edition in ("r1", "r2") and key == "T7")
+    for pair in (["Lens caps", "2" if edition == "r1" else "4"], ["Foam pads", "3"]):
+        if row == " ".join(pair):
+            return pair
+    raise ValueError("unreviewed table row")
+
+
+def fuse(lanes: list[dict], priority: list[str] = ()) -> list[str]:
+    votes = Counter()
+    for scores in lanes:
+        intent._add_ranks(votes, scores, 0.)
+    return list(dict.fromkeys([*priority, *sorted(votes, key=lambda k: (-votes[k], k))]))
+
+
+def _vector(values: list, size: int) -> list:
+    require(type(values) is list and len(values) == size and all(type(v) is float for v in values)
+            and abs(math.hypot(*values) - 1.) < 1e-5)
+    return values
+
+
+def records(pin, index, vectors, occurrences, encoder=None, originals=None):
+    profile = embeddings.profile()
+    rows, pages = {}, {}
+    for asset in index["assets"]:
+        key, kind = asset["key"], asset["kind"]
+        for part in asset["parts"]:
+            eid, doc, n, quote = (part[k] for k in ("id", "document", "page", "quote"))
+            source = index["sources"][doc]
+            uid = pin["ticket"] + ":" + eid
+            pid = core.identify("page", pin, doc, source, n)
+            page = pages.setdefault(pid, dict(pin, uid=pid, document=doc, page=n,
+                                    version=source["version"], source_sha256=source["sha256"]))
+            if part["label"] is not None:
+                page["label"] = part["label"]
+            if encoder and kind in ("figure", "image", "table") and "vector" not in page:
+                import pypdfium2 as pdfium
+                from tools.assets8a import geometry
+
+                raw = originals[doc]
+                require(sha256(raw).hexdigest() == source["sha256"])
+                with closing(pdfium.PdfDocument(raw)) as pdf, closing(pdf[n-1]) as sheet:
+                    png = geometry.render(sheet)
+                page.update(modality="page", model=visual.MODEL, revision=visual.REVISION,
+                            dimensions=512, normalized=True, digest=sha256(png).hexdigest(),
+                            profile=core.identify("rgb-png-square-224", geometry.SCALE, visual.FILES),
+                            vector=_vector(encoder.page(png), 512))
+            require(uid not in rows and part["index"] == n-1)
+            record = dict(pin, uid=uid, evidence=eid, asset=asset["id"], key=key, kind=kind,
+                          page_id=pid, document=doc, page=n, version=source["version"],
+                          source_sha256=source["sha256"], line=part["line"], method=part["method"],
+                          quote=quote, digest=sha256(quote.encode()).hexdigest(),
+                          modality="text", model=profile["model"], revision=profile["revision"],
+                          dimensions=384, normalized=True, profile=core.identify("E5", profile),
+                          vector=_vector(vectors[eid], 384))
+            if occurrences[eid]:
+                record["occurrence"] = occurrences[eid]
+            if kind == "table" and not quote.startswith("Table " + key):
+                record["cells"] = cells(index["edition"], key, quote)
+            rows[uid] = record
+    require(len(rows) == len(vectors) == len(occurrences))
+    return rows, pages
+
+
+@dataclass(frozen=True)
+class Comparison:
+    ranks: dict[str, list]
+    milliseconds: dict[str, float]
+
+
+class Native:
+    """One builder, no concurrent writers. No caller-supplied labels, indexes or Cypher."""
+
+    def __init__(self, backend: graph.NeoGraph, current: Callable[[str], dict], head: dict,
+                 index: dict, vectors: dict, occurrences: dict, *, encoder=None, originals=None):
+        self.current, self.head, self.driver = current, head, backend.driver
+        check(head, current("reader"), "reader")
+        self.pin, _, self.assets, _ = graph._plan(index, head["ticket"], head["access"]["read"])
+        require(all(head[k] == v for k, v in self.pin.items()))
+        self.inventory = nlp.Inventory(index["assets"])
+        self.encoder = encoder
+        self.rows, self.pages = records(self.pin, index, vectors, occurrences, encoder, originals)
+        # The validated lowercase SHA-256 ticket is the only dynamic identifier.
+        self.text, self.page = ("HX" + head["ticket"], "HP" + head["ticket"])
+        self.schemas = {"fulltext": (self.text, ["quote", "key", "cells"], 0),
+                        "vector": (self.text, ["vector"], 384)}
+        if encoder:
+            require(any("vector" in p for p in self.pages.values()))
+            self.schemas["visual"] = (self.page, ["vector"], 512)
+
+    def _name(self, lane: str) -> str:
+        return lane + self.head["ticket"]
+
+    def _schema(self, session) -> None:
+        found = {}
+        for row in session.run("""
+            SHOW INDEXES YIELD name, type, entityType, labelsOrTypes, properties, state,
+                               populationPercent, options
+            WHERE name IN $names RETURN *
+        """, names=[self._name(k) for k in self.schemas]):
+            found[row["name"]] = row
+        for lane, (label, fields, size) in self.schemas.items():
+            row = found.get(self._name(lane))
+            require(row and row["state"] == "ONLINE" and row["populationPercent"] == 100
+                    and row["labelsOrTypes"] == [label] and row["properties"] == fields
+                    and row["entityType"] == "NODE" and row["type"] == ("VECTOR" if size else "FULLTEXT"))
+            config = row["options"]["indexConfig"]
+            if size:
+                require(config["vector.dimensions"] == size and config["vector.similarity_function"] == "COSINE"
+                        and config["vector.quantization.enabled"] is False)
+            else:
+                require(not config["fulltext.eventually_consistent"])
+
+    def _write(self, tx) -> None:
+        count = tx.run(f"MATCH (n:{self.text}|{self.page}) RETURN count(n)").single(strict=True)[0]
+        if not count:
+            tx.run(f"UNWIND $pages AS p CREATE (n:{self.page}) SET n = p",
+                   pages=list(self.pages.values())).consume()
+            tx.run(f"""
+                UNWIND $rows AS r
+                MATCH (e:NeatEvidence {{uid:r.uid}}), (p:{self.page} {{uid:r.page_id}})
+                CREATE (e)-[:INDEXED_AS]->(x:{self.text})-[:ON_PAGE]->(p) SET x = r
+            """, rows=list(self.rows.values())).consume()
+        # No partial repair. Read back and compare all properties, including vectors.
+        for label, expected in ((self.text, self.rows), (self.page, self.pages)):
+            got = tx.run(f"MATCH (x:{label}) RETURN properties(x) AS row")
+            actual = [r["row"] for r in got]
+            require(len(actual) == len(expected) and all(expected[r["uid"]] == r for r in actual))
+            require({r["uid"] for r in actual} == expected.keys())
+
+    def build(self) -> dict:
+        check(self.head, self.current("reader"), "reader")
+        with self.driver.session() as session:
+            version = session.run("CALL dbms.components() YIELD versions, edition RETURN versions[0], edition")
+            require(tuple(version.single(strict=True)) == ("5.26.12", "community"))
+            session.execute_write(self._write)
+            for lane, (label, _, size) in self.schemas.items():
+                name = self._name(lane)
+                if size:
+                    session.run(f"""
+                        CREATE VECTOR INDEX {name} IF NOT EXISTS FOR (x:{label}) ON (x.vector)
+                        OPTIONS {{indexConfig: {{`vector.dimensions`: $size,
+                                  `vector.similarity_function`: 'cosine',
+                                  `vector.quantization.enabled`: false}}}}
+                    """, size=size).consume()
+                else:
+                    session.run(f"CREATE FULLTEXT INDEX {name} IF NOT EXISTS FOR (x:{label}) "
+                                "ON EACH [x.quote, x.key, x.cells]").consume()
+            for lane in self.schemas:
+                session.run("CALL db.awaitIndex($name, 90)", name=self._name(lane)).consume()
+            self._schema(session)
+            self._eligible(session, "reader")
+        return dict(assets=len(self.assets), pages=len(self.pages), passages=len(self.rows),
+                    visuals=sum("vector" in p for p in self.pages.values()), online=list(self.schemas))
+
+    def _eligible(self, tx, who: str) -> None:
+        check(self.head, self.current(who), who)
+        reader = graph._grant(self.head["ticket"], who)
+        require(graph._read(tx, self.pin, reader) == self.assets)
+        # Both labels must equal the authorized projection, including pages without CLIP.
+        # Check physical relationships and revisions before the first scoring call.
+        result = tx.run(graph._RELEASE + graph._AUTH + f"""
+            MATCH (s)-[:CONTAINS]->(a:NeatAsset)-[:SUPPORTED_BY]->(e:NeatEvidence)
+                  -[:INDEXED_AS]->(x:{self.text})-[:ON_PAGE]->(p:{self.page})
+            WHERE all(k IN keys($pin) WHERE x[k]=$pin[k] AND p[k]=$pin[k])
+              AND x.uid=e.uid AND x.asset=a.id AND x.key=a.key AND x.evidence=e.id
+              AND x.page_id=p.uid AND x.page=e.page AND p.page=e.page
+              AND x.model=$model AND x.revision=$revision AND size(x.vector)=384
+              AND (p.vector IS NULL OR (p.model=$clip AND p.revision=$clip_rev AND size(p.vector)=512))
+            RETURN collect(x.uid), collect(DISTINCT p.uid), count(DISTINCT CASE WHEN p.vector IS NOT NULL THEN p END),
+                   COUNT {{ (:{self.text}) }}, COUNT {{ (:{self.page}) }}
+        """, pin=self.pin, reader=reader, model=embeddings.profile()["model"],
+                        revision=embeddings.profile()["revision"], clip=visual.MODEL, clip_rev=visual.REVISION)
+        ids, pages, nv, nx, np = result.single(strict=True)
+        require(len(ids) == nx == len(self.rows) and set(ids) == self.rows.keys()
+                and nv == sum("vector" in p for p in self.pages.values())
+                and len(pages) == np == len(self.pages) and set(pages) == self.pages.keys())
+        check(self.head, self.current(who), who)
+
+    def _lane(self, tx, lane, value):
+        if lane == "fulltext":
+            call = "db.index.fulltext.queryNodes($name,$value)"
+        else:
+            call = "db.index.vector.queryNodes($name,32,$value)"
+        result = tx.run(f"CALL {call} YIELD node, score RETURN node.uid AS uid, score",
+                        name=self._name(lane), value=value)
+        scores = {}
+        for uid, score in result:
+            require(math.isfinite(score))
+            if lane == "visual":
+                p = self.pages[uid]
+                key = (p["document"], p["page"])
+            else:
+                key = self.rows[uid]["key"]
+            # Neo4j cosine is shifted to [0,1]. Use the incumbent E5 cosine floor.
+            if lane != "vector" or 2 * score - 1 >= .79:
+                scores[key] = max(score, scores.get(key, 0.))
+        return scores
+
+    def compare(self, who: str, text: str, *, edition: str, generation: int) -> Comparison:
+        require(type(text) is str and text.isprintable() and 1 <= len(text) <= 240 and literal(text))
+        require(edition == self.head["edition"] and type(generation) is int
+                and generation == self.head["generation"])
+        check(self.head, self.current(who), who)
+        with self.driver.session(default_access_mode="READ") as session:
+            self._schema(session)
+            return session.execute_read(self._compare, who, text)
+
+    def _compare(self, tx, who: str, text: str) -> Comparison:
+        self._eligible(tx, who)
+        ranks, times = {}, {}
+        for lane in ["baseline", *self.schemas]:
+            check(self.head, self.current(who), who)
+            start = perf_counter()
+            if lane == "baseline":
+                scores = dict(intent.fuse(text, {u: r["quote"] for u, r in self.rows.items()}, None))
+                ranks[lane] = list(dict.fromkeys(self.rows[u]["key"] for u in scores))
+            else:
+                if lane == "fulltext":
+                    lexical = self._lane(tx, lane, literal(text))
+                    ranks[lane] = fuse([lexical])
+                elif lane == "vector":
+                    dense = self._lane(tx, lane, embeddings.query_vector(text))
+                    ranks[lane] = fuse([dense])
+                else:
+                    ranks[lane] = fuse([self._lane(tx, lane, self.encoder.query(text))])
+            times[lane] = 1000 * (perf_counter() - start)
+
+        check(self.head, self.current(who), who)
+        start = perf_counter()
+        # Only an authorized, verified SEE_ALSO or REFERENCES edge can nominate its source.
+        merged = fuse([lexical, dense])
+        edges = {a["key"]: 1 / (merged.index(a["target"]) + 1)
+                 for a in self.assets if a["via"] and a["target"] in merged[:8]}
+        priority = list(self.inventory.mentions(text.lower()))
+        for word in nlp.CODE.findall(text.lower()):
+            priority.extend(sorted(self.inventory.prefix.get(word, ())))
+        ranks["hybrid"] = fuse([lexical, dense, edges], priority)
+        times["hybrid"] = times["fulltext"] + times["vector"] + 1000 * (perf_counter() - start)
+        check(self.head, self.current(who), who)
+        return Comparison(ranks, times)
