@@ -170,3 +170,28 @@ DOCUMENTS = tuple(_pin(DOCUMENTS, BUNDLE))
 REVIEW = tuple(_pin(REVIEW, BUNDLE))
 QUALIFIED = tuple(_pin(QUALIFIED, BOOK))
 BOOK_REVIEW = tuple(_pin(BOOK_REVIEW, BOOK))
+
+
+# Fresh public controls after the second independent review. Preserve all
+# earlier groups and their counts. A late match needs its opener as context.
+GUARDS = tuple(_pin((
+    *_no("Show the closed latch figures F21A and F21B",
+         "Show the closed latch figures F21B and F21A",
+         "Show the open latch figures F21B and F21A",
+         "Show the open latch figures F21A and F21B",
+         "Show the closed latch figures F21A and Q4",
+         "Open the square tile drawings Q4 and F21A"),
+    _ordered("Open figures F21B and F21A", OPEN, CLOSED),
+    _ordered("Show table T7 and figure F21B", KIT, OPEN),
+    _one("Find the caption with the locking pin on the closed latch figure", CLOSED[1:], CLOSED[:1]),
+    _one("Find the captions with the locking pin on the closed latch figure", CLOSED[1:], CLOSED[:1]),
+    _one("Which pages show the locking pin on the closed latch figure?", CLOSED[1:], CLOSED[:1]),
+    _one("Find all captions with the square tile reverse figure", TILE[1:], TILE[:1]),
+    *_no("Find both captions with the locking pin on the closed latch figure",
+         "Find two pages with the square tile reverse figure",
+         "Show the pages of F21A and F21B",
+         "Show the pages that latch service points to",
+         "Show the locking pin continuation of figure F21A"),
+    _one("Find both captions with the closed latch figure", CLOSED),
+    _one("Show all original pages of the square tile figure", TILE),
+), BUNDLE))

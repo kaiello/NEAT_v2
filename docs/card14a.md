@@ -271,3 +271,20 @@ Combining a page request with a list or a redirect, or qualifying a
 continuation with additional descriptive detail, remains unsupported.
 The public checks do not close independent review, unseen NLQ or the
 Card 14B registry gate.
+
+### R71 final support guards
+
+A fresh independent review reproduced all 80 cases on `4e72e30` and
+found two additional incorrect support classes. Freeze the new pairs
+separately before changing selection. Keep the default reader unchanged.
+
+* Decline a coordinated request with descriptive detail. An independently
+  named second object cannot inherit support from the first. Continue to
+  accept plain ordered typed names and IDs.
+* A content condition applies to each requested caption or page. Preserve
+  only the matching lines as support and keep the opening caption as
+  context when a later page alone matches. Require two witnessed pages
+  for a filtered pair. Preserve explicit whole-object navigation.
+* Require all previous cases and the new group, including full and range
+  reads. Check the user-facing CLI and the independent source truth in
+  normal and optimized Python. Preserve the independent review boundary.

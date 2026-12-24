@@ -93,3 +93,31 @@ class Review(unittest.TestCase):
         self.assertEqual(select("Find the bypass valves", items[:3], keys[:3]), ("ambiguous", keys[:3]))
         for bad, pool in ((q, keys[:2]), (q, keys), ("Find the bent bypass valve", keys[:3])):
             self.assertEqual(select(bad, items[:max(3, len(pool))], pool), ("abstained", []))
+
+    def test_no_shared_descriptive_credit_on_a_list(self):
+        items = [plate("K8", "image", (1,)), plate("K9", "image", (2,))]
+        items[1]["parts"][0]["quote"] = "Image K9: Amber rotor."
+        for pair in ("K8 and K9", "K9 and K8"):
+            for color in ("violet", "amber"):
+                query = f"Show the {color} rotor photos {pair}"
+                self.assertEqual(select(query, items, ["K9", "K8"]), ("abstained", []))
+            status, picks = select(f"Show photos {pair}", items, ["K9", "K8"])
+            self.assertEqual((status, [p.key for p in picks]), ("sources", pair.split(" and ")))
+
+    def test_content_filters_apply_to_each_page(self):
+        item = plate("K8", "image", (2, 5))
+        for q, ids in (("Show all pages for the violet rotor photo", ("K8-0", "K8-1")),
+                       ("Find all captions with the violet rotor photo", ("K8-0",)),
+                       ("Which pages show the spindle photo?", ("K8-1",)),
+                       ("Find the captions with the spindle photo", ("K8-1",))):
+            status, picks = select(q, [item], ["K8"])
+            self.assertEqual(status, "sources")
+            self.assertEqual(picks[0].support, ids)
+        for q in ("Find both captions with the spindle photo",
+                  "Find both captions with the violet rotor photo",
+                  "Find 2 printed pages with the spindle photo"):
+            self.assertEqual(select(q, [item], ["K8"]), ("abstained", []))
+        item["parts"][0]["quote"] = "Image K8: Spindle."
+        status, picks = select("Find both captions with the spindle photo", [item], ["K8"])
+        self.assertEqual(status, "sources")
+        self.assertEqual(picks[0].support, ("K8-0", "K8-1"))

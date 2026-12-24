@@ -14,7 +14,7 @@ from neat.local_client import ask, open_source
 from tools.etl import pipeline
 
 from . import __main__ as cli
-from .cases import BENCH, BOOK_REVIEW, DOCUMENTS, QUALIFIED, REVIEW
+from .cases import BENCH, BOOK_REVIEW, DOCUMENTS, GUARDS, QUALIFIED, REVIEW
 from .grading import check_identity, grade
 
 
@@ -86,6 +86,8 @@ def run(graph, folder):
     links |= extra
     reports["review"], extra = measure(rt, REVIEW, head, originals)
     links |= extra
+    reports["guards"], extra = measure(rt, GUARDS, head, originals)
+    links |= extra
     _denials(rt, links)
     handlers.index(dict(build=head["build"], expected=1, access=dict(read=[], source=[])), None, runtime=rt)
     require(ask(rt, "T7") == dict(status="withheld"))
@@ -107,7 +109,7 @@ def main():
     with cli.launcher(parser.parse_args().standalone) as graph, TemporaryDirectory() as folder:
         reports = run(graph, folder)
     print(core.canonical(reports).decode())
-    return int(any(reports[k]["misses"] for k in ("indexed", "documents", "qualified", "review", "book_review")))
+    return int(any(reports[k]["misses"] for k in ("indexed", "documents", "qualified", "review", "book_review", "guards")))
 
 
 if __name__ == "__main__":
