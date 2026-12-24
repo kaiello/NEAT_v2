@@ -19,8 +19,23 @@ from .cases import BENCH, QUALIFIED
 from .grading import grade
 
 
+def check_identity(build: str, row: dict, qualified: bool) -> None:
+    """Bind the issued link to the exact printed segment, even on a shared page."""
+    aid = core.identify("asset", build, row["document"], row["asset"], row["kind"])
+    require(row.get("asset_id", aid) == aid)
+    anchor = {k: row[k] for k in ("page", "label", "line", "method", "quote")}
+    if qualified:
+        anchor["occurrence"] = row["occurrence"]
+        expected = core.identify("qualified-segment", aid, anchor)
+    else:
+        anchor.update({k: row[k] for k in ("index", "start", "end", "text_sha256", "document")})
+        expected = core.identify("evidence", aid, anchor)
+    require(row["id"] == expected)
+
+
 def _read(rt, head, raw, got, row):
     doc, page = row["document"], row["page"]
+    check_identity(head["build"], row, doc == "book")
     pdf = raw[doc]
     digest = sha256(pdf).hexdigest()
     version = "v1" if doc == "book" else digest
@@ -62,7 +77,10 @@ def measure(rt, cases, head, originals):
         start = perf_counter()
         got = ask(rt, case.question, edition="r1", generation=1)
         times.append((perf_counter() - start) * 1000)
-        score = grade(case, got)
+        score = grade(case, got, indexed=rt.indexed is not None)
+        counts["disposition"] += int(score["disposition"] == case.mode)
+        for k in ("seeds", "routes", "ordered", "typed"):
+            counts[k] += int(score[k])
         counts.update({case.mode: 1, "correct_" + case.mode: int(score["matched"]),
                        "related": int(score["disposition"] == "related"),
                        "surplus": score["surplus"], "missing": score["missing"],

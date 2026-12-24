@@ -14,10 +14,14 @@ class Pick:
     detail: bool = False
 
 
+# Similarity expansions such as bolted → closed have no witness authority.
+_EQUIVALENTS = {w: nlp.STATES[w] for w in ("upstream", "downstream", "shut", "lamp")}
+
+
 def _words(text: str) -> tuple[str, ...]:
     # Retain order, spatial words and repeated modifiers. Only use the existing
     # reader's directional and state vocabulary for descriptive navigation.
-    return tuple(nlp.STATES.get(w, nlp.singular(w)) for w in re.findall("[a-z0-9]+", text.lower()))
+    return tuple(_EQUIVALENTS.get(w, nlp.singular(w)) for w in re.findall("[a-z0-9]+", text.lower()))
 
 
 def within_budget(assets: list[dict]) -> bool:
@@ -69,7 +73,7 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     if (re.search(r"\b(?:in|at|by|from|of|within|into)\b", request)
             or visual and re.search(r"\bto\b", request)):
         return ()
-    wanted = tuple(nlp.STATES.get(w, w) for w in d.caption)
+    wanted = tuple(_EQUIVALENTS.get(w, w) for w in d.caption)
     if wanted[:1] == ("about",):
         wanted = wanted[1:]
     if not wanted:
@@ -157,13 +161,15 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
         if key not in allowed or not within_budget([literal]):
             return nlp.EMPTY
         return "verified", [Pick(key, tuple(p["id"] for p in literal["parts"]))]
-    if term in inv.prefix:
-        family = sorted(inv.prefix[term])
+    typed = re.fullmatch(r"(figure|image|table) ([a-z]+[0-9]+)", term)
+    prefix = typed[2] if typed else term
+    if prefix in inv.prefix and prefix not in inv.by_lower:
+        family = sorted(k for k in inv.prefix[prefix] if not typed or inv.by_key[k]["kind"] == typed[1])
         return ("ambiguous", family) if 2 <= len(family) <= nlp.LIMIT and set(family) <= allowed else nlp.EMPTY
     # Reject unsupported punctuation before tokenization could erase units.
     if not re.fullmatch(r"[a-z0-9 ,'-]+", text):
         return nlp.EMPTY
-    if intent.PAGE.search(text) and plan.NUMBER.search(text):
+    if (intent.PAGE.search(text) or re.search(r"\b(?:row|column|line)s?\b", text)) and plan.NUMBER.search(text):
         return nlp.EMPTY
     targets = plan.parse(question, inv)
     if not targets or (len(targets) > 1 and (any(not t.keys for t in targets) or

@@ -78,6 +78,10 @@ class Reader:
         by_key = {a["key"]: a for a in index["assets"]}
         rows, hits, routed = {}, [], []
         for pick in picks:
+            # qualified/v1 has no reviewed cell annotations. Support only
+            # whole-table navigation there, never infer cells from whitespace.
+            if pick.detail and by_key[pick.key]["kind"] == "table" and "projection" in index:
+                return dict(status="abstained")
             route, keys, path = self.adapter.path(who, index, pick.key)
             if route == "ambiguous" and len(picks) == 1 and not pick.detail:
                 return dict(status="ambiguous", candidates=keys)
@@ -124,6 +128,10 @@ class Reader:
                 and row["version"] == source["version"] and row["source_sha256"] == source["sha256"]
                 and all(row[k] == asset[k] for k in ("key", "kind"))
                 and all(row[k] == part[k] for k in ("document", "page", "line", "method", "quote")))
+        if "projection" in index:
+            anchor = {k: part[k] for k in ("page", "label", "line", "method", "quote")}
+            anchor["occurrence"] = row.get("occurrence")
+            require(part["id"] == core.identify("qualified-segment", asset["id"], anchor))
         result = dict(part, asset=asset["key"], asset_id=asset["id"], kind=asset["kind"],
                       link=query._link(head, part), role=role, occurrence=row.get("occurrence"))
         if "cells" in row:

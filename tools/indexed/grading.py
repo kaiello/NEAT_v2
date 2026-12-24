@@ -50,7 +50,7 @@ def _routes(case: Case, result: dict, rows: list[dict]) -> bool:
     return True
 
 
-def grade(case: Case, result: dict) -> dict:
+def grade(case: Case, result: dict, *, indexed: bool = False) -> dict:
     """Credit optional context once. Compare order independently of link multiplicity."""
     status = result["status"]
     disposition = {"verified": "support", "sources": "support", "candidates": "related",
@@ -64,7 +64,8 @@ def grade(case: Case, result: dict) -> dict:
     missing = (required - got).total()
     optional = (got - required) & allowed
     surplus = (got - required - optional).total()
-    ordered = tuple(line for line in lines if line not in allowed) == case.required
+    delivered = tuple(line for line in lines if line not in allowed)
+    ordered = delivered == case.required
     if status in ("ambiguous", "abstained"):
         expected = dict(status=status)
         if status == "ambiguous":
@@ -76,9 +77,11 @@ def grade(case: Case, result: dict) -> dict:
         valid = bool(case.required)
         for line, row in zip(lines, rows, strict=True):
             role = "context" if line in allowed else "support"
+            if indexed:
+                valid &= bool(row.get("asset_id")) and row.get("role") == role
             valid &= (bool(row.get("link")) and type(line.page) is int and type(line.line) is int
                       and (row.get("role") == role or "role" not in row and "asset_id" not in row))
-    matched = (disposition == case.mode and seeds and routes and ordered and valid
-               and not missing and not surplus)
-    return dict(matched=matched, disposition=disposition, seeds=seeds, routes=routes, ordered=ordered,
+    typed = valid and not missing and not surplus
+    matched = (disposition == case.mode and seeds and routes and ordered and typed)
+    return dict(matched=matched, disposition=disposition, seeds=seeds, routes=routes, ordered=ordered, typed=typed,
                 missing=missing, surplus=surplus, context=optional.total())
