@@ -16,6 +16,8 @@ MANIFEST = ROOT / "docs/engineering.toml"
 BOARD = ROOT / "docs/board.md"
 REVIEWED = "a753baa77ce398439220dfde581f9cf37294eeae"
 FIRST_CLOUD = "61875dfa088b2f8185942e4779b1b1c7a7bf99e6"
+# First integrated verifier with the restored source bytes and strict evidence checks.
+CORRECTED_RUNTIME = "73cb8a07d08669e60afe29ed533e3d469fff11b4"
 # Each record has a path. Singular relations point to the named table.
 FIELDS = {
     "goal": "", "requirement": "goal", "card": "requirements title status needs gates",
@@ -159,8 +161,8 @@ def check_cloud(results):
             passes.add(row["commit"])
     require(len(passes) <= 1, "corrected Cloud passes must share one revision")
     for sha in passes:
-        require(sha != FIRST_CLOUD and FIRST_CLOUD in git_files("rev-list", sha),
-                "corrected Cloud passes need a later revision")
+        require(CORRECTED_RUNTIME in git_files("rev-list", sha),
+                "corrected Cloud passes need the corrected runtime")
 
 
 def validate(data):
