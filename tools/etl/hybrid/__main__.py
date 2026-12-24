@@ -171,6 +171,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--visual", action="store_true", help="include offline CLIP page ranking")
     mode.add_argument("--atlas", action="store_true", help="run only the 190-page downstream gate")
+    mode.add_argument("--qualified", action="store_true", help="exercise the normalized import boundary")
     args = parser.parse_args()
     logging.getLogger("neo4j").setLevel(logging.ERROR)
     try:
@@ -179,7 +180,11 @@ def main():
             from .standalone import sandbox
             launcher = sandbox
         with launcher() as graph:
-            report = _large(graph) if args.atlas else _small(graph, args.visual)
+            if args.qualified:
+                from .sample import exercise
+                report = exercise(graph)
+            else:
+                report = _large(graph) if args.atlas else _small(graph, args.visual)
         print(core.canonical(report).decode())
     except Exception:
         print('{"status":"blocked"}')

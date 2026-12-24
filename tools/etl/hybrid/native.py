@@ -23,7 +23,7 @@ def check(bound: dict, active: dict, who: str) -> None:
 
 def literal(text: str) -> str:
     """Use only quoted alphanumeric terms in the Lucene query parser."""
-    return " ".join(f'"{word}"' for word in re.findall("[a-z0-9]+", text.lower()))
+    return " ".join(f'"{word}"' for word in re.findall(r"[^\W_]+", text.lower()))
 
 
 def cells(edition: str, key: str, row: str) -> list[str]:
@@ -84,7 +84,7 @@ def records(pin, index, vectors, occurrences, encoder=None, originals=None):
                           vector=_vector(vectors[eid], 384))
             if occurrences[eid]:
                 record["occurrence"] = occurrences[eid]
-            if kind == "table" and not quote.startswith("Table " + key):
+            if kind == "table" and "projection" not in index and not quote.startswith("Table " + key):
                 record["cells"] = cells(index["edition"], key, quote)
             rows[uid] = record
     require(len(rows) == len(vectors) == len(occurrences))
@@ -101,9 +101,12 @@ class Native:
     """One builder, no concurrent writers. No caller-supplied labels, indexes or Cypher."""
 
     def __init__(self, backend: graph.NeoGraph, current: Callable[[str], dict], head: dict,
-                 index: dict, vectors: dict, occurrences: dict, *, encoder=None, originals=None):
+                 index: dict, vectors: dict, occurrences: dict, *, encoder=None, originals=None,
+                 operator="reader", edges=()):
         self.current, self.head, self.driver = current, head, backend.driver
-        check(head, current("reader"), "reader")
+        self.operator, self.edges = operator, list(edges)
+        self.profile = embeddings.profile()
+        check(head, current(operator), operator)
         self.pin, _, self.assets, _ = graph._plan(index, head["ticket"], head["access"]["read"])
         require(all(head[k] == v for k, v in self.pin.items()))
         self.inventory = nlp.Inventory(index["assets"])
@@ -150,15 +153,38 @@ class Native:
                 MATCH (e:NeatEvidence {{uid:r.uid}}), (p:{self.page} {{uid:r.page_id}})
                 CREATE (e)-[:INDEXED_AS]->(x:{self.text})-[:ON_PAGE]->(p) SET x = r
             """, rows=list(self.rows.values())).consume()
-        # No partial repair. Read back and compare all properties, including vectors.
+            if self.edges:
+                tx.run(f"""
+                    UNWIND $edges AS row
+                    MATCH (x:{self.text} {{evidence:row.eid}}),
+                          (a:NeatAsset {{ticket:$ticket, key:row.target}})
+                    CREATE (x)-[r:PRINTED_TARGET]->(a) SET r=row
+                """, edges=self.edges, ticket=self.pin["ticket"]).consume()
+        self._readback(tx)
+
+    def _readback(self, tx):
+        # Compare all properties including vector bytes before scoring. This
+        # linear development check is deliberately separate from lane timing.
         for label, expected in ((self.text, self.rows), (self.page, self.pages)):
             got = tx.run(f"MATCH (x:{label}) RETURN properties(x) AS row")
             actual = [r["row"] for r in got]
             require(len(actual) == len(expected) and all(expected[r["uid"]] == r for r in actual))
             require({r["uid"] for r in actual} == expected.keys())
 
+        if self.edges:
+            result = tx.run(f"""
+                MATCH (x:{self.text})-[r:PRINTED_TARGET]->(a:NeatAsset)
+                RETURN x.evidence, x.key, a.ticket, a.key, properties(r)
+            """)
+            edges = []
+            for eid, key, ticket, target, row in result:
+                require(ticket == self.pin["ticket"] and row["eid"] == eid
+                        and row["source"] == key and row["target"] == target)
+                edges.append(row)
+            require(sorted(map(core.canonical, edges)) == sorted(map(core.canonical, self.edges)))
+
     def build(self) -> dict:
-        check(self.head, self.current("reader"), "reader")
+        check(self.head, self.current(self.operator), self.operator)
         with self.driver.session() as session:
             version = session.run("CALL dbms.components() YIELD versions, edition RETURN versions[0], edition")
             require(tuple(version.single(strict=True)) == ("5.26.12", "community"))
@@ -178,7 +204,7 @@ class Native:
             for lane in self.schemas:
                 session.run("CALL db.awaitIndex($name, 90)", name=self._name(lane)).consume()
             self._schema(session)
-            self._eligible(session, "reader")
+            self._eligible(session, self.operator)
         return dict(assets=len(self.assets), pages=len(self.pages), passages=len(self.rows),
                     visuals=sum("vector" in p for p in self.pages.values()), online=list(self.schemas))
 
@@ -186,6 +212,7 @@ class Native:
         check(self.head, self.current(who), who)
         reader = graph._grant(self.head["ticket"], who)
         require(graph._read(tx, self.pin, reader) == self.assets)
+        self._readback(tx)
         # Both labels must equal the authorized projection, including pages without CLIP.
         # Check physical relationships and revisions before the first scoring call.
         result = tx.run(graph._RELEASE + graph._AUTH + f"""
@@ -194,16 +221,11 @@ class Native:
             WHERE all(k IN keys($pin) WHERE x[k]=$pin[k] AND p[k]=$pin[k])
               AND x.uid=e.uid AND x.asset=a.id AND x.key=a.key AND x.evidence=e.id
               AND x.page_id=p.uid AND x.page=e.page AND p.page=e.page
-              AND x.model=$model AND x.revision=$revision AND size(x.vector)=384
-              AND (p.vector IS NULL OR (p.model=$clip AND p.revision=$clip_rev AND size(p.vector)=512))
-            RETURN collect(x.uid), collect(DISTINCT p.uid), count(DISTINCT CASE WHEN p.vector IS NOT NULL THEN p END),
-                   COUNT {{ (:{self.text}) }}, COUNT {{ (:{self.page}) }}
-        """, pin=self.pin, reader=reader, model=embeddings.profile()["model"],
-                        revision=embeddings.profile()["revision"], clip=visual.MODEL, clip_rev=visual.REVISION)
-        ids, pages, nv, nx, np = result.single(strict=True)
-        require(len(ids) == nx == len(self.rows) and set(ids) == self.rows.keys()
-                and nv == sum("vector" in p for p in self.pages.values())
-                and len(pages) == np == len(self.pages) and set(pages) == self.pages.keys())
+            RETURN collect(x.uid), collect(DISTINCT p.uid)
+        """, pin=self.pin, reader=reader)
+        ids, pages = result.single(strict=True)
+        require(len(ids) == len(self.rows) and set(ids) == self.rows.keys()
+                and len(pages) == len(self.pages) and set(pages) == self.pages.keys())
         check(self.head, self.current(who), who)
 
     def _lane(self, tx, lane, value):
@@ -227,6 +249,7 @@ class Native:
         return scores
 
     def compare(self, who: str, text: str, *, edition: str, generation: int) -> Comparison:
+        require(embeddings.profile() == self.profile)
         require(type(text) is str and text.isprintable() and 1 <= len(text) <= 240 and literal(text))
         require(edition == self.head["edition"] and type(generation) is int
                 and generation == self.head["generation"])
@@ -264,7 +287,9 @@ class Native:
         priority = list(self.inventory.mentions(text.lower()))
         for word in nlp.CODE.findall(text.lower()):
             priority.extend(sorted(self.inventory.prefix.get(word, ())))
+        ranks["without_graph"] = list(dict.fromkeys(priority + merged))
         ranks["hybrid"] = fuse([lexical, dense, edges], priority)
         times["hybrid"] = times["fulltext"] + times["vector"] + 1000 * (perf_counter() - start)
+        times["without_graph"] = times["fulltext"] + times["vector"]
         check(self.head, self.current(who), who)
         return Comparison(ranks, times)
