@@ -210,6 +210,9 @@ def validate(data):
     require("Adopt14" in cards and "C14" in cards["Adopt14"]["needs"]
             and {"Synthetic14", "Review14", "NativeReview14"} <= set(cards["Adopt14"]["gates"]),
             "Adoption requires integrated checks and independent Cloud and Windows review")
+    for key, needs in (("Corpus", {"PR13", "Adopt14"}), ("NLQ", {"Corpus"}),
+                       ("C16", {"NLQ"}), ("C9", {"C8A", "NLQ", "C16"})):
+        require(key in cards and needs <= set(cards[key]["needs"]), f"{key}: missing roadmap prerequisites")
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
         if kind == "card":

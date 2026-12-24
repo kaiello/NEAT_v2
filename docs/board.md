@@ -10,9 +10,10 @@ Human review only. No actions or approvals.
 
 - Hold Adopt14 (C14, NativeReview14, Review14, proposed) · [Owner decision on indexed route](../docs/card14.md)
 - Review C14 · [Integrated synthetic retrieval](../docs/card14.md)
-- Hold C9 (NLQ, deferred) · [AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap)
-- Hold Corpus (PR13, deferred) · [Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap)
-- Hold NLQ (Corpus, deferred) · [Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold C16 (NLQ, deferred) · [Card 16 - Measured improvements](../docs/build-plan.md#card-16--measured-improvements)
+- Hold C9 (C16, NLQ, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold Corpus (Adopt14, PR13, deferred) · [Card 15 - Approved corpus ingest](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
+- Hold NLQ (Corpus, deferred) · [Card 15 - Independent unseen evaluation](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold PR13 (proposed) · [Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap)
 
 ## Kanban
@@ -22,9 +23,10 @@ Human review only. No actions or approvals.
 | review | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pending)](../docs/card14.md), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pending)](../docs/card14.md#independent-review-boundaries) |
 | proposed | [Adopt14 · Owner decision on indexed route](../docs/card14.md) | [R71](../docs/card14.md) | C14, NativeReview14, Review14, Synthetic14 | — |
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
-| deferred | [C9 · AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, NLQ | — |
-| deferred | [Corpus · Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | PR13 | — |
-| deferred | [NLQ · Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | Corpus | — |
+| deferred | [C16 · Card 16 - Measured improvements](../docs/build-plan.md#card-16--measured-improvements) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | NLQ | — |
+| deferred | [C9 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ | — |
+| deferred | [Corpus · Card 15 - Approved corpus ingest](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Adopt14, PR13 | — |
+| deferred | [NLQ · Card 15 - Independent unseen evaluation](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Corpus | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
 | implemented | [C5B · Cross-document evidence](../docs/spec.md#second-corpus) | [R17-R20](../docs/spec.md#second-corpus) | C5A | [Lumen (missed)](../docs/acceptance.md#frozen-inputs-and-method) |

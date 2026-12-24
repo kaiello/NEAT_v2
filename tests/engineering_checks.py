@@ -97,8 +97,9 @@ class Trace(unittest.TestCase):
         self.assertIn("Hold Adopt14 (", eng.ready(self.original))
         # The proposed roadmap owns no implementation or measurement.
         plans = dict(PR13=("proposed", ["PR12"], ["CorrectedCloud"]),
-                     Corpus=("deferred", ["PR13"], []), NLQ=("deferred", ["Corpus"], []),
-                     C9=("deferred", ["C8A", "NLQ"], []))
+                     Corpus=("deferred", ["PR13", "Adopt14"], []),
+                     NLQ=("deferred", ["Corpus"], []), C16=("deferred", ["NLQ"], []),
+                     C9=("deferred", ["C8A", "NLQ", "C16"], []))
         owners = {row["card"] for row in self.original["component"].values()}
         for key, (status, needs, gates) in plans.items():
             with self.subTest(card=key):
@@ -107,6 +108,11 @@ class Trace(unittest.TestCase):
                 self.assertIn("R70", card["requirements"])
                 self.assertNotIn(key, owners)
                 self.assertIn("Hold " + key + " (", eng.ready(self.original))
+                for dependency in needs:
+                    with self.subTest(missing=dependency):
+                        self.data = deepcopy(self.original)
+                        self.data["card"][key]["needs"].remove(dependency)
+                        self.reject()
 
     def test_self_and_indirect_cycle(self):
         for parent in ("PR11", "PR12"):

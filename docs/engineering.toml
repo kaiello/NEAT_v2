@@ -52,9 +52,10 @@ PR12 = {title="Cloud verification", requirements=["R69"], status="implemented", 
 # R70 development measurements are separate from adoption and independent review.
 PR13Lab = {title="Synthetic parallel ingest and native retrieval", requirements=["R70"], status="experimental", path="docs/pr13.md", needs=["C8A"], gates=["CorrectedCloud"]}
 PR13 = {title="Owner decision on PR13 adoption", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
-Corpus = {title="Approved public or licensed corpus ingest", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR13"], gates=[]}
-NLQ = {title="Independent unseen questions and citation acceptance", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["Corpus"], gates=[]}
-C9 = {title="AWS packaging and console approval", requirements=["R01-R12","R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["C8A","NLQ"], gates=[]}
+Corpus = {title="Card 15 - Approved corpus ingest", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["PR13","Adopt14"], gates=[]}
+NLQ = {title="Card 15 - Independent unseen evaluation", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["Corpus"], gates=[]}
+C16 = {title="Card 16 - Measured improvements", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-16--measured-improvements", needs=["NLQ"], gates=[]}
+C9 = {title="Card 17 - Lambda packages and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16"], gates=[]}
 
 [component]
 IndexedReader = {card="C14A", path="tools/indexed/reader.py"}

@@ -63,23 +63,8 @@ independent read-only inspection. Practice 13 binds the [source checks
 and separate gates](pr13.md#integration-checks) to measured revisions.
 The local graph double alone cannot establish native index behavior.
 
-**Private corpus.** Require separate permission for the real corpus and
-its environment before ingesting public or certified licensed originals.
-Keep provenance, rights, source identities and byte digests in private
-records. Defer `retrieve` and `evaluate` to the real-data natural-language
-query phase.
-
-**Independent acceptance.** With separate owner approval, freeze the
-candidate and test unseen questions against independently prepared
-expected evidence. Require exact document, edition, physical page, printed
-label and asset citations. Reopen authorized originals and check denials,
-ambiguity and abstention. Limit answers to retrieval without figure
-interpretation. The [Card 6d no-go](research-index.md#card-6d-results)
-stands. Keep prior evaluations closed.
-
-**Card 9 remains deferred.** AWS packaging and handoff require a separate
-owner decision. Require [console review](aws-console-checklist.md) and
-explicit owner approval of the exact artifact and target before deployment.
+The [deferred work](#card-15--corpus-and-independent-evaluation) retains
+the original board IDs for corpus access, unseen questions and packaging.
 
 ## Card 14A · opt-in indexed Search
 
@@ -88,6 +73,58 @@ witness selection and independently authorized Source delivery. Keep
 the default reader, R70 measurements and deferred gates unchanged.
 Use the [public development gate](card14a.md#public-engineering-gate)
 before an independent review.
+
+## Card 14B and integrated review
+
+[Card 14B](card14b.md) owns release completion, index readiness and the
+registry. [Grant changes](card14b-grants.md) follow the same activation
+gate. Check the [combined reader](card14.md) against the exact release.
+Keep the incumbent as default. Resolve the earlier Windows identity
+mismatch and require independent Cloud and Windows review of the combined
+candidate before an owner decision.
+
+## Card 15 · Corpus and independent evaluation
+
+Both stages remain deferred. Require a successful independent review
+of the exact [Card 14 candidate](card14.md) and owner approvals for PR13
+and Adopt14.
+
+1. **Corpus** requires separate permission for the originals and their
+   environment. Verify rights and pin each approved public or certified
+   licensed original by document, edition, version and digest. Review
+   extraction, physical pages, printed labels, occurrences, table rows
+   and printed links before activation. Keep inputs, provenance and
+   receipts private.
+2. **NLQ** requires separate approval. Freeze the candidate, scoring rules
+   and acceptance criteria before a separate evaluator runs unseen
+   questions against independently prepared evidence. Use `retrieve`
+   and `evaluate` through Search and Source only in this phase. Score
+   ordered support, clarification, abstention, missing and extra links.
+   Check document, edition, physical page, printed label and asset against
+   each original. Verify full and range reads, stale links and denial after
+   revocation. Never interpret figures. Keep prior evaluations closed and
+   preserve the [Card 6d miss](research-index.md#card-6d-results).
+
+## Card 16 · Measured improvements
+
+Use the Card 15 measurements to identify the first failing stage and
+choose a measurable target. Compare one change at a time with the frozen
+baseline on separate development examples. Track retrieval quality,
+unsupported links, original access and latency. Preserve misses and
+reject regressions. Retain the baseline if no change is justified.
+A revised candidate needs fresh independent questions and approval.
+Never tune on the unseen set.
+
+## Card 17 · Lambda packages and console review
+
+The deferred C9 entry covers this work. Keep its C8A and NLQ prerequisites.
+Require a Card 16 decision, independent citation acceptance of the exact
+candidate and separate owner approval for packaging. Build and test the
+Lambda packages for Ingest, Index, Search and Source locally. Verify
+digests, size limits, access controls, rollback and revocation. Stop at
+the [read-only console checklist](aws-console-checklist.md).
+Require explicit approval of the exact artifact and target before any
+upload, resource change, paid call or deployment.
 
 ## Original sequence
 
