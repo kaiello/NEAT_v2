@@ -1,5 +1,6 @@
 """Lambda entry points. Tests inject adapters via Python only, never event fields."""
 from base64 import b64decode, b64encode
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
@@ -26,6 +27,7 @@ class Runtime:
     expand: bool = True
     previous: bool = False  # Evaluation injection only, never accepted from a request.
     selector: str = "v3"
+    test_selector: Callable | None = None  # Python-only local evaluation, never an event field.
 
 
 @lru_cache(maxsize=1)
