@@ -72,14 +72,21 @@ requested destination document and both witnesses for a filtered pair.
   matching PDFs and printed locations. The Windows and Linux comparison
   isolated the difference to `caption_box` for each occurrence. PDFium
   substituted fonts that the synthetic PDFs did not embed. All other
-  identity inputs matched. Keep the existing identity calculation and
-  strict pins pending a separate correction. Adoption requires fresh
-  independent checks of the corrected combined candidate on both systems.
+  identity inputs matched. The [synthetic replay](#calibrated-synthetic-replay)
+  keeps the identity calculation and strict pins unchanged. Adoption
+  requires fresh independent checks of the combined candidate on both
+  systems.
 * Standalone 14A at `f548824cbf9fc02eaa37b94a590f74202d18a741`
   passed independent Cloud review with 99/99 in both modes, 90 citation
   pairs, 16 revoked links and 47 plus 13 focused checks. The new CLI
   guards improved from 10/19 to 19/19. Both false-support findings closed
   for the public controls. This leaves Windows portability open.
+* Independent Cloud review of the standalone 14A calibration at
+  `c2f2612639de9859d4ecd03225bf5570e06a431b` matched all eight
+  occurrence identities and their input fields. Both modes passed
+  99/99 cases, 90 original and range pairs, 16 revoked links and
+  53 plus 13 controls. Five CLI requests reopened 13 originals.
+  This review covers the disposable synthetic launcher only.
 * The independent review of standalone 14B at
   `b8b409f607d29ee60691c88bd35aa639771cdfbb` passed on Cloud and
   Windows. The review reported 18/18 in each mode, including four real
@@ -206,4 +213,50 @@ python -B -m unittest tests.test_pilot.SearchRuntime tools.etl.hybrid.test_r70 t
 NEAT_RANK_TEST=1 python -B -m unittest -v \
   tools.etl.test_embeddings.PassageVectors.test_real_e5_replay \
   tools.etl.hybrid.test_search.Search.test_query_matches_frozen_encoder
+~~~
+
+## Calibrated synthetic replay
+
+The incremental update on `fee2aefc7bb1ceeb3a6e0464a8b0d9651184cf42`
+uses the [14A calibration](card14a.md#r71-synthetic-rendition-portability)
+from `c2f2612639de9859d4ecd03225bf5570e06a431b`. Only the disposable
+indexed launcher installs the profile, before graph startup. The parent
+rechecks the release and attaches a reader after publication. Both
+spawned ingest workers and the separate qualified parser calibrate in
+their own processes. A preloaded PDFium session or unknown profile
+stops the launch. The mapper change lasts until process exit. Run
+each command in a fresh interpreter. No production renderer or system
+font setting changes.
+
+On Linux at `4a6e96eee964cba3f450428428e5f63b45755766`, the eight
+original occurrence IDs and all their canonical inputs, including
+`caption_box`, matched the previous combined baseline byte for byte.
+The qualified manifest digest stayed
+`3a9761b84aa0f7a842b27b911980783e6983b2a0019a415f21abce93eff6a475`.
+The shared runtime, PDF fixtures, identity implementation, truth and
+scoring were unchanged. The earlier Windows 52/80 remains open until
+independent native verification of the combined candidate.
+
+Both modes matched 99/99 cases and 90 original and range pairs.
+All 16 distinct sealed links failed after revocation. Every field
+except timing agreed with the earlier combined Linux run.
+The five CLI cases exercised all eight IDs and reopened 13 originals.
+Both modes returned identical JSON lines. Sealed bundle output also
+matched the same requests at `fee2aefc`. The integrated smoke checked
+17 owners, 16 full and range pairs, seven altered responses and two
+grant rotations in each mode. The offline indexed suite grew from 52
+to 58 passing checks. A separate metric mismatch control stopped the
+launcher before graph startup and a spawned parser before its job.
+
+Use the Linux pins above. Repeat the following with `-O` after `-B`.
+
+~~~sh
+python -B -m tools.indexed.check --standalone
+python -B -m tools.indexed.integration
+python -B -m tools.indexed --standalone --reopen \
+  --question "Show Figure F21A and F21B" \
+  --question "Open figures Q4 and F21B" --question "Open table T7"
+python -B -m tools.indexed --standalone --qualified --reopen \
+  --question "Open figures A2 and A1" \
+  --question "Which figure does detent point to?"
 ~~~

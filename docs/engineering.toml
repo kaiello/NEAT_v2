@@ -141,6 +141,7 @@ ReaderIndependent14 = {test="HandlerChecks14", release="ReaderReview14", status=
 RegistryIndependent14 = {test="GrantChecks14", release="RegistryReview14", status="pass", commit="b8b409f607d29ee60691c88bd35aa639771cdfbb", path="docs/card14.md#independent-review-boundaries"}
 InitialMerge14 = {test="HandlerChecks14", release="Unadapted14", status="missed", commit="e34f79f1cdef19a8ccaff529b4f0082a73c24733", path="docs/card14.md#initial-joined-result"}
 JoinedReplay14 = {test="JoinedChecks14", release="Synthetic14", status="pass", commit="71e6b568b0489148d2197d56ba5b4eb941f830cc", path="docs/card14.md"}
+JoinedRendition14 = {test="HandlerChecks14", release="Synthetic14", status="pass", commit="4a6e96eee964cba3f450428428e5f63b45755766", path="docs/card14.md#calibrated-synthetic-replay"}
 JoinedWindows14 = {test="JoinedChecks14", release="NativeReview14", status="pending", path="docs/card14.md#independent-review-boundaries"}
 Independent14 = {test="JoinedChecks14", release="Review14", status="pending", path="docs/card14.md"}
 
