@@ -144,3 +144,19 @@ The [historical Linux run](card8a-paper.md#linux-replay) was on
 [independent targeted repeat and native replay](card8a-paper.md#independent-engineering-review-and-final-native-replay).
 The later report retained the Linux errors. It does not establish another
 full Linux discovery run.
+
+## R69 synthetic scan decision
+
+[FrozenRaster](cloud.md#synthetic-scan-decision) records the owner's one
+public binary exception. Only the reviewed 36,329-byte synthetic stream
+can supply the four raster sheets. The [loader](../neat/scans.py) checks
+each input and decoded image. Keep native generation diagnostic and all
+20 original SHA-256 checks independent. See the [test index](test-index.md#local-checks).
+
+The manifest preserves the first blocked Cloud gate. CorrectedCloud
+requires five passes on one revision containing the corrected runtime.
+A later result cannot replace an earlier failure. Before accepting work,
+compare the SHA and tree of **each receipt** with the exact candidate,
+even if the board shows a checked historical gate. Review the
+[thirteen practices](cloud-practices.md) for the separate production
+approval boundary.

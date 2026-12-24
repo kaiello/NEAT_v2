@@ -6,6 +6,17 @@
 
 Use the [Cloud runbook](cloud.md) for R69. The [verification skill](../.agents/skills/verify/SKILL.md)
 covers source identity, offline checks, full replay and exclusions.
+For the [four approved synthetic scans](cloud.md#synthetic-scan-decision)
+use the locked runtime and `python -B -m unittest tests.scan_checks tests.pdf_checks`.
+Repeat with `-O` after `-B`. These seven methods include all 20 unchanged
+original hashes and [negative controls](../tests/scan_checks.py).
+`python -B -m tools.scan_fixture` separately diagnoses native font
+selection. See [regeneration](cloud.md#reproduce-the-scan-checks).
+The two affected discovery methods require real graph and E5 setup.
+
+```sh
+python -B -m unittest tests.test_invariants.Invariants.test_graph_sample tests.test_invariants.Invariants.test_selectors
+```
 
 From the repository root with CPython 3.12, run the engineering tests
 without product dependencies. See the [engineering guide](engineering.md)
