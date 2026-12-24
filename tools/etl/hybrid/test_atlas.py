@@ -27,3 +27,29 @@ class Atlas(unittest.TestCase):
             with self.assertRaises(ValueError):
                 atlas.stage(store, None, {})
             self.assertIsNone(store.read("HEAD#" + cap.SCOPE))
+
+    def test_occurrence_belongs_only_to_the_caption(self):
+        pages = [
+            dict(method="ocr", lines=["SAMPLE ATLAS"]),
+            dict(method="native", lines=["Lumet 0001: One.", "Figure F5: Exposure."]),
+            dict(method="native", lines=["Page G-1", "Figure F5 (continued): Second exposure."]),
+        ]
+        assets, occurrences = atlas._assets("a" * 64, pages, [None, None, "G-1"], {2: "first", 3: "next"})
+        self.assertEqual([a["key"] for a in assets], ["SAMPLE ATLAS", "Lumet 0001", "F5"])
+        self.assertEqual([a["kind"] for a in assets], ["text", "definition", "figure"])
+        self.assertEqual([occurrences[p["id"]] for a in assets for p in a["parts"]],
+                         [None, None, "first", "next"])
+        self.assertEqual([p["line"] for p in assets[-1]["parts"]], [2, 2])
+        with self.assertRaises(ValueError):
+            atlas._assets("a" * 64, pages, [None, None, "G-1"], {2: "first"})
+
+    def test_capacity_checkpoint_alone_never_authorizes_a_read(self):
+        with TemporaryDirectory() as folder:
+            store = Objects(folder)
+            seal = cap._save(store, "seal", {})
+            store.checkpoint(cap.SEAL, seal)
+            with self.assertRaises(ValueError):
+                atlas.cite(store, None, {}, {}, "reader", "T11")
+            with self.assertRaises(ValueError):
+                atlas.stage(store, None, seal)
+            self.assertIsNone(store.read("HYBRID#atlas"))
