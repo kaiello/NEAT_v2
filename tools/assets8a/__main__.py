@@ -47,6 +47,7 @@ def _arguments():
         if command == "reader":
             p.add_argument("--model-dir", type=Path, required=True)
         if command == "public":
+            p.add_argument("--graph", action="store_true")
             p.add_argument("--originals", type=Path, required=True)
     return parser.parse_args()
 
@@ -91,7 +92,7 @@ def _comparison(args) -> tuple[dict, int]:
     from .inventory import inventory
     from .metrics import measure, score
     from time import perf_counter
-    rows = {}
+    rows, inputs = {}, []
     for edition in ("r1", "r2"):
         if args.command == "synthetic":
             from tests.card8a_fixture import fixture, gold
@@ -107,11 +108,17 @@ def _comparison(args) -> tuple[dict, int]:
             elapsed = round((perf_counter()-start)*1000)
             require(m["page_count"] == item["page_count"])
             rows[edition] = dict(score(raw, m, item["gold"]), inventory_ms=elapsed)
+            if args.graph:
+                inputs.append((raw, m, sha256(core.canonical(m)).hexdigest()))
     complete = all(row["caption"] == row["label"] == row["expected"] == row["matched"]
                    == row["discovered"] and row["verified_crops"] == row["localizable"]
                    and row["continuations"] == row["expected_continuations"]
                    and not row["wrong_boxes"] for row in rows.values())
-    return dict(editions=rows, complete=complete), 0 if complete else 1
+    report = dict(editions=rows, complete=complete)
+    if inputs and complete:
+        from .projection import rehearse
+        report["graph"] = rehearse(inputs)
+    return report, 0 if complete else 1
 
 
 def main() -> int:
