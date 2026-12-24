@@ -2,7 +2,6 @@
 import argparse
 from base64 import b64decode
 from contextlib import contextmanager
-from dataclasses import replace
 from hashlib import sha256
 import logging
 from tempfile import TemporaryDirectory
@@ -12,9 +11,8 @@ from neat.core import require
 from neat.local_client import ask, open_source
 from tools.etl import embeddings, pipeline, release
 from tools.etl.__main__ import _ingest
-from tools.etl.hybrid import bench
 from . import sample
-from .reader import Bundle, Reader
+from .reader import Reader, attach
 
 
 def launcher(standalone: bool):
@@ -30,9 +28,7 @@ def bundle(graph, folder: str) -> handlers.Runtime:
     rt = release.runtime(pipeline.Objects(folder), graph)
     sealed = _ingest(rt.store, "first", "r1", 0, 2, True)
     release.publish(rt, "first", sealed["sha256"], 0)  # Disposable fixture only.
-    engine = bench.stage(rt, "first")
-    engine.build()
-    return replace(rt, indexed=Reader(Bundle(engine, rt)))
+    return attach(rt, "first", operator="reader")
 
 
 def qualified(graph) -> tuple[handlers.Runtime, bytes]:

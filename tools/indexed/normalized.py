@@ -20,7 +20,8 @@ class Adapter:
     def current(self, who: str) -> dict:
         active = self.engine.current(who)
         native.check(self.engine.head, active, who)
-        require(active["build"] == core.identify("qualified/v1", self.digest))
+        require(core.matches(core.ID, self.digest) and active["build"] in
+                {core.identify(schema, self.digest) for schema in ("qualified/v1", "qualified/v2")})
         return active
 
     def _project(self, who: str) -> dict:
@@ -32,9 +33,8 @@ class Adapter:
         require(all(index[k] == head[k] for k in ("scope", "edition", "build")))
         return index
 
-    def _bytes(self, who: str, index: dict) -> bytes:
+    def _bytes(self, who: str, ref: dict) -> bytes:
         head = self.current(who)
-        ref, = index["sources"].values()
         observed, raw = self.original(who, dict(ref))
         require(observed == ref and type(raw) is bytes and raw and sha256(raw).hexdigest() == ref["sha256"])
         require(self.current(who) == head)
@@ -42,7 +42,8 @@ class Adapter:
 
     def snapshot(self, who: str) -> dict:
         index = self._project(who)
-        self._bytes(who, index)
+        for ref in index["sources"].values():
+            self._bytes(who, ref)
         return index
 
     def _eligible(self, who: str) -> None:
@@ -76,4 +77,4 @@ class Adapter:
         require(len(found) == 1 and params["document"] == found[0]["document"]
                 and params["page"] == str(found[0]["page"]))
         self._eligible(who)
-        return self._bytes(who, index), head
+        return self._bytes(who, index["sources"][found[0]["document"]]), head

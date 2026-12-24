@@ -18,6 +18,13 @@ class Line(NamedTuple):
     method: str = "native"
 
 
+class Owner(NamedTuple):
+    evidence: str
+    part_role: str
+    origin: str | None = None
+    header: str | None = None
+
+
 class Release(NamedTuple):
     scope: str
     edition: str
@@ -27,6 +34,7 @@ class Release(NamedTuple):
     occurrences: dict[Line, str]
     cells: dict[Line, tuple[str, ...]]
     qualified: bool = False
+    owners: dict[Line, Owner] | None = None
 
 
 class Case(NamedTuple):
@@ -64,6 +72,13 @@ def _pinned(rev: Release, result: dict, rows: list[dict], lines: tuple[Line, ...
             k: dict(version=rev.sources[k][0], sha256=rev.sources[k][1]) for k in docs}:
         return False
     for row, line in zip(rows, lines, strict=True):
+        if rev.owners is not None:
+            owner = rev.owners.get(line)
+            if not owner or row.get("id") != owner.evidence:
+                return False
+            if indexed and (row.get("region") is not None or any(
+                    k not in row or row[k] != getattr(owner, k) for k in ("part_role", "origin", "header"))):
+                return False
         if indexed:
             if "occurrence" not in row or row["occurrence"] != rev.occurrences.get(line):
                 return False

@@ -13,6 +13,7 @@ class Pick:
     redirect: bool = False
     detail: bool = False
     terminal_kind: str = ""
+    documents: frozenset[str] = frozenset()
 
 
 # Similarity expansions such as bolted → closed have no witness authority.
@@ -172,6 +173,10 @@ def _captions(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     title = f"{kind.title()} {key}"
     captions, page = [], 0
     for part in asset["parts"]:
+        if part.get("role") == "row":
+            continue
+        if "role" in part and part["role"] != ("continuation" if captions else "caption"):
+            return ()
         if kind == "table" and captions and not part["quote"].startswith("Table "):
             continue
         prefix = title + (" (continued): " if captions else ": ")
@@ -186,8 +191,9 @@ def _captions(asset: dict, d: plan.Demand) -> tuple[str, ...]:
 
 def _witness(asset: dict, d: plan.Demand, terminal: dict, dest: str) -> Pick | None:
     t, key, kind = d.target, asset["key"], asset["kind"]
+    documents = d.destinations | frozenset(t.destinations)
     if (set(t.modalities) - {kind} or d.sources - {asset.get("document")}
-            or (d.destinations | set(t.destinations)) - {terminal.get("document")}
+            or (not (d.redirect and terminal is asset) and documents - {terminal.get("document")})
             or (dest and terminal is not asset and terminal["kind"] != dest)
             or t.units or set(t.properties) - {"count"} or t.exclusions):
         return None
@@ -213,7 +219,7 @@ def _witness(asset: dict, d: plan.Demand, terminal: dict, dest: str) -> Pick | N
             proof = captions
         elif d.pair and len(proof) != 2:
             return None
-    return Pick(key, proof, d.redirect, detail, dest)
+    return Pick(key, proof, d.redirect, detail, dest, documents)
 
 
 def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list[Pick]:

@@ -1,7 +1,10 @@
 """R71. Public development gold. No imports from the parser, index or selector."""
+from hashlib import sha256
+
+from neat import core
 from tests.bench_cases import TRUTH
 
-from .grading import Case, Line, Release
+from .grading import Case, Line, Owner, Release
 
 
 def _bench(key, kind):
@@ -131,13 +134,13 @@ BOOK_REVIEW = (
 
 
 # Reviewed public originals and printed occurrences, pinned separately from
-# the Search response. Only header captions have an occurrence in a table.
+# the Search response. Preserve the pre-integration reader pins here.
 _PDFS = {
     "guide": "a666dcf241500840f91ebcae8f348bc1c6523fb0f26dd2d71760fc8273ce4ff0",
     "atlas": "5c964b6adeccddf241ed2fa5b9aaaaf177f57c76e610206179191e5e90d1c072",
     "plates": "9f5a187dbe218471169b99f7aed77031db7c6ca80a7c674b22dc08973b07f312",
 }
-BUNDLE = Release(
+_EARLIER = Release(
     "bench", "r1", 1, "8c483533de485fe810bc1967072fc4dd9cd2216431cd72d76d00546a9468eb3e",
     {doc: (digest, digest) for doc, digest in _PDFS.items()},
     {CLOSED[0]: "ddd7e39785d288e40df3c03668e6a246cf94fe3e589e2cbe85c18c57c68b5681",
@@ -147,6 +150,50 @@ BUNDLE = Release(
      TILE[0]: "efc0493c61b002d53cb57d63d19fa0f76ff53ad1acb2140af3dd32804bd66a42",
      TILE[1]: "b83025cb5fad661c79c3e6654861b2189ece2171094b881536c24cc129fc0226"},
     {KIT[1]: ("Lens caps", "2"), KIT[2]: ("Foam pads", "3")})
+
+
+def _owners():
+    """Independent sealed IDs from printed page order, including non-evidence titles."""
+    pages = (
+        ("Page G-1", "Lumen optical bench guide", *LAMP, LATCH[0]),
+        ("Page G-2", *INLET, *OUTLET, *_bench("focus rail", "definition")),
+        ("Page G-3", *_bench("lens cloth", "text")),
+        ("Page S-1", "Lumen service atlas", CLOSED[0]), ("Page S-2", CLOSED[1]),
+        ("Page S-3", *OPEN, *IMAGE), ("Page S-4", *KIT),
+        ("Page 8", *_bench("status flag", "text")), (TILE[0],), (TILE[1],))
+    owners = {}
+    for page in pages:
+        text = "\n".join(v.quote if isinstance(v, Line) else v for v in page)
+        digest = sha256(text.encode()).hexdigest()
+        for line in page:
+            if not isinstance(line, Line):
+                continue
+            aid = core.identify("asset", _EARLIER.build, line.document, line.asset, line.kind)
+            start = text.index(line.quote)
+            loc = dict(index=line.page-1, page=line.page, label=line.label, method=line.method, line=line.line,
+                       start=start, end=start+len(line.quote), quote=line.quote, text_sha256=digest,
+                       document=line.document)
+            eid = core.identify("evidence", aid, loc)
+            if line in KIT:
+                first = line == KIT[0]
+                owners[line] = Owner(eid, "caption" if first else "row", "inventory",
+                                     eid if first else owners[KIT[0]].evidence)
+            elif line in IMAGE:
+                owners[line] = Owner(eid, "caption", "printed_caption")
+            elif line.kind == "figure":
+                role = "continuation" if line in (CLOSED[1], TILE[1]) else "caption"
+                owners[line] = Owner(eid, role, "inventory")
+            else:
+                owners[line] = Owner(eid, "passage")
+    return owners
+
+
+# The release registry assigns one owner per physical table and a printed
+# caption identity to I8. Neither confers a reviewed geometric region.
+BUNDLE = _EARLIER._replace(owners=_owners(), occurrences={
+    **_EARLIER.occurrences, KIT[1]: _EARLIER.occurrences[KIT[0]], KIT[2]: _EARLIER.occurrences[KIT[0]],
+    IMAGE[0]: "663abae1e2cd02127aee5e853666232df977a9cf05180d3ef182ab2daa5d61c0"})
+
 BOOK = Release(
     "test", "r1", 1, "a5fca9c3d38b59a96076f6bb35bfde5d420390a8bf2c97eb153b3f824a828238",
     {"book": ("v1", "94d24f46f9b65ae8aa5b221be6012f83ca4b09ba41794ffcf212d5a3f23a2869")},

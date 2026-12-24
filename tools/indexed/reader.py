@@ -1,9 +1,10 @@
 """R71. Convert scoped native nominations into revalidated Search and Source responses."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from neat import core, handlers, query
 from neat.core import require
-from tools.etl.hybrid import native
+from tools.etl import release
+from tools.etl.hybrid import bench, bridge, native
 from . import normalized, selection
 
 
@@ -12,6 +13,7 @@ class Bundle:
     """Ordinary sealed E5 bundles retain the existing reader and Source limits."""
     engine: native.Native
     runtime: handlers.Runtime
+    run: str
 
     def current(self, who: str) -> dict:
         active = query.current(self.runtime, who, source=True)
@@ -21,19 +23,49 @@ class Bundle:
 
     def snapshot(self, who: str) -> dict:
         head = self.current(who)
-        index, _ = query.snapshot(self.runtime, head)
+        view = release.registry(self.runtime, self.run, who, edition=head["edition"],
+                                generation=head["generation"])
+        require(view.head == head and view.edges == self.engine.edges and self.engine.read_only)
+        require(len(view.entries) == len(self.engine.rows))
+        for eid, owner in view.entries.items():
+            row = self.engine.rows[head["ticket"] + ":" + eid]
+            require(all(row.get(k) == owner[k] for k in (
+                "evidence", "asset", "key", "kind", "role", "header", "origin", "occurrence", "region",
+                "document", "page", "line", "quote", "method")))
+            require(row["version"] == owner["source"]["version"]
+                    and row["source_sha256"] == owner["source"]["sha256"])
         require(self.current(who) == head)
-        return index
+        # The routing projection retains ordinary reader IDs. Only a separate
+        # qualified import uses the qualified-segment hash domain.
+        return dict(assets=view.index["assets"], sources=view.index["sources"], registry=view)
 
     def path(self, who: str, index: dict, key: str) -> tuple[str, list[str], list[dict]]:
         head = self.current(who)
         path, chain = query.authorized_path(self.runtime, head, who, index, key)
         require(self.current(who) == head)
-        return ("redirect" if len(path) > 1 else "direct"), [a["key"] for a in chain], path
+        view = index["registry"]
+        decision, keys = bridge.route(view.index, view.edges, key)
+        if decision not in ("direct", "redirect"):
+            return decision, keys, []
+        require(keys == [a["key"] for a in chain[:len(keys)]])
+        return decision, keys, path[:len(keys)]
 
     def reopen(self, who: str, eid: str, params: dict) -> tuple[bytes, dict]:
-        self.current(who)
-        return query.reopen(self.runtime, who, eid, params)
+        head = self.current(who)
+        data, observed = query.reopen(self.runtime, who, eid, params)
+        require(observed == head and eid in self.snapshot(who)["registry"].entries)
+        return data, head
+
+
+def attach(rt: handlers.Runtime, run: str, *, operator: str) -> handlers.Runtime:
+    """Explicit local binding. Never construct indexes on an active ticket."""
+    base = replace(rt, indexed=None)
+    engine = bench.stage(base, run, operator=operator)
+    require(engine.read_only)
+    engine.verify()
+    adapter = Bundle(engine, base, run)
+    adapter.snapshot(operator)
+    return replace(base, indexed=Reader(adapter))
 
 
 @dataclass(frozen=True)
@@ -78,7 +110,7 @@ class Reader:
         by_key = {a["key"]: a for a in index["assets"]}
         rows, hits, routed = {}, [], []
         for pick in picks:
-            # qualified/v1 has no reviewed cell annotations. Support only
+            # Qualified manifests have no reviewed cells. Support only
             # whole-table navigation there, never infer cells from whitespace.
             if pick.detail and by_key[pick.key]["kind"] == "table" and "projection" in index:
                 return dict(status="abstained")
@@ -91,7 +123,9 @@ class Reader:
             require(keys[0] == pick.key and 1 <= len(keys) == len(path) <= 3)
             # Qualified edges are external to the inventory. Only this authorized
             # path can establish the destination and the direction of a redirect.
-            if pick.terminal_kind and by_key[keys[-1]]["kind"] != pick.terminal_kind:
+            terminal = by_key[keys[-1]]
+            if (pick.terminal_kind and terminal["kind"] != pick.terminal_kind
+                    or pick.documents - {terminal.get("document")}):
                 return dict(status="abstained")
             routed.extend(by_key[k] for k in keys)
             if not selection.within_budget(routed):
@@ -110,6 +144,8 @@ class Reader:
                     item = self._part(index, head, asset, p, "support" if support else "context")
                     if pick.detail and asset["kind"] == "table" and p["id"] == pick.support[-1]:
                         # An integer-shaped string alone is never a reviewed row.
+                        if "registry" in index and item.get("header") != pick.support[0]:
+                            return dict(status="abstained")
                         if item.get("cells") != p["quote"].rsplit(" ", 1):
                             return dict(status="abstained")
                     rows[p["id"]] = item
@@ -139,9 +175,19 @@ class Reader:
         if "projection" in index:
             anchor = {k: part[k] for k in ("page", "label", "line", "method", "quote")}
             anchor["occurrence"] = row.get("occurrence")
+            if "role" in part:
+                require(row["role"] == part["role"] and row.get("region") == part["region"])
+                anchor.update(role=part["role"], region=part["region"])
             require(part["id"] == core.identify("qualified-segment", asset["id"], anchor))
         result = dict(part, asset=asset["key"], asset_id=asset["id"], kind=asset["kind"],
                       link=query._link(head, part), role=role, occurrence=row.get("occurrence"))
+        if "registry" in index:
+            entry = index["registry"].entries[part["id"]]
+            result.update(part_role=entry["role"], header=entry["header"], origin=entry["origin"])
+        elif "role" in part:
+            result.pop("region")
+            result["part_role"] = part["role"]
         if "cells" in row:
+            require("projection" not in index)
             result["cells"] = row["cells"]
         return result
