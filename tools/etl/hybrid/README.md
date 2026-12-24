@@ -50,3 +50,19 @@ unchanged. No external endpoints, operator data or production inference.
   returns. Include the moved atlas, changed T7 value and revocation.
   This is a development comparison only. A separate reviewed benchmark
   must demonstrate gain before any route can replace an incumbent.
+
+## Downstream capacity gate
+
+R01–R04, R07–R08, R11, R37, R61–R67. Exercise a separate synthetic
+adapter on one sealed [190-page atlas](../README.md#roadmap-capacity-gate-before-real-corpus-ingest).
+Reconcile all immutable windows, occurrence predecessors, line and original
+identities before issuing a distinct, local experiment ticket. A capacity
+seal by itself must never grant access. No writes to a reader head, no
+change to the 16-page reader limit and no capacity timing comparison.
+Use the same native indexes and E5 pins on 1,588 exact glossary lines,
+one OCR title and 102 captions for 62 figures and 11 tables with 29
+continuations. Search across pages 16–17 and through page 190. Reopen the
+full original and verify fragment and occurrence for each selected page.
+These grids have no verified cells. Decline unknown IDs and value requests.
+This gate excludes visual inference at scale and grants no deployment or
+real corpus authority.
