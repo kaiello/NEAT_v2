@@ -43,7 +43,7 @@ PR12 = {title="Cloud verification", requirements=["R69"], status="implemented", 
 
 # R70 development measurements are separate from adoption and independent review.
 PR13Lab = {title="Synthetic parallel ingest and native retrieval", requirements=["R70"], status="experimental", path="docs/pr13.md", needs=["C8A"], gates=["CorrectedCloud"]}
-PR13 = {title="Adoption after integrated PR13 review", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
+PR13 = {title="Owner decision on PR13 adoption", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
 Corpus = {title="Approved public or licensed corpus ingest", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR13"], gates=[]}
 NLQ = {title="Independent unseen questions and citation acceptance", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["Corpus"], gates=[]}
 C9 = {title="AWS packaging and console approval", requirements=["R01-R12","R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["C8A","NLQ"], gates=[]}
@@ -78,6 +78,7 @@ Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
 Shards = {component="PageIngest", path="tools/etl/test_pipeline.py"}
+RuntimeOrder = {component="PageIngest", path="tools/etl/test_runtime.py"}
 AtlasWindows = {component="Windows", path="tools/etl/test_capacity.py"}
 HandoffCLI = {component="OperatorCLI", path="tools/etl/test_cli.py"}
 SkillContract = {component="OperatorCLI", path="tools/etl/test_skills.py"}
@@ -150,12 +151,17 @@ SkillChecks = {test="SkillContract", release="IngestChecks", status="pass", comm
 NormalizedLoad = {test="Qualified", release="IndexChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
 EditionSwitch = {test="Coexisting", release="IndexChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
 FusionChecks = {test="RankControls", release="IndexChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
-Review13 = {test="Integrated", release="IntegrationReview", status="pending", path="docs/pr13.md#candidate-review"}
+InitialWindows = {test="Integrated", release="InitialNative", status="error", commit="0f16574724c281f70a3256e9b0c3891e17f3843b", path="docs/pr13.md#r70-native-compatibility-correction"}
+CorrectedCLI = {test="Integrated", release="NativeCorrection", status="pass", commit="bf51f4bf73ed4f16453ca91c9e79a3a92f3f9ce2", path="docs/pr13.md#candidate-review"}
+Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#transition-replay"}
+Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
 IngestChecks = {status="checked", path="docs/pr13.md#integration-checks"}
 IndexChecks = {status="checked", path="docs/pr13.md#integration-checks"}
-IntegrationReview = {status="pending", path="docs/pr13.md#candidate-review"}
+InitialNative = {status="blocked", path="docs/pr13.md#r70-native-compatibility-correction"}
+NativeCorrection = {status="checked", path="docs/pr13.md#candidate-review"}
+IntegrationReview = {status="checked", path="docs/pr13.md#candidate-review"}
 Local = {status="checked", path="docs/research-index.md#development-checkpoints"}
 Project = {status="blocked", path="docs/acceptance.md"}
 Handoff = {status="blocked", path="docs/research-index.md#independent-retrieval"}

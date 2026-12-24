@@ -26,10 +26,10 @@ approval for a pilot.
 ## R70 ingest roadmap
 
 **PR #13 experiment.** The [corrected PR #12 gate](cloud.md#corrected-engineering-acceptance)
-passed and the feature merge is `ea93d72`. The [synthetic card and
-measured receipts](pr13.md) cover page ingest, native indexes and local
-skills. Adoption stays proposed pending review of the integrated revision
-and owner approval. Keep the reader unchanged.
+passed and the feature merge is `ea93d72`. The [independent reviews](pr13.md#candidate-review)
+cleared bounded synthetic engineering through `f05c0ec` on Linux and
+native Windows. PR13Lab remains experimental. Adoption requires a separate
+owner decision. Keep the default reader unchanged.
 
 ### Synthetic ingest and index acceptance
 
