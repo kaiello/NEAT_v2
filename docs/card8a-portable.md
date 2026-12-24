@@ -21,11 +21,13 @@ a scope or switch the publication.
   includes earlier four-field pointers. After reading the root, check
   `header.profile` against the same trusted value before fetching the PDF
   or any shard. The `portable8a/v1` envelope now supports only the
-  `assets8a/v1` payload with profile `docling47-pdfium430-en240-v6`.
+  `assets8a/v1` payload with profile `docling47-pdfium430-en240-v7`.
+  V6 could combine colored paper with text contrast to infer a false
+  continuation. See the [v7 replay](card8a-paper.md) for migration checks.
   V5 could count lettering as graphic support. V4 also lacks qualified
   identifier checks. V3 lacks the page plan, component bounds and caption
   occurrence. Preserve earlier packages separately. Re-extract from the
-  original and re-review under v6 before publishing a new root.
+  original and re-review under v7 before publishing a new root.
 * The private root contains the package schema `portable8a/v1`, package ID,
   original reference, document header and ordered shard references. The
   header preserves the R61 schema, profile, scope, edition, document slug,

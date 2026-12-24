@@ -23,6 +23,8 @@ flowchart LR
   S -. document version only .-> C[Optional catalog export]
 ```
 
+The [v7 receipt](card8a-paper.md) records how the paper color and
+native lettering affect locations, continuation links and previews.
 The [v6 receipt](card8a-support.md) records the stricter pixel check
 and which earlier examples now return pages.
 The [v5 re-review receipt](card8a-rereview.md) covers qualified captions,
@@ -202,7 +204,7 @@ No public handbook bytes enter that harness.
   then constructs Docling Core objects. It runs no pretrained layout
   detector. A table proposal identifies a region without interpreting
   cells. Uppercase and numbered lines are section hints only.
-* Profile `docling47-pdfium430-en240-v6` records one-based physical
+* Profile `docling47-pdfium430-en240-v7` records one-based physical
   location and zero-based source index. An extraction change needs a
   new profile and review. Each manifest pins the full original, page
   PNGs and exact scope, document, edition and immutable source version.
