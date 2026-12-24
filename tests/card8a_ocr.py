@@ -1,5 +1,7 @@
 """R64 contract probes. Run the real optional OCRmyPDF lane separately by CLI."""
+from contextlib import closing
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -57,6 +59,29 @@ class Correspondence(TestCase):
         for other in (rows[:-1], [rows[1], rows[0], *rows[2:]], []):
             with self.assertRaises(ValueError):
                 ocr.check_pages(rows, other)
+
+    def test_altered_pdf_bytes_fail_correspondence(self):
+        import pypdfium2 as pdfium
+
+        for change in ("control", "swap", "rotate", "crop", "media"):
+            with self.subTest(change=change), closing(pdfium.PdfDocument(self.raw)) as source, \
+                    closing(pdfium.PdfDocument.new()) as other:
+                order = [1, 0, *range(2, 9)] if change == "swap" else list(range(9))
+                other.import_pages(source, order)
+                with closing(other[6]) as page:
+                    if change == "rotate":
+                        page.set_rotation(0)
+                    elif change == "crop":
+                        page.set_cropbox(21, 31, 420, 510)
+                    elif change == "media":
+                        page.set_mediabox(0, 0, 441, 540)
+                stream = BytesIO()
+                other.save(stream)
+                if change == "control":
+                    ocr.mapping(self.raw, stream.getvalue())
+                else:
+                    with self.assertRaises(ValueError):
+                        ocr.mapping(self.raw, stream.getvalue())
 
 
 class Comparison(TestCase):
