@@ -41,7 +41,8 @@ class Cloud(unittest.TestCase):
             model = root / "models/test"
             model.write_bytes(b"ok")
             pins = {"test": ("test", 2, sha256(b"ok").hexdigest())}
-            with patch.dict(verify.rank.FILES, pins, clear=True):
+            from neat import rank
+            with patch.dict(rank.FILES, pins, clear=True):
                 for value in (None, "old", "current"):
                     if value:
                         marker.write_text(value)

@@ -15,7 +15,7 @@ Human review only. No actions or approvals.
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
-| review | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pending)](../docs/cloud.md#acceptance), [CloudA (pending)](../docs/cloud.md#acceptance), [CloudB (pending)](../docs/cloud.md#acceptance), [PDF12 (error)](../docs/cloud.md#focused-checks), [Prep12 (pass)](../docs/cloud.md#preparation-receipt), [Review12 (pending)](../docs/cloud.md#acceptance), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
+| review | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pass)](../docs/cloud.md#cloud-a), [CloudA (error)](../docs/cloud.md#cloud-a), [CorrectedA (pending)](../docs/cloud.md#review-corrections), [CorrectedB (pending)](../docs/cloud.md#review-corrections), [CorrectedCI (pending)](../docs/cloud.md#review-corrections), [CorrectedPDF (pending)](../docs/cloud.md#review-corrections), [CorrectedReview (pending)](../docs/cloud.md#review-corrections), [PDF12 (error)](../docs/cloud.md#focused-checks), [Prep12 (pass)](../docs/cloud.md#preparation-receipt), [Review12 (missed)](../docs/cloud.md#cloud-a), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
 | deferred | [C9 · Packaging and handoff](../docs/build-plan.md#roadmap) | [R01-R12](../docs/spec.md) | C8A | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
@@ -35,7 +35,8 @@ Human review only. No actions or approvals.
 
 ## Release gates
 
-- [Cloud](../docs/cloud.md#acceptance) · **blocked** · CI12, CloudA, CloudB, PDF12, Prep12, Review12, Timing12
+- [Cloud](../docs/cloud.md#cloud-a) · **blocked** · CI12, CloudA, PDF12, Prep12, Review12, Timing12
+- [CorrectedCloud](../docs/cloud.md#review-corrections) · **pending** · CorrectedA, CorrectedB, CorrectedCI, CorrectedPDF, CorrectedReview
 - [Engineering](../docs/engineering.md#pr-11-merge) · **checked** · Local11, Review11
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
@@ -51,6 +52,7 @@ Human review only. No actions or approvals.
 | [PixelReview](../docs/card8a.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
 | [PrintedRoutes](../docs/card7a.md) | experimental | [Expansion](../tools/select7a.py) | [Greenhouse](../tools/evaluate7a.py) | [RouteRecall (62505dd)](../docs/card7a-acceptance.md) |
 | [WitnessSelection](../docs/card7b.md) | experimental | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
+| [FrozenRaster](../docs/cloud.md#synthetic-scan-decision) | experimental | [Originals](../neat/fixtures.py) | [Digests](../tests/pdf_checks.py) | [CorrectedPDF (pending)](../docs/cloud.md#review-corrections) |
 | [HoldHandoff](../docs/research-index.md#card-6d-results) | deferred | [Witness](../neat/evidence.py) | [Gate6D](../tools/check_card6d.py) | [Blind6D (c6c59cd)](../docs/research-index.md#card-6d-results) |
 | [KeepDefault](../docs/card7b-acceptance.md) | implemented | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
 | [RepositoryTools](../docs/engineering.md#tooling-decision) | implemented | [Trace](../tools/engineering.py) | [Index](../tests/engineering_checks.py) | [Review11 (aaa32d2)](../docs/engineering.md#pr-11-merge) |

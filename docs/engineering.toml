@@ -112,10 +112,16 @@ Review11 = {test="Index", release="Engineering", status="pass", commit="aaa32d2c
 Timing12 = {test="Timing", release="Cloud", status="pass", commit="5a4f5514d6a568962c35fb6e29820f15d05592e7", path="docs/cloud.md#focused-checks"}
 PDF12 = {test="Digests", release="Cloud", status="error", commit="5a4f5514d6a568962c35fb6e29820f15d05592e7", path="docs/cloud.md#focused-checks"}
 Prep12 = {test="CloudChecks", release="Cloud", status="pass", commit="011bfad5a81125ea60f9dafd522c44598a64e06b", path="docs/cloud.md#preparation-receipt"}
-CloudA = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}
-CloudB = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}
-Review12 = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}
-CI12 = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}
+CloudA = {test="CloudChecks", release="Cloud", status="error", commit="61875dfa088b2f8185942e4779b1b1c7a7bf99e6", path="docs/cloud.md#cloud-a"}
+Review12 = {test="CloudChecks", release="Cloud", status="missed", commit="61875dfa088b2f8185942e4779b1b1c7a7bf99e6", path="docs/cloud.md#cloud-a"}
+CI12 = {test="CloudChecks", release="Cloud", status="pass", commit="61875dfa088b2f8185942e4779b1b1c7a7bf99e6", path="docs/cloud.md#cloud-a"}
+
+# Task B did not run on the failed attempt. All five corrected checks need fresh evidence.
+CorrectedPDF = {test="Digests", release="CorrectedCloud", status="pending", path="docs/cloud.md#review-corrections"}
+CorrectedA = {test="CloudChecks", release="CorrectedCloud", status="pending", path="docs/cloud.md#review-corrections"}
+CorrectedB = {test="CloudChecks", release="CorrectedCloud", status="pending", path="docs/cloud.md#review-corrections"}
+CorrectedReview = {test="CloudChecks", release="CorrectedCloud", status="pending", path="docs/cloud.md#review-corrections"}
+CorrectedCI = {test="CloudChecks", release="CorrectedCloud", status="pending", path="docs/cloud.md#review-corrections"}
 
 [release]
 Local = {status="checked", path="docs/research-index.md#development-checkpoints"}
@@ -124,7 +130,8 @@ Handoff = {status="blocked", path="docs/research-index.md#independent-retrieval"
 Linux = {status="blocked", path="docs/card8a-paper.md#linux-replay"}
 V7 = {status="checked", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
 Engineering = {status="checked", path="docs/engineering.md#pr-11-merge"}
-Cloud = {status="blocked", path="docs/cloud.md#acceptance"}
+Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
+CorrectedCloud = {status="pending", path="docs/cloud.md#review-corrections"}
 
 [experiment]
 PrintedRoutes = {result="RouteRecall", status="experimental", path="docs/card7a.md"}
@@ -137,3 +144,4 @@ KeepDefault = {result="Proof", status="implemented", path="docs/card7b-acceptanc
 RequireReview = {result="NativeChecks", status="experimental", path="docs/card8a-paper.md"}
 HoldHandoff = {result="Blind6D", status="deferred", path="docs/research-index.md#card-6d-results"}
 RepositoryTools = {result="Review11", status="implemented", path="docs/engineering.md#tooling-decision"}
+FrozenRaster = {result="CorrectedPDF", status="experimental", path="docs/cloud.md#synthetic-scan-decision"}

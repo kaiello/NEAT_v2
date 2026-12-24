@@ -14,8 +14,6 @@ from time import monotonic
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from neat import extract, rank
 
 BASE = "a753baa77ce398439220dfde581f9cf37294eeae"
 PYTHON = "3.12.14"
@@ -40,7 +38,28 @@ def environment(scratch: Path) -> dict:
                 LANG="C.UTF-8", PYTHONDONTWRITEBYTECODE="1", PIP_CONFIG_FILE=os.devnull,
                 OMP_THREAD_LIMIT="1", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
                 AWS_EC2_METADATA_DISABLED="true", GIT_NO_REPLACE_OBJECTS="1",
-                GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+                GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
+                GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+
+
+def preflight(root: Path, env=None) -> None:
+    """No transport, even on older Git versions. Check objects before reading history."""
+    settings = dict(os.environ if env is None else env, GIT_ALLOW_PROTOCOL="",
+                    GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1")
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, env=settings, timeout=60,
+                                       stderr=subprocess.PIPE, text=True).strip()
+
+    keys = git("config", "--name-only", "--list").lower().splitlines()
+    require(not any(k == "extensions.partialclone" or k.endswith((".promisor", ".partialclonefilter"))
+                    for k in keys), "partial clone")
+    objects = root / git("rev-parse", "--git-path", "objects")
+    require(not (objects / "info/alternates").exists() and not any((objects / "pack").glob("*.promisor")),
+            "borrowed or partial history")
+    require(git("rev-parse", "--is-shallow-repository") == "false", "full history required")
+    require("?" not in git("rev-list", "--objects", "--no-object-names", "--missing=print", "HEAD"),
+            "missing historical objects")
 
 
 def digest(path):
@@ -72,6 +91,7 @@ def check_cache(root: Path, key: str, pins: set):
             and not any(p.is_symlink() for p in root.iterdir())
             and (root / "identity").read_text() == key, "cache identity mismatch")
     wheels(root / "wheels", pins)
+    from neat import rank
     models = root / "models"
     require({p.name for p in models.iterdir()} == set(rank.FILES), "model inventory")
     for name in rank.FILES:
@@ -156,8 +176,10 @@ class Run:
     def source(self):
         def git(*args):
             return self.output("git", *args)
-        require(git("rev-parse", "--is-shallow-repository") == "false", "full history required")
+        preflight(ROOT, self.env)
         git("merge-base", "--is-ancestor", BASE, "HEAD")
+        require(all(line.startswith("H ") for line in git("ls-files", "-v").splitlines()),
+                "unchecked index entries")
         require(not git("status", "--porcelain", "--ignored"), "dirty checkout")
         return dict(commit=git("rev-parse", "HEAD"), tree=git("rev-parse", "HEAD^{tree}"))
 
@@ -193,6 +215,7 @@ class Run:
                    "tests.test_store", flags=("-S",))
 
     def bootstrap(self, cache: Path, warm: bool):
+        from neat import extract, rank
         info = self.report
         info["phase"] = "platform"
         require(platform.python_version() == PYTHON and platform.python_implementation() == "CPython"
@@ -282,7 +305,9 @@ def main():
             run = Run(report, Path(directory))
             source = run.source()
             report.update(source)
-            require(args.expect is None or args.expect == source["commit"], "wrong revision")
+            require((args.offline and args.expect is None) or args.expect == source["commit"],
+                    "independent exact revision required")
+            sys.path.insert(0, str(ROOT))
             require(sys.version_info[:2] == (3, 12), "need Python 3.12")
             require(not (args.offline and args.cache or args.prepare and not args.cache), "cache option")
             if args.cache:
