@@ -8,15 +8,21 @@ Implemented means present in the feature branch. Checked applies only to the lis
 
 Human review only. No actions or approvals.
 
-- Hold C9 (deferred) · [Packaging and handoff](../docs/build-plan.md#roadmap)
+- Hold C9 (NLQ, deferred) · [AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold Corpus (PR13, deferred) · [Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold NLQ (Corpus, deferred) · [Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap)
 - Review PR12 · [Cloud verification](../docs/cloud.md)
+- Hold PR13 (CorrectedCloud, PR12, proposed) · [Parallel page ingest and review skills](../docs/build-plan.md#r70-ingest-roadmap)
 
 ## Kanban
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
 | review | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pass)](../docs/cloud.md#cloud-a), [CloudA (error)](../docs/cloud.md#cloud-a), [CorrectedA (pending)](../docs/cloud.md#review-corrections), [CorrectedB (pending)](../docs/cloud.md#review-corrections), [CorrectedCI (pending)](../docs/cloud.md#review-corrections), [CorrectedPDF (pending)](../docs/cloud.md#review-corrections), [CorrectedReview (pending)](../docs/cloud.md#review-corrections), [PDF12 (error)](../docs/cloud.md#focused-checks), [Prep12 (pass)](../docs/cloud.md#preparation-receipt), [Review12 (missed)](../docs/cloud.md#cloud-a), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
-| deferred | [C9 · Packaging and handoff](../docs/build-plan.md#roadmap) | [R01-R12](../docs/spec.md) | C8A | — |
+| proposed | [PR13 · Parallel page ingest and review skills](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
+| deferred | [C9 · AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, NLQ | — |
+| deferred | [Corpus · Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | PR13 | — |
+| deferred | [NLQ · Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | Corpus | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
 | implemented | [C5B · Cross-document evidence](../docs/spec.md#second-corpus) | [R17-R20](../docs/spec.md#second-corpus) | C5A | [Lumen (missed)](../docs/acceptance.md#frozen-inputs-and-method) |

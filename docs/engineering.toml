@@ -21,6 +21,7 @@ R61-R66 = {goal="Lookup", path="docs/card8a.md"}
 R67 = {goal="Lookup", path="docs/card8a-portable.md#r67--registry-checks"}
 R68 = {goal="Stewardship", path="docs/engineering.md"}
 R69 = {goal="Stewardship", path="docs/cloud.md#r69-contract"}
+R70 = {goal="Stewardship", path="docs/build-plan.md#r70-ingest-roadmap"}
 
 [card]
 C0-5 = {title="Local pilot", requirements=["R01-R12"], status="implemented", path="docs/build-plan.md", needs=[], gates=[]}
@@ -37,9 +38,14 @@ C7A = {title="Printed route recall", requirements=["R50-R54"], status="experimen
 C7B = {title="Opt-in witness checks", requirements=["R55-R57"], status="experimental", path="docs/card7b.md", needs=["C7A"], gates=[]}
 C8 = {title="Reviewed aliases", requirements=["R58-R60"], status="experimental", path="docs/card8.md", needs=["C7B"], gates=[]}
 C8A = {title="Original pixels and registry", requirements=["R61-R66","R67"], status="experimental", path="docs/card8a.md", needs=["C8"], gates=[]}
-C9 = {title="Packaging and handoff", requirements=["R01-R12"], status="deferred", path="docs/build-plan.md#roadmap", needs=["C8A"], gates=[]}
 PR11 = {title="Engineering index", requirements=["R68"], status="implemented", path="WORKFLOW.md", needs=["C8A"], gates=["V7"]}
 PR12 = {title="Cloud verification", requirements=["R69"], status="review", path="docs/cloud.md", needs=["PR11"], gates=["Engineering"]}
+
+# R70 plans only. Verify the feature merge manually before integration.
+PR13 = {title="Parallel page ingest and review skills", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
+Corpus = {title="Approved public or licensed corpus ingest", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR13"], gates=[]}
+NLQ = {title="Independent unseen questions and citation acceptance", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["Corpus"], gates=[]}
+C9 = {title="AWS packaging and console approval", requirements=["R01-R12","R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["C8A","NLQ"], gates=[]}
 
 [component]
 Reader = {card="C0-5", path="neat/handlers.py"}
