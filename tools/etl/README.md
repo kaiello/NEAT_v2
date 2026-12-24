@@ -125,8 +125,8 @@ a blocked result with `missing_or_inconsistent_artifact` for unavailable
 versions. Report a stale ingest generation as `stale_generation` and
 different completed-run options as `plan_mismatch`. A seal alone cannot
 diagnose an unrelated failure. Never regenerate missing versions from
-the fixture. Only unfinished tasks
-can be retried. Before a switch or rollback, reconcile the outgoing
+the fixture. Only unfinished tasks can be retried. Before a switch or
+rollback, reconcile the outgoing
 head's scope, edition, build, generation, registry and seal with its
 original plan and manifest. Check the destination and its prior record
 before writing history or staging a graph. A rollback may have a later
@@ -220,8 +220,9 @@ serial costs separately before estimating end-to-end throughput.
   document, physical page, stage and parent reference. The handler
   receives the trusted store separately. It returns one reference.
   Keep requests below 2 KiB, each page result within 2 MiB and each
-  root within 64 KiB. The local store limits objects to 3 MiB. This
-  experiment admits at most 16 pages across the entire bundle.
+  root within 64 KiB. The local store limits objects to 3 MiB. The
+  existing reader rehearsal admits 16 pages across the entire bundle.
+  The capacity CLI below is a separate inventory experiment.
 * Reuse canonical UTF-8 JSON and SHA-256 with explicit key, version
   and digest fields. Local content versions make trials comparable.
   Manifest versions also incorporate run metadata to distinguish
@@ -259,8 +260,9 @@ and model workers. Reject oversized work before dispatch.
 Retry transient failures twice with backoff. Quarantine invalid evidence
 and exhausted tasks. Keep all immutable successes. Use a separate
 assembler Lambda, initially 2 GiB and 120 seconds, to validate the full
-set against the plan. For larger corpora first design bounded manifest
-windows, full-source validation and cross-window continuation tests.
+set against the plan. Larger inputs must pass the
+[capacity gate](#roadmap-capacity-gate-before-real-corpus-ingest)
+and a separate review of the deployment envelope.
 The present limits do not admit an arbitrary technical standard.
 A read-only reviewer checks the sealed version. Only a separately
 authorized publisher may stage a private Neo4j ticket, reconcile it and
@@ -291,9 +293,9 @@ Keep retrieval and evaluation skills for the later authorized corpus
 phase. No independent acceptance, production capacity or release claim
 follows from this development exercise.
 
-## R01–R04, R61–R67 capacity gate before real-corpus ingest
+## Roadmap capacity gate before real-corpus ingest
 
-The roadmap requires a separate synthetic capacity check before any
+R01–R04 and R61–R67 require a synthetic capacity check before any
 licensed run. This experiment must leave the 16-page bundle, 3 MiB store,
 reader, operator gates and retrieval contract unchanged. Passing it alone
 does **not** authorize a corpus, environment, deployment or publication.
@@ -327,3 +329,54 @@ does **not** authorize a corpus, environment, deployment or publication.
   temporary. Require separate review of the actual input budget, OCR
   workload, graph, ranking, access controls and source delivery before
   progressing beyond this rehearsal.
+
+### Reproduce the capacity gate
+
+Use the same local dependencies on Linux. Each command creates a fresh
+private temporary store and accepts only the built-in synthetic atlas.
+
+```sh
+export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python -B -m unittest tools.etl.test_capacity
+python -B -m tools.etl.capacity --workers 1
+python -B -m tools.etl.capacity --workers 2
+python -B -m tools.etl.capacity --workers 4
+python -B -m tools.etl.capacity --workers 2 --window 8 --max-pages 190 --max-mib 4
+```
+
+With identical limits, require one source hash and one seal hash across
+worker counts. The default 12 windows cover 1–16 through 177–190.
+Four of 29 continuations cross boundaries. Smaller windows change the
+plan, local Docling references and seal. The original and 102 physical
+occurrence IDs must remain stable. Compare `occurrences_sha256` across
+plans. There is at most one caption per sheet in this fixture. A repeated
+name is resolved only by the existing adjacent-page predicate. The
+verified sidecar records occurrence and predecessor IDs by physical page.
+A failed window leaves no complete seal. Only verified successes can be
+reused. Neither the capacity seal nor its links enter the reader.
+
+`pages_per_s` includes fixture generation, planning, worker startup and
+shutdown, verified storage and assembly. `total_s` adds the second fixture
+generation and 190 full-original comparisons with exact viewer fragments.
+Linux peak RSS values describe the coordinator and largest child
+separately in KiB. They do not measure concurrent aggregate memory.
+
+### Remaining deployment gates
+
+Each worker verifies the entire bounded PDF once into memory from
+versioned parts, then extracts only the selected pages. PDF random access
+still needs a complete original. A future S3 adapter could stream one
+pinned version with a byte limit and digest check into the same buffer.
+Step Functions should carry only the plan reference and offset. Authorize
+source delivery separately, recheck current grants and version on every
+request, and stream the exact original from private storage with range
+support. Keep large bodies out of Lambda request and response JSON.
+
+The cover exercises local Tesseract. Native pages exercise literal lines,
+speckle images and ruled tables with no cell text. This does not measure
+targeted figure OCR, glossary classification, multi-caption sheets at
+scale, E5, graph capacity, service payloads or actual licensed input size.
+The broader [project roadmap](../../docs/build-plan.md#roadmap) remains
+subject to its own review. Require an approved environment, explicit
+corpus permission and independent validation of these missing gates
+before any real ingest or release.

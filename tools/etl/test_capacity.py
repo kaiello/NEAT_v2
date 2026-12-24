@@ -21,6 +21,7 @@ class Fixture(unittest.TestCase):
         labels = fixture.labels()
         self.assertEqual((len(labels), labels.count(None), labels[0]), (190, 3, None))
         self.assertEqual(len({label for label in labels if label}), 187)
+        self.assertEqual(labels, [None]*3 + [f"G-{n}" for n in range(1, 188)])
         captions = fixture.captions()
         self.assertNotIn(1, captions)
         self.assertIn(190, captions)
@@ -67,6 +68,22 @@ class Windows(unittest.TestCase):
                 cap.worker(dict(plan=pin, offset=i), None, store=self.store)
         with self.assertRaises(ValueError):
             cap.plan(self.store, window=2)
+
+    def test_different_part_or_map_cannot_start_a_window(self):
+        pin = cap.plan(self.store)
+        job, = cap.tasks(self.store, pin)
+        with patch.object(fixture, "labels", return_value=["G-1"]*4), self.assertRaises(ValueError):
+            cap.worker(job, None, store=self.store)
+        get = self.store.get
+
+        def read(ref):
+            if ref["key"].startswith("capacity/parts/"):
+                return b"x" * len(self.raw)
+            return get(ref)
+
+        with patch.object(self.store, "get", side_effect=read), self.assertRaises(ValueError):
+            cap.worker(job, None, store=self.store)
+        self.assertIsNone(self.store.read(cap.SEAL))
 
     def test_no_partial_or_foreign_seal(self):
         self.dispatch()
@@ -146,7 +163,7 @@ class AtlasCLI(unittest.TestCase):
             self.assertLessEqual(max(result["max_event_bytes"], result["max_reply_bytes"]), 2048)
             self.assertLessEqual(result["seal_bytes"], 64 * 1024)
             self.assertGreater(result["source_bytes"], 3 * 1024**2)
-            pair = result["source_sha256"], result["seal_sha256"]
+            pair = result["source_sha256"], result["seal_sha256"], result["occurrences_sha256"]
             if baseline is None:
                 baseline = pair
             self.assertEqual(pair, baseline)
