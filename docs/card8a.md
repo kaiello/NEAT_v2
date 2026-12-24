@@ -126,3 +126,19 @@ point of stroke tolerance. Preserve the membership indices. Reject
 standalone pairs, mixed raster/vector pairs and competing large bodies.
 The caption, folio, approval, geometry and source checks still apply.
 Record this as a separate development pass with a new profile.
+
+### R66 · Optional graph rehearsal
+
+After the complete two-edition layout and pixel gate, `public --graph`
+may project only the reviewed locator from each pinned public window
+to a disposable local Neo4j instance. First exercise the projection with
+synthetic revisions. Require different original digests, matching lookup
+names, unique pins, one reviewed physical placement per window and an
+exact evidence path on two identical writes. Reject a wrong subject,
+scope, edition or ticket. Reopen each authorized path against the pinned
+original, verify its physical location and recheck the graph before
+counting the observation. Return aggregate counts and discard pixels.
+Keep the graph free of captions, original bytes, URLs, rendered images
+and absolute paths. Use no published head, service credentials, production
+reader, grant mutation or new upload route. A local graph test principal
+can test lookup isolation only. It cannot certify reader entitlement.
