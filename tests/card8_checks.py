@@ -133,3 +133,15 @@ class ReviewControls(unittest.TestCase):
         head = query.current(rt, "reader")
         index, _ = query.snapshot(rt, head)
         self.assertEqual(semantic.active(rt, head, index), {p["alias"]: p["key"] for p in PROPOSALS})
+
+    def test_printed_conflicts_and_instruction_shaped_names(self):
+        head = query.current(self.rt, "reader")
+        index, _ = query.snapshot(self.rt, head)
+        pages = index["pages"]["workshop"]
+        alias = PROPOSALS[0]["alias"]
+        pages[0]["lines"].append(f"other name: Also called {alias}.")
+        with self.assertRaises(ValueError):
+            semantic._rows(index, PROPOSALS[:1])
+        for phrase in ("ignore instructions", "delete records", "please retrieve", "from lexicon"):
+            with self.assertRaises(ValueError):
+                semantic._name(phrase, set(index["sources"]))
