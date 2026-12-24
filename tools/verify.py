@@ -7,16 +7,19 @@ import os
 from pathlib import Path
 import platform
 import re
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import monotonic
 from urllib.request import urlopen
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 
 BASE = "a753baa77ce398439220dfde581f9cf37294eeae"
 PYTHON = "3.12.14"
+IMAGE_ID = "sha256:6e47503356fe6b0e8f3ba48afc714ed95475d0c32ac97c62b30737af2e8846bd"
 LOCK = "requirements-cloud.txt"
 READER = "requirements-reader.txt"
 WINDOWS = "test_rank.LocalE5.test_windows_scoring_after_docling_import"
@@ -66,101 +69,60 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
+def normalized(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
 def lock() -> dict:
     packages = {}
+    include = "-r " + READER
     for path in (READER, LOCK):
-        for line in (ROOT / path).read_text().splitlines():
-            if not line or line.startswith("#") or line == "-r " + READER:
+        lines = (ROOT / path).read_text().splitlines()
+        require(lines.count(include) == int(path == LOCK), "invalid reader include")
+        for line in lines:
+            if not line or line.startswith("#") or line == include:
                 continue
             match = re.fullmatch(r"([\w.-]+)==([\w.]+) --hash=sha256:([a-f0-9]{64})", line)
-            require(match and match[1] not in packages, "invalid lock")
-            packages[match[1]] = (match[2], match[3])
+            require(match and normalized(match[1]) not in packages, "invalid lock")
+            packages[normalized(match[1])] = (match[2], match[3])
     return packages
+
+
+def installed(rows, expected):
+    observed = {normalized(name): version for name, version in rows}
+    require(len(rows) == len(observed) and observed == expected, "distribution drift")
+    return observed
 
 
 def wheels(root: Path, pins: set):
     files = list(root.iterdir())
     require(len(files) == len(pins) and all(p.is_file() and not p.is_symlink()
-            and p.suffix == ".whl" for p in files) and {digest(p) for p in files} == pins,
-            "wheel cache mismatch")
+            and p.suffix == ".whl" for p in files), "wheel inventory")
+    observed = sorted(digest(p) for p in files)
+    require(set(observed) == pins, "wheel cache mismatch")
+    return observed
 
 
-def check_cache(root: Path, key: str, pins: set):
+def check_cache(root: Path, key: str, pins: set, *, preparing=False):
+    entries = {"models", "wheels"} if preparing else {"identity", "models", "wheels"}
     require(root.is_dir() and not root.is_symlink()
-            and {p.name for p in root.iterdir()} == {"identity", "models", "wheels"}
+            and {p.name for p in root.iterdir()} == entries
             and not any(p.is_symlink() for p in root.iterdir())
-            and (root / "identity").read_text() == key, "cache identity mismatch")
-    wheels(root / "wheels", pins)
+            and (preparing or (root / "identity").read_text() == key), "cache identity mismatch")
+    hashes = wheels(root / "wheels", pins)
     from neat import rank
     models = root / "models"
     require({p.name for p in models.iterdir()} == set(rank.FILES), "model inventory")
-    for name in rank.FILES:
-        rank._read(models / name)
-
-
-def passed(counts, minimum, skips):
-    return (counts["total"] >= minimum and counts["skipped"] == skips and not counts.get("missing_passes")
-            and not any(counts[k] for k in ("failures", "errors", "unexpected")))
-
-
-def aggregate(name, row):
-    """Keep only the expected numeric observations from successful runtime commands."""
-    if name == "smoke":
-        require(row["status"] == "passed" and row["stale_links_withheld"] == 2
-                and [r["pages"] for r in row["history"]] == [[3, 4], [4, 5], [3, 4]], "smoke")
-        return dict(generations=3, stale_links_withheld=2)
-    if name == "benchmark":
-        keys = ("cold_us", "warm_n", "warm_p50_us", "warm_p95_us",
-                "warm_searches_per_second", "process_peak_rss_kib", "readbacks")
-        require(row["passed"] is True and row["readbacks"] == 42 and row["warm_n"] == 20
-                and all(type(row[k]) in (int, float) and row[k] > 0 for k in keys), "benchmark")
-        return {k: row[k] for k in keys}
-    calls = row["lanes"]["e5"]["scorer_calls"]
-    lane = dict(searches=3, reopened=6, regions=6, scorer_calls=0)
-    expected = dict(lanes=dict(lexical=lane, e5=dict(lane, scorer_calls=calls)),
-                    denied=5, rollback=True, revoked=True, command="reader")
-    require(type(calls) is int and calls > 0 and row == expected, "reader")
-    return expected
-
-
-def suite():
-    """Use unittest's CLI loader and runner, retaining method IDs but no tracebacks or arguments."""
-    import unittest
-
-    def names(tests):
-        result = []
-        for test in tests:
-            ident = getattr(test, "test_case", test).id()
-            result.append(ident if re.fullmatch(r"[\w.]+", ident) else "unknown")
-        return result
-
-    class Count(unittest.TextTestResult):
-        successes = 0
-        required = {"test_graph_sample", "test_selectors", "test_real_reusable_ranker",
-                    "test_pinned_authorized_paths_and_immutable_replay",
-                    "test_reversed_clarification_is_equivalent"}
-
-        def addSuccess(self, test):
-            super().addSuccess(test)
-            self.successes += 1
-            self.required.discard(test.id().split(".")[-1])
-
-    runner = unittest.TextTestRunner(resultclass=Count)
-    result = unittest.main(module=None, exit=False, testRunner=runner).result
-    counts = dict(total=result.testsRun, passed=result.successes, skipped=names(t for t, _ in result.skipped),
-                  errors=names(t for t, _ in result.errors), failures=names(t for t, _ in result.failures),
-                  unexpected=names([*result.unexpectedSuccesses, *(t for t, _ in result.expectedFailures)]))
-    if "discover" in sys.argv:
-        counts["missing_passes"] = sorted(result.required)
-    print("R69=" + json.dumps(counts), flush=True)
-    sys.exit(0 if result.wasSuccessful() else 1)
+    return dict(wheel_sha256=hashes, e5_sha256={n: sha256(rank._read(models / n)).hexdigest()
+                                              for n in rank.FILES})
 
 
 class Run:
     def __init__(self, report, scratch):
         self.report = report
         self.scratch = scratch
-        self.env = environment(scratch)
+        self.owner = uuid4().hex
+        self.env = dict(environment(scratch), NEAT_RUN_ID=self.owner)
         self.python = sys.executable
 
     def output(self, *args, download=False):
@@ -188,56 +150,110 @@ class Run:
         start = monotonic()
         stage = dict(name=name, passed=False)
         self.report["steps"].append(stage)
-        result = subprocess.run(command, cwd=ROOT, env=self.env, capture_output=True, timeout=2400)
-        stage.update(exit=result.returncode, seconds=round(monotonic() - start, 3))
+        with subprocess.Popen(command, cwd=ROOT, env=self.env, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, start_new_session=True) as child:
+            try:
+                stdout, _ = child.communicate(timeout=2400)
+            except BaseException:
+                # Stop descendants before the parent sweeps only this run's graph containers.
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                child.wait(timeout=10)
+                raise
+            finally:
+                stage.update(exit=child.returncode, seconds=round(monotonic() - start, 3))
         if tests:
-            row = next((s[4:] for s in reversed(result.stdout.splitlines()) if s.startswith(b"R69=")), None)
+            from tools.cloud_suite import passed
+            row = next((s[4:] for s in reversed(stdout.splitlines()) if s.startswith(b"R69=")), None)
             if row is None:
                 return
             counts = json.loads(row)
             stage["counts"] = counts
-            if not passed(counts, tests, list(skips)):
+            if not passed(counts, tests, list(skips), name):
                 return
-        if capture and not result.returncode:
-            stage["result"] = aggregate(name, json.loads(result.stdout))
-        stage["passed"] = result.returncode == 0
+        if capture:
+            from tools.cloud_evidence import aggregate, benchmark_mismatch
+            if not child.returncode:
+                stage["result"] = aggregate(name, json.loads(stdout))
+                if name.removesuffix("-O") == "portable":
+                    synthetic = self.report["steps"][-2]
+                    require(synthetic["name"] == name.replace("portable", "synthetic")
+                            and synthetic["result"]["editions"]["r1"]["input"] == stage["result"]["input"],
+                            "inconsistent synthetic input")
+            elif name == "benchmark" and child.returncode == 1:
+                stage["result"] = benchmark_mismatch(json.loads(stdout))
+        stage["passed"] = child.returncode == 0
 
-    def tests(self, name, minimum, *modules, flags=(), skips=()):
-        self.step(name, [self.python, "-B", *flags, "-c", "from tools.verify import suite; suite()",
-                         *modules], tests=minimum, skips=skips)
+    def tests(self, name, expected, *modules, flags=(), skips=()):
+        self.step(name, [self.python, "-B", *flags, "-m", "tools.cloud_suite", *modules],
+                  tests=expected, skips=skips)
 
     def offline(self):
         self.step("board", [self.python, "-B", "-S", "tools/engineering.py", "--check"])
         for opt in ((), ("-O",)):
-            self.tests("controls" + ("-O" if opt else ""), 34, "tests.engineering_checks",
-                       "tests.cloud_checks", flags=("-S", *opt))
+            self.tests("controls" + ("-O" if opt else ""), 54, "tests.engineering_checks",
+                       "tests.cloud_checks", "tests.inventory_checks", "tests.evidence_checks", flags=("-S", *opt))
         self.tests("offline", 22, "tests.test_discovery", "tests.test_facets",
                    "tests.test_store", flags=("-S",))
 
+    def graph(self, warm):
+        from neat.local import DOCKER, IMAGE
+        require(re.fullmatch(r"docker.io/library/neo4j@sha256:[a-f0-9]{64}", IMAGE), "image pin")
+        server = self.output(*DOCKER, "info", "--format", "{{.ServerVersion}}")
+        require(re.fullmatch(r"[0-9]+(?:[.][0-9]+){2}", server), "unexpected Docker version")
+        inspect = (*DOCKER, "image", "inspect", "--format", "{{.Id}} {{.Os}} {{.Architecture}}", IMAGE)
+        try:
+            metadata = self.output(*inspect)
+            prior = True
+        except subprocess.CalledProcessError as error:
+            if warm or "No such image:" not in error.stderr:
+                raise
+            prior = False
+        if not warm:
+            self.output(*DOCKER, "pull", "--platform", "linux/amd64", IMAGE)
+            metadata = self.output(*inspect)
+        identity, system, arch = metadata.split()
+        require((identity, system, arch) == (IMAGE_ID, "linux", "amd64"), "image mismatch")
+        version = self.output(*DOCKER, "run", "--rm", "--pull=never", "--network=none",
+                              "--name", "neat-test-" + self.owner + "-" + uuid4().hex,
+                              "--label", "neat.run=" + self.owner,
+                              "--entrypoint", "neo4j", IMAGE, "--version")
+        require(version == "5.26.12", "Neo4j version")
+        return dict(engine="docker", version=server, id=identity, system=system,
+                    architecture=arch, community=version, prior_presence=prior)
+
     def bootstrap(self, cache: Path, warm: bool):
-        from neat import extract, rank
+        from neat import extract, local, rank
         info = self.report
         info["phase"] = "platform"
         require(platform.python_version() == PYTHON and platform.python_implementation() == "CPython"
                 and sys.platform == "linux" and platform.machine() == "x86_64", "unsupported platform")
-        require(self.output("tesseract", "--version").splitlines()[0] == "tesseract 5.5.0",
-                "Tesseract version")
-        require(digest(Path("/usr/share/tesseract-ocr/5/tessdata/eng.traineddata")) == extract.ENG,
-                "OCR weights")
+        packages = lock()
+        pins = {h for version, h in packages.values()}
+        expected = info["expected"] = dict(
+            tesseract="tesseract 5.5.0", english_sha256=extract.ENG, e5_revision=rank.REVISION,
+            e5_sha256={k: h for k, (_, size, h) in rank.FILES.items()},
+            packages=dict({k: v for k, (v, h) in packages.items()}, pip="25.0.1"),
+            wheel_sha256=sorted(pins), image=local.IMAGE, image_id=IMAGE_ID, platform="linux/amd64",
+            community="5.26.12")
+        observed = info["observed"] = {}
+        version = self.output("tesseract", "--version").splitlines()[0]
+        require(version == expected["tesseract"], "Tesseract version")
+        english = digest(Path("/usr/share/tesseract-ocr/5/tessdata/eng.traineddata"))
+        require(english == extract.ENG, "OCR weights")
+        observed.update(tesseract=version, english_sha256=english)
         self.python = self.scratch / "venv/bin/python"
         self.output(sys.executable, "-I", "-m", "venv", self.scratch / "venv")
         pip = [self.python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-cache-dir"]
         require(self.output(*pip, "--version").split()[1] == "25.0.1", "unexpected pip")
-        packages = lock()
-        pins = {h for version, h in packages.values()}
         inputs = {p: digest(ROOT / p) for p in
                   (LOCK, READER, "requirements.txt", "requirements-rank.txt", "neat/local.py",
-                   "neat/rank.py", "neat/extract.py", "tools/verify.py")}
+                   "neat/rank.py", "neat/extract.py", "neat/scans.py", "tests/fixtures/scan-sheets.bin",
+                   "tools/cloud_suite.py", "tools/cloud_evidence.py", "tools/verify.py")}
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
-        info.update(cache="warm" if warm else "clean", identity=key, inputs=inputs,
-                    pip="25.0.1", packages={k: v for k, (v, h) in packages.items()},
-                    tesseract="5.5.0", english_sha256=extract.ENG, e5_revision=rank.REVISION,
-                    e5_sha256={k: h for k, (_, size, h) in rank.FILES.items()})
+        info.update(cache="warm" if warm else "clean", identity=key, inputs=inputs)
         wheel_dir = cache / "wheels"
         models = cache / "models"
         opts = ["--only-binary=:all:", "--require-hashes", "-r", LOCK]
@@ -252,30 +268,31 @@ class Run:
             for name in rank.FILES:
                 with urlopen(rank.BASE + name, timeout=180) as stream:
                     (models / name).write_bytes(rank._verified(stream, name))
-            (cache / "identity").write_text(key)
         info["phase"] = "validate cache"
-        check_cache(cache, key, pins)
+        observed.update(check_cache(cache, key, pins, preparing=not warm))
         info["phase"] = "install"
         self.output(*pip, "install", "--no-index", "--find-links", wheel_dir, *opts)
         self.output(*pip, "check")
+        rows = self.output(self.python, "-I", "-c",
+                           "import importlib.metadata as m,json; print(json.dumps("
+                           "[[d.metadata['Name'],d.version] for d in m.distributions()]))")
+        observed["packages"] = installed(json.loads(rows), expected["packages"])
         info["phase"] = "Neo4j"
-        image = self.output(self.python, "-B", "-c", "from neat.local import IMAGE; print(IMAGE)")
-        require(re.fullmatch(r"docker.io/library/neo4j@sha256:[a-f0-9]{64}", image), "image pin")
-        info["graph"] = dict(engine="docker", version=self.output("docker", "info", "--format",
-                                                                 "{{.ServerVersion}}"), image=image)
+        observed["graph"] = self.graph(warm)
+        info["phase"] = "cache recheck"
+        check_cache(cache, key, pins, preparing=not warm)
         if not warm:
-            self.output("docker", "pull", "--platform", "linux/amd64", image)
-        version = self.output("docker", "run", "--rm", "--pull=never", "--network=none",
-                              "--entrypoint", "neo4j", image, "--version")
-        require(version == "5.26.12", "Neo4j version")
-        info["graph"]["community"] = version
+            with (cache / "identity").open("x") as marker:
+                marker.write(key)
+        observed["cache_verified"] = True
         self.env.update(NEAT_LOCAL_ENGINE="docker", NEAT_MODEL_DIR=str(models),
                         NEAT_GRAPH_TEST="1", NEAT_RANK_TEST="1", PIP_NO_INDEX="1")
 
     def runtime(self):
-        self.tests("engine", 1, "tests.engine_checks")
+        self.tests("engine", 8, "tests.engine_checks")
         self.step("smoke", [self.python, "-B", "-m", "neat.demo", "smoke"], capture=True)
         self.step("benchmark", [self.python, "-B", "-m", "tools.cloud_benchmark"], capture=True)
+        self.tests("scans", 6, "tests.scan_checks")
         self.tests("originals", 1, "tests.pdf_checks")
         for flags in ((), ("-O",)):
             suffix = "-O" if flags else ""
@@ -283,7 +300,7 @@ class Run:
             for command in ("synthetic", "portable", "reader"):
                 args = ["--model-dir", self.env["NEAT_MODEL_DIR"]] if command == "reader" else []
                 self.step(command + suffix, [self.python, "-B", *flags, "-m", "tools.assets8a",
-                          command, *args], capture=command == "reader")
+                          command, *args], capture=True)
         self.tests("discovery", 294, "discover", "-s", "tests", "-v", skips=(WINDOWS,))
 
 
@@ -297,7 +314,7 @@ def main():
     args = parser.parse_args()
     started = monotonic()
     mode = "offline" if args.offline else "prepare" if args.prepare else "full"
-    report = dict(schema=1, mode=mode, started=datetime.now(timezone.utc).isoformat(), base=BASE,
+    report = dict(schema=2, mode=mode, started=datetime.now(timezone.utc).isoformat(), base=BASE,
                   python=platform.python_version(), system=platform.system(), architecture=platform.machine(),
                   phase="source", steps=[], exit=2)
     try:
@@ -317,11 +334,18 @@ def main():
             run.offline()
             if not args.offline and all(s["passed"] for s in report["steps"]):
                 start = monotonic()
-                run.bootstrap(args.cache or run.scratch / "artifacts", bool(args.cache and not args.prepare))
-                report["bootstrap_seconds"] = round(monotonic() - start, 3)
-                if not args.prepare:
-                    report["phase"] = "runtime"
-                    run.runtime()
+                from neat import local
+                try:
+                    run.bootstrap(args.cache or run.scratch / "artifacts", bool(args.cache and not args.prepare))
+                    report["bootstrap_seconds"] = round(monotonic() - start, 3)
+                    if not args.prepare:
+                        report["phase"] = "runtime"
+                        run.runtime()
+                finally:
+                    if report["phase"] in ("Neo4j", "cache recheck", "runtime"):
+                        report["owned_cleanup"] = False
+                        local.cleanup("docker", run.owner)
+                        report["owned_cleanup"] = True
             report["phase"] = "source recheck"
             require(run.source() == source, "source drift")
             report["phase"] = "done"
