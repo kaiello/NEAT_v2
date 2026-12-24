@@ -23,7 +23,9 @@ flowchart LR
   S -. document version only .-> C[Optional catalog export]
 ```
 
-The [PR #10 repair receipt](card8a-review.md) covers the v4 controls.
+The [v5 re-review receipt](card8a-rereview.md) covers qualified captions,
+competing grids and visible pixel support. The [v4 receipt](card8a-review.md)
+preserves the earlier repair results.
 The diagram shows intended boundaries. The spike uses a separate OCR
 comparison, a synthetic reviewed reader manifest and local catalog
 transport. No synchronization or remote dependency is introduced.
@@ -198,7 +200,7 @@ No public handbook bytes enter that harness.
   then constructs Docling Core objects. It runs no pretrained layout
   detector. A table proposal identifies a region without interpreting
   cells. Uppercase and numbered lines are section hints only.
-* Profile `docling47-pdfium430-en240-v4` records one-based physical
+* Profile `docling47-pdfium430-en240-v5` records one-based physical
   location and zero-based source index. An extraction change needs a
   new profile and review. Each manifest pins the full original, page
   PNGs and exact scope, document, edition and immutable source version.
@@ -284,7 +286,7 @@ small subordinate neighbors and independent review as before. An
 enclosing rectangular carrier, two large panels or missing visible
 support must still withhold the crop.
 
-### PR #10 re-review · R61, R62 and R67
+## PR #10 re-review · R61, R62 and R67
 
 Pin the following controls before changing the implementation. Keep
 the v3 and v4 receipts and benchmark gold. Profile
