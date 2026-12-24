@@ -87,14 +87,16 @@ candidate before an owner decision.
 
 Both stages remain deferred. Require a successful independent review
 of the exact [Card 14 candidate](card14.md) and owner approvals for PR13
-and Adopt14.
+and Adopt14. Two skills are planned for this card. Both should use the
+existing tools without a new service or domain-specific rules.
 
 1. **Corpus** requires separate permission for the originals and their
    environment. Verify rights and pin each approved public or certified
    licensed original by document, edition, version and digest. Review
    extraction, physical pages, printed labels, occurrences, table rows
    and printed links before activation. Keep inputs, provenance and
-   receipts private.
+   receipts private. The planned `validate-corpus` skill will compare the
+   actual private graph and Source responses with authorized originals.
 2. **NLQ** requires separate approval. Freeze the candidate, scoring rules
    and acceptance criteria before a separate evaluator runs unseen
    questions against independently prepared evidence. Use `retrieve`
@@ -104,6 +106,8 @@ and Adopt14.
    each original. Verify full and range reads, stale links and denial after
    revocation. Never interpret figures. Keep prior evaluations closed and
    preserve the [Card 6d miss](research-index.md#card-6d-results).
+   The planned `blind-eval` skill will run the frozen scorer and record
+   results without disclosing unseen questions to the development team.
 
 ## Card 16 · Measured improvements
 
@@ -113,7 +117,9 @@ baseline on separate development examples. Track retrieval quality,
 unsupported links, original access and latency. Preserve misses and
 reject regressions. Retain the baseline if no change is justified.
 A revised candidate needs fresh independent questions and approval.
-Never tune on the unseen set.
+Never tune on the unseen set. The planned `retrieval-improvement` skill
+will run regression checks and compare alternatives on the same inputs
+and metrics, without a new service or hard-coded domain rules.
 
 ## Card 17 · Lambda packages and console review
 

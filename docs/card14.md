@@ -69,9 +69,12 @@ requested destination document and both witnesses for a filtered pair.
 * Windows scored **52/80** on that same earlier reader. Dispositions,
   routes and order agreed on 80/80, and original bytes matched for all
   71 citations. All eight pinned caption occurrence IDs differed despite
-  matching PDFs and printed locations. The cause remains under review.
-  Keep strict identity scoring. Adoption requires a corrected, independently
-  verified native run of the combined candidate.
+  matching PDFs and printed locations. The Windows and Linux comparison
+  isolated the difference to `caption_box` for each occurrence. PDFium
+  substituted fonts that the synthetic PDFs did not embed. All other
+  identity inputs matched. Keep the existing identity calculation and
+  strict pins pending a separate correction. Adoption requires fresh
+  independent checks of the corrected combined candidate on both systems.
 * Standalone 14A at `f548824cbf9fc02eaa37b94a590f74202d18a741`
   passed independent Cloud review with 99/99 in both modes, 90 citation
   pairs, 16 revoked links and 47 plus 13 focused checks. The new CLI
