@@ -25,8 +25,8 @@ an index, grant, local fixture or scoring lane.
   pair on the witnessed row can support a scalar lookup.
 * Preserve the original 80 and 19 new public development cases, their
   order, expected dispositions, exact quotes, edges, context, sources
-  and link checks.
-  Independently bind sealed locators and owners. I8 is a printed line.
+  and link checks. Bind sealed locators and owners independently. I8
+  is a printed line.
   Both T7 rows share the caption occurrence and have separate evidence IDs.
   Require wrong occurrence, role, owner, locator, edge and source controls
   to fail, including internally consistent altered links.
@@ -101,10 +101,14 @@ The runtime must have access to the verified E5 files and the disposable
 Linux Neo4j archive. Exercise the original public questions and a separate
 local integration smoke with new synthetic stores.
 
-~~~sh
+~~~bash
 python -B -m tools.indexed.check --standalone
+python -B -O -m tools.indexed.check --standalone
 python -B -m tools.indexed.integration
-python -B -m tools.indexed --standalone --reopen \
+mapfile -t guards < <(python -B -S -c 'from tools.indexed.cases import GUARDS; print(*[c.question for c in GUARDS],sep="\n")')
+args=()
+for q in "${guards[@]}"; do args+=(--question "$q"); done
+python -B -m tools.indexed --standalone --reopen "${args[@]}" \
   --question "Open image I8 and table T7" \
   --question "Where does latch service from the guide point in the atlas?" \
   --question "Show the continuation of F21A" \
@@ -129,3 +133,74 @@ own role-bound segment IDs. The import verifier and versioned reader must
 be trusted upstream. This check uses only a verified synthetic bundle.
 Repeated registry and graph checks favor verification over speed. No
 production latency or scale conclusion follows.
+
+## Synthetic Linux measurements
+
+The [14B focused commands](card14b-grants.md#focused-verification--local-synthetic-inputs)
+ran on the untouched two-parent merge. Both normal and optimized Python
+passed 11 local release checks, four real standalone Neo4j/E5 checks and
+three pilot controls with no skips. The integration changes below leave
+the 14B runtime untouched. The independent Windows receipt above covers
+standalone 14B only.
+
+The new tests first produced three failures and two errors against
+the unadapted interfaces at `a508814`. Both modes ran the combined
+handler at `71e6b568b0489148d2197d56ba5b4eb941f830cc` (tree
+`b93f812b872539f111ab686f211056c8ab935ff7`).
+The setup used Python 3.12.14, SQLite 3.53.1, Java 21.0.13, Neo4j
+Community 5.26.12, driver 6.0.3, ONNX Runtime 1.23.2, NumPy 2.2.6,
+tokenizers 0.21.4, Docling Core 2.51.1, Docling Parse 4.7.1, ReportLab
+4.4.9, pypdfium2 4.30.0 and local intfloat/e5-small-v2 revision
+`ffb93f3bd4047442299a41ebb6fa998a38507c52`. Docling's existing
+annotations warning remained visible.
+
+| Public group | Matched in each mode | Full and range pairs | Median Search ms | Median with -O |
+| --- | ---: | ---: | ---: | ---: |
+| Indexed bundle | 29/29 | 22 | 282.21 | 277.52 |
+| Document roles | 3/3 | 3 | 288.45 | 254.74 |
+| Qualified book | 9/9 | 5 | 256.72 | 216.41 |
+| Review bundle | 31/31 | 36 | 262.97 | 255.56 |
+| Review book | 8/8 | 5 | 177.12 | 307.12 |
+| Support guards | 19/19 | 19 | 245.89 | 312.35 |
+
+All 99 cases matched, including 90 original and range pairs and seven
+context rows. There were no missing or surplus rows, missing links or
+related returns. All 16 distinct sealed links failed after revocation.
+The original 29 scored 18/29 with v3, 18/29 with v3 plus E5 and 20/29
+with evidence-first. The review bundle scored 25/31 with v3. All fields
+except timing agreed between modes. Timings include registry checks
+and concurrent local testing.
+
+The separate normal-mode integration run checked 17 owners, six supported
+lookups with 16 original and range pairs, seven altered scorer inputs,
+a changed native owner, qualified v2 tied to the approved synthetic
+bundle and two grant rotations. The CLI above matched all 24 questions
+with 11 source responses, 12 abstentions and one ambiguity. All 28 full
+opens matched the original lengths and digests. Replacing the occurrence
+on each returned row individually caused 28/28 grading failures as
+required. All six original sealed and two qualified occurrence pins
+from the earlier reader are unchanged. Locally importing the synthetic
+registry as v2 cannot establish cross-platform identity.
+
+The runtime-order control failed at `665bd7f` because the store double
+modeled separate reads. Test-only correction `bb0e482` supplies the
+snapshot pair and requires both exact keys. Runtime ordering assertions
+are unchanged. Its offline verifier passed the board, 54 controls per
+mode and 22 offline tests. Both modes passed 52 indexed controls, 13
+related handler and import controls, 31 enabled ETL checks and the two
+optional E5 tests. The offline ETL runner skipped three optional checks,
+including those two. CLIP remains deferred. No hosted CI, actual corpus
+or unseen questions were used.
+
+~~~sh
+python -I -B -S tools/verify.py --offline --expect "$(git rev-parse HEAD)"
+python -I -B -S tools/etl/check.py
+python -I -B -O -S tools/etl/check.py
+python -B -S -m unittest discover -s tools/indexed -t .
+python -B -S -O -m unittest discover -s tools/indexed -t .
+# Repeat these two commands with -O. The second needs the pinned local E5 session.
+python -B -m unittest tests.test_pilot.SearchRuntime tools.etl.hybrid.test_r70 tools.etl.hybrid.test_import
+NEAT_RANK_TEST=1 python -B -m unittest -v \
+  tools.etl.test_embeddings.PassageVectors.test_real_e5_replay \
+  tools.etl.hybrid.test_search.Search.test_query_matches_frozen_encoder
+~~~
