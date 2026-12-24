@@ -9,7 +9,7 @@ from typing import TypedDict
 
 from neat import core, nlp
 from neat.core import canonical, require
-from neat.store import LocalStore, _check_size, _key
+from neat.store import LocalStore, _change, _check_size, _key
 from tools.assets8a import catalog, contract, portable
 from tools.assets8a.portable import Ref
 from . import embeddings, registry
@@ -46,6 +46,20 @@ class Objects(LocalStore):
         if not self.read(key):
             self.cas(key, 0, value)
         require(self.read(key) == value)
+
+    def complete(self, run: str, build: str, seal: Ref) -> None:
+        """Commit both lookup keys or neither. Never fill in a damaged pair."""
+        keys = ("SEAL#" + run, "REGISTRY#" + build)
+        value = dict(generation=1, ref=seal)
+        rows = [(key, 1, _change(key, 0, value)) for key in keys]
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT pk, generation, payload FROM state WHERE pk IN (?, ?)", keys)
+            prior = existing.fetchall()
+            if prior:
+                require(sorted(prior) == sorted(rows))  # Identical concurrent winner.
+            else:
+                db.executemany("INSERT INTO state VALUES (?, ?, ?)", rows)
 
 
 class Task(TypedDict):
@@ -381,8 +395,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     require(len(raw) <= portable.ROOT_LIMIT)
     seal = _object(store, f"etl/{run}/release.json", raw, write)
     if write:
-        store.checkpoint("SEAL#" + run, seal)
-        store.checkpoint("REGISTRY#" + build, seal)
+        store.complete(run, build, seal)
     require(sealed(store, run) == seal and store.read("REGISTRY#" + build) == dict(generation=1, ref=seal))
     return seal, root
 
