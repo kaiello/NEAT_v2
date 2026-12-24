@@ -24,6 +24,8 @@ class Review(unittest.TestCase):
             for q, expected in ((f"Which {kind} does dial note point to?", "sources"),
                                 (f"Which {kind} does the definition dial note refer to?", "sources"),
                                 (f"Which {kind} does the passage dial note point to?", "abstained"),
+                                (f"Does the definition dial note point to a {kind}?", "sources"),
+                                ("Does dial note point to a definition?", "abstained"),
                                 ("Which definition does dial note point to?", "abstained"),
                                 ("Where does the image dial note point?", "abstained"),
                                 ("Which red figure does dial note point to?", "abstained")):

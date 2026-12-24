@@ -83,12 +83,16 @@ class Reader:
             if pick.detail and by_key[pick.key]["kind"] == "table" and "projection" in index:
                 return dict(status="abstained")
             route, keys, path = self.adapter.path(who, index, pick.key)
-            if route == "ambiguous" and len(picks) == 1 and not pick.detail:
+            if route == "ambiguous" and len(picks) == 1 and not pick.detail and not pick.redirect:
                 return dict(status="ambiguous", candidates=keys)
             if (route not in ("direct", "redirect") or pick.redirect and route != "redirect"
                     or route == "redirect" and pick.detail):
                 return dict(status="abstained")
             require(keys[0] == pick.key and 1 <= len(keys) == len(path) <= 3)
+            # Qualified edges are external to the inventory. Only this authorized
+            # path can establish the destination and the direction of a redirect.
+            if pick.terminal_kind and by_key[keys[-1]]["kind"] != pick.terminal_kind:
+                return dict(status="abstained")
             routed.extend(by_key[k] for k in keys)
             if not selection.within_budget(routed):
                 return dict(status="abstained")
@@ -101,9 +105,13 @@ class Reader:
                 for p in parts:
                     support = i > 0 or p["id"] in pick.support
                     # Show the opening caption for a requested continuation.
-                    if not support and not (asset["kind"] in ("figure", "image") and p == parts[0]):
+                    if not support and not (asset["kind"] in ("figure", "image", "table") and p == parts[0]):
                         continue
                     item = self._part(index, head, asset, p, "support" if support else "context")
+                    if pick.detail and asset["kind"] == "table" and p["id"] == pick.support[-1]:
+                        # An integer-shaped string alone is never a reviewed row.
+                        if item.get("cells") != p["quote"].rsplit(" ", 1):
+                            return dict(status="abstained")
                     rows[p["id"]] = item
                     included.append(p["id"])
                 require(included)

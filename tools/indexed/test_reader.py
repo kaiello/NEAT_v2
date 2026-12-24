@@ -78,6 +78,32 @@ class Handler(unittest.TestCase):
         self.engine.nominate.return_value = ["T2"]
         self.assertEqual(ask(self.rt, "How many pins in T2?"), dict(status="abstained"))
 
+    def test_same_count_requires_a_reviewed_source_bound_pair(self):
+        table = dict(key="T3", kind="table", id="t"*64, document="manual", parts=[
+            dict(page=1, id="caption", quote="Table T3: Spares."),
+            dict(page=1, id="row", quote="Washers 7")])
+        idx = dict(assets=[table], sources=dict(manual=dict(version="r5", sha256="d"*64)))
+        self.adapter.snapshot.return_value = idx
+        self.engine.inventory.assets = [table]
+        self.engine.nominate.return_value = ["T3"]
+        self.adapter.path.return_value = ("direct", ["T3"], [
+            dict(id=table["id"], via="DIRECT", evidence=["caption", "row"])])
+        for i, part in enumerate(table["parts"], 1):
+            part.update(line=i, method="native", document="manual")
+            record = dict(part, evidence=part["id"], asset=table["id"], key="T3", kind="table",
+                          version="r5", source_sha256="d"*64)
+            self.engine.rows[self.head["ticket"] + ":" + part["id"]] = record
+        for cells, expected in ((None, "abstained"), (["Rings", "7"], "abstained"),
+                                (["Washers", "8"], "abstained"), (["Washers", "7"], "sources")):
+            record["cells"] = cells
+            self.assertEqual(ask(self.rt, "How many washers in T3?")["status"], expected)
+
+    def test_suggestion_cannot_answer_a_redirect(self):
+        self.engine.nominate.return_value = ["switch"]
+        for decision, keys in (("direct", ["switch"]), ("ambiguous", ["A1", "A2"])):
+            self.adapter.path.return_value = (decision, keys, [])
+            self.assertEqual(ask(self.rt, "Which figure does switch point to?"), dict(status="abstained"))
+
     def test_wrong_graph_or_row(self):
         row, = self.engine.rows.values()
         row["page"] = 2

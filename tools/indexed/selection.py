@@ -1,5 +1,5 @@
 """R71. Bounded witnesses over a whole authorized inventory and indexed nominations."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import islice
 import re
 
@@ -12,6 +12,7 @@ class Pick:
     support: tuple[str, ...]
     redirect: bool = False
     detail: bool = False
+    terminal_kind: str = ""
 
 
 # Similarity expansions such as bolted → closed have no witness authority.
@@ -108,25 +109,100 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     return ()
 
 
-def _witness(asset: dict, d: plan.Demand, terminal: dict) -> Pick | None:
+def _roles(t: plan.Target) -> tuple[plan.Target, str] | None:
+    """Only split unambiguous destination slots around a named reference."""
+    edge = nlp.REDIRECT.search(t.text)
+    if not edge or len(t.keys) != 1:
+        return t, ""
+    left, right = t.text[:edge.start()], t.text[edge.end():]
+    name = nlp.literal(left, t.keys[0].lower())
+    if not name:
+        return None
+    before, after = left[:name.start()], left[name.end():]
+    front = re.match(r"^(?:which|what) ([a-z]+) (?=does |do |did )", before)
+    tail = re.match(r"^ to (?:a |an |the )?([a-z]+)\b", right)
+    dest = ""
+    if front and front[1] in nlp.MODES:
+        dest = nlp.MODES[front[1]]
+        before = before[:front.start(1)] + before[front.end(1):]
+    if tail and tail[1] in nlp.MODES:
+        if dest:
+            return None
+        dest = nlp.MODES[tail[1]]
+        right = right[:tail.start(1)] + right[tail.end(1):]
+    if nlp.words(right) & nlp.MODES.keys():
+        return None
+    modes = []
+    # A source type must immediately precede or follow the literal entry.
+    pre = re.search(r"\b([a-z]+) $", before)
+    post = re.match(r"^ ([a-z]+)\b", after)
+    if pre and pre[1] in nlp.MODES:
+        modes.append(nlp.MODES[pre[1]])
+        before = before[:pre.start()]
+    if post and post[1] in nlp.MODES:
+        modes.append(nlp.MODES[post[1]])
+        after = after[post.end():]
+    if nlp.words(before + " " + after) & nlp.MODES.keys():
+        return None
+    # Keep unknown modifiers in place for plan.demand to reject.
+    text = before + name[0] + after + edge[0] + right
+    return replace(t, text=text, modalities=tuple(modes)), dest
+
+
+def _captions(asset: dict, d: plan.Demand) -> tuple[str, ...]:
+    """One opener and strictly later continuations. Table cells are not pages."""
+    kind, key = asset["kind"], asset["key"]
+    if kind not in ("figure", "image", "table"):
+        return ()
+    title = f"{kind.title()} {key}"
+    captions, page = [], 0
+    for part in asset["parts"]:
+        if kind == "table" and captions and not part["quote"].startswith("Table "):
+            continue
+        prefix = title + (" (continued): " if captions else ": ")
+        if part["page"] <= page or not part["quote"].startswith(prefix):
+            return ()
+        captions.append(part["id"])
+        page = part["page"]
+    if d.pair and (len(captions) != 2 or d.continuation):
+        return ()
+    return tuple(captions[1:] if d.continuation else captions)
+
+
+def _witness(asset: dict, d: plan.Demand, terminal: dict, dest: str) -> Pick | None:
     t, key, kind = d.target, asset["key"], asset["kind"]
     if (set(t.modalities) - {kind} or d.sources - {asset.get("document")}
             or (d.destinations | set(t.destinations)) - {terminal.get("document")}
-            or d.pair or d.continuation
-            or t.units or set(t.properties) - {"count"} or t.exclusions
-            or (intent.CAPTION.search(t.text) and kind not in ("figure", "image"))):
+            or (dest and terminal is not asset and terminal["kind"] != dest)
+            or t.units or set(t.properties) - {"count"} or t.exclusions):
         return None
-    if d.terms or t.values or t.properties:
+    detail = bool(d.terms or t.values or t.properties)
+    if detail:
         if "see" in asset or d.redirect:
             return None
         proof = _description(asset, d)
-        return Pick(key, proof, detail=True) if proof else None
-    if not t.keys or (d.redirect and kind not in ("definition", "text")):
+        if not proof:
+            return None
+    elif not t.keys or (d.redirect and kind not in ("definition", "text")):
         return None
-    return Pick(key, tuple(p["id"] for p in asset["parts"]), d.redirect)
+    else:
+        proof = tuple(p["id"] for p in asset["parts"])
+    if intent.PAGE.search(t.text):
+        if d.redirect or "see" in asset or (detail and (d.continuation or kind == "table")):
+            return None
+        captions = _captions(asset, d)
+        if not captions:
+            return None
+        if not detail or d.pair or re.search(r"\b(?:pages|captions)\b", t.text):
+            proof = captions
+    return Pick(key, proof, d.redirect, detail, dest)
 
 
 def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list[Pick]:
+    roles = _roles(target)
+    if not roles:
+        return []
+    target, dest = roles
     demand = plan.demand(target, inv)
     if not demand or target.excluded_text:
         return []
@@ -139,8 +215,8 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list
     # Select from native nominations. Independently veto an omitted
     # competitor anywhere in the eligible inventory, even below ANN depth.
     try:
-        picks = [p for k in target.keys or owners if (p := _witness(inv.by_key[k], demand, inv.chains[k][-1]))]
-        if picks and not target.keys and any(_witness(a, demand, inv.chains[k][-1]) for k, a in inv.by_key.items()
+        picks = [p for k in target.keys or owners if (p := _witness(inv.by_key[k], demand, inv.chains[k][-1], dest))]
+        if picks and not target.keys and any(_witness(a, demand, inv.chains[k][-1], dest) for k, a in inv.by_key.items()
                                              if k not in owners):
             return []
         return picks
@@ -169,17 +245,33 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
     if prefix in inv.prefix and prefix not in inv.by_lower:
         family = sorted(k for k in inv.prefix[prefix] if not typed or inv.by_key[k]["kind"] == typed[1])
         return ("ambiguous", family) if 2 <= len(family) <= nlp.LIMIT and set(family) <= allowed else nlp.EMPTY
+    subject = intent.NAV_VERB.sub("", text).removeprefix("the ")
+    if subject in inv.families and subject not in inv.by_lower:
+        siblings = inv.families[subject].values()
+        family = sorted(a["key"] for a in siblings)
+        if (len(family) <= nlp.LIMIT and set(family) <= allowed
+                and all(a["kind"] == "definition" for a in siblings)):
+            return "ambiguous", family
+        return nlp.EMPTY
     # Reject unsupported punctuation before tokenization could erase units.
     if not re.fullmatch(r"[a-z0-9 ,'-]+", text):
         return nlp.EMPTY
+    text = intent.PAIR.sub(lambda m: m[0].replace("2 ", "both "), text)
     if (intent.PAGE.search(text) or re.search(r"\b(?:row|column|line)s?\b", text)) and plan.NUMBER.search(text):
         return nlp.EMPTY
-    targets = plan.parse(question, inv)
+    targets = plan.parse(text, inv)
     if not targets or (len(targets) > 1 and (any(not t.keys for t in targets) or
-            len({(t.frames, t.sources, t.destinations, t.modalities) for t in targets}) != 1)):
+            len({(t.frames, t.sources, t.destinations) for t in targets}) != 1)):
         return nlp.EMPTY
-    picks = []
+    picks, shared = [], ()
     for t in targets:
+        if len(targets) > 1:
+            if intent.PAGE.search(t.text) or nlp.REDIRECT.search(t.text):
+                return nlp.EMPTY
+            if t.modalities:
+                shared = t.modalities
+            elif shared and t.identifiers:
+                t = replace(t, modalities=shared)
         matches = _matches(t, inv, owners)
         if not 1 <= len(matches) <= nlp.LIMIT or any(p.key not in allowed for p in matches):
             return nlp.EMPTY
