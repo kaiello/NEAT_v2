@@ -50,3 +50,26 @@ class Nomination(unittest.TestCase):
         for q in ("Show the dial on the arrow figure", "Find the arrow in the dial drawing",
                   "Show the arrow behind the dial figure", "What is the angle of C9?"):
             self.assertEqual(select(q, items, ["C9"]), ("abstained", []))
+
+    def test_prepositions_and_negation_cannot_move_between_objects(self):
+        for query, caption in (("Show the arrow on the dial figure", "Arrow is not on the dial."),
+                               ("Find the red dial figure", "Red arrow on a blue dial."),
+                               ("Show the arrow on the dial figure", "Arrow beneath a stop on the dial.")):
+            item = asset("C5", "Figure C5: " + caption)
+            self.assertEqual(select(query, [item], ["C5"]), ("abstained", []))
+        note = asset("lamp note", "The amber lamp stays on before startup.", kind="text")
+        for when in ("at", "on", "after"):
+            question = f"Which passage mentions an amber light {when} startup?"
+            self.assertEqual(select(question, [note], ["lamp note"]), ("abstained", []))
+
+    def test_page_number_is_not_a_count_and_duplicate_rows_veto(self):
+        items = [asset("T1", "Table T1: Kit.", "Pins 4", kind="table")]
+        self.assertEqual(select("Show pins from page 4 in T1", items, ["T1"]), ("abstained", []))
+        items.append(asset("T2", "Table T2: Kit.", "Pins 3", "Pins 8", kind="table"))
+        self.assertEqual(select("Which table lists pins?", items, ["T1"]), ("abstained", []))
+
+    def test_literal_punctuation_and_exact_budget(self):
+        items = [asset("D1", "Figure D1: Card."), asset("D1.", "Figure D1.: Cover.")]
+        self.assertEqual(select("D1.", items, ["D1.", "D1"])[1][0].key, "D1.")
+        long = asset("C1", *["Figure C1: Card."] * 97)
+        self.assertEqual(select("C1", [long], ["C1"]), ("abstained", []))
