@@ -224,3 +224,50 @@ Report additional paired questions separately. Require all revised public
 expectations and every full and range read to pass, with no missing or
 surplus links. Include dependency-free indexed controls in CI. A fresh
 independent review is still needed before any sealed evaluation.
+
+### Public correction measurements
+
+The paired cases were frozen at `af61ae7`. With the unchanged reader and
+earlier scorer, the new bundle cases scored 16/31 and the new qualified
+cases 4/8. Those rehearsal counts predate the stricter grading rules.
+
+Measured code `a67d7cbdf8656bbe8674dff9aeefda336dd78260`, tree
+`561e0a24d153f0d25f84b2d113c4e6946a8b6c7e`. The local Linux run used the
+same pinned E5 and Community versions as above. Normal and optimized
+Python each passed 45 offline indexed controls and 13 related handler,
+import and retrieval controls. The engineering workflow includes the
+offline indexed controls in both modes.
+
+| Indexed group | Correct | Support | Clarify | Abstain | Full and range pairs | Median Search ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original bundle | 29/29 | 13 | 2 | 14 | 22 | 77.67 |
+| Document roles | 3/3 | 1 | 0 | 2 | 3 | 62.49 |
+| Original qualified | 9/9 | 4 | 1 | 4 | 5 | 178.31 |
+| Review bundle | 31/31 | 15 | 1 | 15 | 36 | 66.13 |
+| Review qualified | 8/8 | 3 | 0 | 5 | 5 | 228.00 |
+
+All 71 citations reopened, including three context rows. There were
+zero missing rows, missing links, surplus rows or related returns.
+All 16 distinct bundle links failed closed after revocation. The scorer
+now checks the expected release, printed path roles, context position
+and exact occurrence per line, even when two figures share a page.
+Each reviewed count also requires the exact printed row and cell pair.
+
+On the same strict contract, v3 scored 25/31 on the new bundle cases
+(11.91 ms median). On the original 29, v3 and v3 with E5 each scored
+18/29 and evidence-first scored 20/29. Each lost one grading point for
+case 2, “Open table T7”. They returned the correct table as `verified`.
+This contract reserves `verified` for literal key lookups and expects
+`sources` for that typed request. The earlier scores and readers are
+unchanged. These are single-run development timings.
+
+The opt-in grammar checks destination types on the authorized terminal
+asset. Legacy bundles retain the graph labels of printed See routes.
+Qualified manifests require an explicit redirect, never a See Also
+suggestion. A complete shared definition family may clarify. A shared
+type applies to later bare names and IDs. Page requests require a single
+visual object with a printed opener and strictly later continuations.
+Combining a page request with a list or a redirect, or qualifying a
+continuation with additional descriptive detail, remains unsupported.
+The public checks do not close independent review, unseen NLQ or the
+Card 14B registry gate.
