@@ -58,3 +58,39 @@ active engine directly to the qualified resolver. Preserve the reader's
 original build, evidence IDs and ticket when checking printed edges in
 Neo4j. The separate import of a canonical bundle creates distinct IDs.
 Do not issue a reader link with a normalized import ID.
+
+## Local integration
+
+```python
+from tools.etl import release
+from tools.etl.hybrid import bench, qualified
+
+# rt is the trusted local runtime. Approval is separate from staging.
+release.publish(rt, run, approved_sha256, expected_generation)
+pins = dict(edition=edition, generation=expected_generation + 1)
+registry = release.registry(rt, run, who, **pins)
+entry = registry.entries[evidence_id]
+# For E5 + Neo4j only, with the same optional encoder used at publication.
+engine = bench.stage(rt, run, operator=who)
+engine.verify()
+decision, keys = qualified.resolve(engine, registry.index, who, key, **pins)
+```
+
+Keep `registry.head` and the source reference internal. The typed
+[entry](../tools/etl/view.py) records exact quote, role, page, printed
+label, line, source and optional region. For each table occurrence,
+`header` contains the owning caption's evidence ID. `origin` distinguishes
+an inventory occurrence from a printed line without a layout match.
+Even a candidate box leaves the region null until review. A separate
+verified `qualified/v2` import can carry an approved rectangle.
+
+A route supplies keys only. Recheck the exact grant, ticket and
+original after I/O. Preserve the existing Search and Source controls
+when selecting and reopening parts. The ordinary reader manifest still
+has a single optional `see` per asset. Explicit multi-target annotations
+travel through `qualified/v2`. Never turn generated signals into edges.
+The three changes in the hybrid CLI only pass the optional encoder to
+publication and request read-only index verification on the two active
+paths. No Search or CLI decision rule changes.
+
+See the [local acceptance log](card14b-acceptance.md).
