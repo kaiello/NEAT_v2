@@ -14,20 +14,38 @@ from . import pipeline as etl, release
 FOLDER = Path("out/parallel-ingest")
 
 
+class _Blocked(ValueError):
+    """Only explicit operator-facing reason codes may reach the report."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+
 def _ingest(store, run, edition, expected, workers, e5, plan_only=False, pool=None):
     start = perf_counter()
-    pin = etl.plan(store, run, edition, expected, e5)
-    count = len(etl.tasks(store, pin))
-    ready = perf_counter()
+    require(core.matches(core.SLUG, run) and type(expected) is int and type(e5) is bool)
     if store.read("SEAL#" + run) is not None:
-        # A completed run is immutable. Verify all objects even for a plan-only retry.
-        done = ready
+        # Resolve request mismatches from the saved plan before opening originals.
+        state = store.read("PLAN#" + run)
+        require(state)
+        pin = state["ref"]
+        info = etl._open(store, pin)
+        require(info["run"] == run)
+        if (edition, expected, e5) != (info["edition"], info["expected"], info["e5"] is not None):
+            raise _Blocked("plan_mismatch")
+        count = len(info["pages"])
+        ready = done = perf_counter()
+        # Verify all versions even for a plan-only retry.
         seal, root = etl._build(store, run, None)
         refs = root["shards"]
-    elif not plan_only:
-        refs = etl.work(store, run, workers, reuse=pool)
-        done = perf_counter()
-        seal = etl.assemble(store, run, refs)
+    else:
+        pin = etl.plan(store, run, edition, expected, e5)
+        count = len(etl.tasks(store, pin))
+        ready = perf_counter()
+        if not plan_only:
+            refs = etl.work(store, run, workers, reuse=pool)
+            done = perf_counter()
+            seal = etl.assemble(store, run, refs)
     if plan_only:
         return dict(plan=pin["sha256"], pages=count, tasks=count * (3 if e5 else 2))
     stop = perf_counter()
@@ -90,7 +108,8 @@ def _run(args):
     if args.cmd == "ingest":
         store = etl.Objects.existing(FOLDER) if (FOLDER / "neat.sqlite3").exists() else etl.Objects(FOLDER)
         head = store.read("HEAD#" + etl.SCOPE)
-        require(args.expected == (head["generation"] if head else 0))
+        if args.expected != (head["generation"] if head else 0):
+            raise _Blocked("stale_generation")
         return _ingest(store, args.run, args.edition, args.expected, args.workers, args.e5, args.plan_only)
     rt = release.runtime(etl.Objects.existing(FOLDER))
     if args.cmd == "review":
@@ -123,16 +142,22 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = _run(args)
-    except Exception:
+    except Exception as error:
         failure = dict(status="blocked", command=args.cmd)
+        if isinstance(error, _Blocked):
+            failure["reason"] = error.reason
         # Never reopen a source for diagnostics after an active review was refused.
-        if args.cmd == "ingest" or (args.cmd == "review" and not args.active):
+        elif args.cmd == "ingest" or (args.cmd == "review" and not args.active):
             with suppress(Exception):
                 store = etl.Objects.existing(FOLDER)
-                if store.read("SEAL#" + args.run) is not None:
-                    failure["reason"] = "missing_or_inconsistent_artifact"
-                else:
+                if store.read("SEAL#" + args.run) is None:
                     failure.update(etl.incomplete(store, args.run))
+                elif isinstance(error, (ValueError, KeyError, TypeError)):
+                    # Confirm stored versions without repeating OCR or model inference.
+                    try:
+                        etl._build(store, args.run, None)
+                    except (ValueError, KeyError, TypeError):
+                        failure["reason"] = "missing_or_inconsistent_artifact"
         print(core.canonical(failure).decode())
         return 1
     print(core.canonical(result).decode())
