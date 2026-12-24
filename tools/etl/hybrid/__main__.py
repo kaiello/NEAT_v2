@@ -14,7 +14,7 @@ from neat.core import require
 from neat.local_client import open_source
 from tools.etl import pipeline as etl, release
 from tools.etl.__main__ import _ingest
-from . import bench, native, visual
+from . import bench, visual
 from .test_search import AMBIGUOUS, PROBES, REFUSE, SUPPORT, truth
 
 
@@ -143,8 +143,8 @@ def _large(graph):
         with etl.processes(2) as pool:
             refs = list(pool.map(partial(cap.worker, context=None, store=store), cap.tasks(store, pin)))
         seal = cap.assemble(store, pin, refs)
-        head, index, vectors, occurrences = atlas.stage(store, graph, seal)
-        engine = native.Native(graph, partial(atlas.current, store), head, index, vectors, occurrences)
+        engine, index = atlas.stage(store, graph, seal)
+        head = engine.head
         report = engine.build()
         require((report["pages"], report["passages"], report["assets"]) == (190, 1691, 1662))
         _denied(engine.compare, "missing", "F5", **_pins(head))
@@ -161,7 +161,13 @@ def _large(graph):
                 require(r["kind"] == kind and r["asset"] == key and r["document"] == cap.DOCUMENT)
                 require(r["link"]["seal"] == seal and r["link"]["page"] == r["page"])
                 if kind in ("figure", "table"):
-                    require(r["link"]["occurrence"] == occurrences[r["id"]] and occurrences[r["id"]])
+                    row = engine.rows[head["ticket"] + ":" + r["id"]]
+                    require(r["link"]["occurrence"] == row["occurrence"])
+                    require(r["quote"] == cap.fixture.captions()[r["page"]])
+                elif kind == "definition":
+                    require(r["quote"] in cap.fixture.terms(r["page"]) and r["quote"].startswith(key + ":"))
+                else:
+                    require(r["quote"] == "SAMPLE ATLAS")
                 reads += 1
         tiles = defaultdict(int)
         for text, target in TILES:
@@ -171,7 +177,9 @@ def _large(graph):
         for missing in ("F63", "T11 cell 4", "Lumet 1589"):
             require(not atlas.cite(store, graph, head, index, "reader", missing))
         require(store.read("HEAD#" + cap.SCOPE) is None)
-        return dict(report, tile_probes=len(TILES), tile_top3=dict(tiles), probes=len(ATLAS), top3={k: sum(r) for k, r in ranks.items()},
+        return dict(report, schema="qualified/v1", independent_parser=True,
+                    tile_probes=len(TILES), tile_top3=dict(tiles), probes=len(ATLAS),
+                    top3={k: sum(r) for k, r in ranks.items()},
                     reopened=reads, abstained=3, source_sha256=index["sources"][cap.DOCUMENT]["sha256"])
 
 

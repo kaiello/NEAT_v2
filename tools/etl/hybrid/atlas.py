@@ -1,6 +1,6 @@
 """R01–R04/R07/R11. Synthetic atlas downstream adapter, separate from the reader."""
 from hashlib import sha256
-from itertools import batched
+import sys
 
 from neat import core, handlers, query
 from neat.core import require
@@ -8,6 +8,7 @@ from neat.graph import NeoGraph
 from tools.assets8a import contract, portable
 from tools.etl import capacity as cap, embeddings
 from tools.etl.pipeline import Objects
+from . import bridge, native, qualified
 
 HEAD = "HYBRID#atlas"
 
@@ -52,28 +53,37 @@ def _pages(store: Objects, root: dict, info: dict, original: cap.Original) -> li
     return pages
 
 
-def _build(seal: portable.Ref) -> str:
-    return core.identify("synthetic-atlas-index-v1", seal, embeddings.profile())
+def _normalized(source, pages, assets, occurrences):
+    items = []
+    for asset in assets:
+        parts = []
+        for part in asset["parts"]:
+            row = {k: part[k] for k in ("page", "label", "line", "method", "quote")}
+            parts.append(dict(row, occurrence=occurrences[part["id"]]))
+        items.append(dict(key=asset["key"], kind=asset["kind"], parts=parts))
+    return dict(schema="qualified/v1", scope=cap.SCOPE, edition=cap.EDITION, document=cap.DOCUMENT,
+                source=source, pages=pages, assets=items, links=[])
 
 
-def _head(seal: portable.Ref, projection: str) -> dict:
-    head = dict(scope=cap.SCOPE, edition=cap.EDITION, build=_build(seal), generation=1, seal=seal,
-                projection=projection, access=dict(read=["reader"], source=["reader"]))
+def _head(seal: portable.Ref, projection: str, digest: str) -> dict:
+    head = dict(scope=cap.SCOPE, edition=cap.EDITION, build=core.identify("qualified/v1", digest),
+                generation=1, seal=seal, projection=projection, digest=digest, profile=embeddings.profile(),
+                access=dict(read=["reader"], source=["reader"]))
     return dict(head, ticket=core.identify("ticket", head))
 
 
 def current(store: Objects, who: str) -> dict:
     """This one-shot experiment has exactly one generation with one full-source reader."""
     active = store.read(HEAD)
-    core.shape(active, "scope edition build generation seal projection access ticket")
-    require(active == _head(active["seal"], active["projection"]))
+    core.shape(active, "scope edition build generation seal projection digest profile access ticket")
+    require(active == _head(active["seal"], active["projection"], active["digest"]))
     require(who in active["access"]["read"] and who in active["access"]["source"])
     require(store.read(cap.SEAL) == dict(generation=1, ref=active["seal"]))
     cap._read(store, active["seal"], "seal")
     return active
 
 
-def stage(store: Objects, graph: NeoGraph, seal: portable.Ref) -> tuple[dict, dict, dict, dict]:
+def stage(store: Objects, graph: NeoGraph, seal: portable.Ref) -> tuple[native.Native, dict]:
     require(store.read(HEAD) is None and store.read(cap.SEAL) == dict(generation=1, ref=seal))
     root = cap._read(store, seal, "seal")
     core.shape(root, "plan windows assets counts")
@@ -86,22 +96,30 @@ def stage(store: Objects, graph: NeoGraph, seal: portable.Ref) -> tuple[dict, di
                                    assets=102, continuations=29))
     rows = cap._read(store, root["assets"], "assets")["rows"]
     pages = _pages(store, root, info, original)
-    build = _build(seal)
+    build = core.identify("atlas-inventory", seal)
     assets, occurrences = _assets(build, pages, info["labels"], {r["page"]: r["id"] for r in rows})
     require(len(assets) == 1662 and len(occurrences) == 1691)
-    index = dict(scope=cap.SCOPE, edition=cap.EDITION, build=build,
-                 sources={cap.DOCUMENT: original.ref}, assets=assets)
-    vectors = {}
-    for group in batched((p for a in assets for p in a["parts"]), 128):
-        result = embeddings.encode([p["quote"] for p in group])
-        for part, row in zip(group, result["rows"], strict=True):
-            vectors[part["id"]] = row["vector"]
+    require("docling_parse" not in sys.modules)
+    approved = _normalized(original.ref, len(pages), assets, occurrences)
+    raw = core.canonical(approved)
+    digest = sha256(raw).hexdigest()
 
-    head = _head(seal, core.identify("atlas-projection", index))
-    graph.prepare(index, head["ticket"], head["access"]["read"])
-    require(store.read(cap.SEAL) == dict(generation=1, ref=seal))
+    def verify(doc):
+        return doc == approved
+
+    expected, _, _ = bridge.project(raw, digest, verify)
+    head = _head(seal, core.identify("atlas-projection", expected), digest)
+
+    def staging(who):
+        require(who == "reader" and store.read(HEAD) is None)
+        require(store.read(cap.SEAL) == dict(generation=1, ref=seal))
+        return head
+
+    engine, index = qualified.load(graph, staging, "reader", digest, lambda: raw, verify)
+    require(index == expected and staging("reader") == head)
     require(store.cas(HEAD, 0, head) and current(store, "reader") == head)
-    return head, index, vectors, occurrences
+    engine.current = lambda who: current(store, who)
+    return engine, index
 
 
 def cite(store: Objects, graph: NeoGraph, head: dict, index: dict, who: str, key: str) -> list[dict]:
