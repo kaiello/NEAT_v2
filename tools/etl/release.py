@@ -7,12 +7,32 @@ from neat.core import require
 from neat.graph import NeoGraph
 from neat.local_client import ask, open_source
 from tools.assets8a import portable
+from . import view
 from .graph import Checked, LocalGraph
 from .pipeline import Objects, SCOPE, _build, _open, sealed
 
 
 def runtime(store: Objects, graph=None) -> handlers.Runtime:
     return handlers.Runtime(store, SCOPE, graph or LocalGraph(store), "local", "local", selector="evidence_first")
+
+
+def registry(rt: handlers.Runtime, run: str, who: str, *, edition: str, generation: int) -> view.Registry:
+    """Open the complete local registry for a currently authorized whole-source reader."""
+    require(rt.scope == SCOPE and core.matches(core.SLUG, run))
+    head = query.current(rt, who, source=True)
+    require(type(generation) is int and 0 < generation < 2**63 and generation == head["generation"]
+            and edition == head["edition"] and query.current(rt, who) == head)
+    record = dict(generation=1, ref=sealed(rt.store, run))
+    require(rt.store.read("REGISTRY#" + head["build"]) == record)
+    _, root = _build(rt.store, run, None)
+    require(root["build"] == head["build"])
+    index, _ = query.snapshot(rt, head)
+    for asset in index["assets"]:
+        query.authorized_path(rt, head, who, index, asset["key"])
+    result = view.project(head, index, core.decode(rt.store.get(root["entries"])))
+    require(rt.store.read("REGISTRY#" + head["build"]) == record and sealed(rt.store, run) == record["ref"])
+    require(query.current(rt, who, source=True) == head)
+    return result
 
 
 def _reopen(rt: handlers.Runtime, build: str) -> int:
