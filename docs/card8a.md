@@ -223,3 +223,49 @@ No public handbook bytes enter that harness.
   boxes, unusual units, multilingual material, duplicate text and
   missing captions can defeat them. Keep ambiguous objects and unexamined
   pages unresolved. Use separate reviewed examples before broadening scope.
+
+## PR #10 review · R61, R62, R66 and R67
+
+Keep the earlier measurements under extraction profile v3. This change
+uses `docling47-pdfium430-en240-v4`. The envelope remains `assets8a/v1`
+and `portable8a/v1`. V4 binds identity under `original-asset-v2` to the
+ordinal of the caption on its physical page, starting at zero. Do not
+reinterpret v3 IDs, manifest digests, roots or approvals. Retain those
+with their historical reader and re-extract and review before promotion.
+No change to default ingestion, authorization, reader or delivery.
+
+Freeze independent controls before implementation. Fail closed on all
+incorrect approvals. A valid original can still be viewed as a whole
+page by the authorized holder of an unresolved observation.
+
+1. Parse identifier, explicit continuation and optional title in order.
+   Preserve the literal text. Do not backtrack through any numeric segment
+   to manufacture a title. A continuation needs a unique localized source
+   and exactly one matching localized predecessor on the preceding
+   physical page. Require the same name and kind. Reject orphan, stale,
+   self, duplicate, ambiguous, skipped and cross-kind continuations.
+2. Keep native component rectangles in grouped vector placements. Large
+   visibly separate bodies sharing a carrier compete for the caption.
+   No unique review or crop may result. Retain the positive control
+   requiring a dominant drawing and small supported fragments.
+3. Keep duplicate captions as distinct page-local observations. Require
+   stable IDs in overlapping windows, explicit ambiguity, whole-page
+   preview only and successful portable round trip.
+4. Preserve an extraction plan containing original page count and ordered
+   selected physical pages. Require typed nested geometry, placement
+   ownership, reference uniqueness and relation integrity on write and
+   read. An independent trusted plan is required to vouch for coverage
+   during promotion. Transport alone cannot verify PDF semantics.
+5. Compare all selected pages, including pages with no expected assets,
+   to an independent plan. Match exact caption and continuation endpoints
+   and multiplicity. Disallow review on incomplete coverage or bad links.
+   Report unresolved and fallback reasons. Retain all earlier gold and IoU
+   thresholds. Use actual render dimensions and explicit pixel rounding.
+
+Use original PDF coordinates for locators. Express Docling provenance
+inside the rotated visible page. Keep subpixel shapes as unselectable
+observations. Separate adjacent OCR captions only with sufficient
+positional evidence. Require normal and optimized controls, existing
+public regression probes, CLI replay and a separate review. Do not infer
+full-corpus coverage from these checks. Keep expansion blocked until
+planned pages, failures, overlaps and cross-window chains are reconciled.
