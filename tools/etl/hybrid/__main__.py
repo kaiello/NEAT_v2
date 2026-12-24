@@ -130,7 +130,7 @@ def _small(graph, with_visual):
 def _large(graph):
     from tools.etl import capacity as cap
     from . import atlas
-    from .test_atlas import ATLAS
+    from .test_atlas import ATLAS, TILES
 
     with TemporaryDirectory() as folder:
         store = etl.Objects(folder)
@@ -158,15 +158,20 @@ def _large(graph):
                 if kind in ("figure", "table"):
                     require(r["link"]["occurrence"] == occurrences[r["id"]] and occurrences[r["id"]])
                 reads += 1
+        tiles = defaultdict(int)
+        for text, target in TILES:
+            results = engine.compare("reader", text, **_pins(head))
+            for lane, order in results.ranks.items():
+                tiles[lane] += int(target in order[:3])
         for missing in ("F63", "T11 cell 4", "Lumet 1589"):
             require(not atlas.cite(store, graph, head, index, "reader", missing))
         require(store.read("HEAD#" + cap.SCOPE) is None)
-        return dict(report, probes=len(ATLAS), top3={k: sum(r) for k, r in ranks.items()},
+        return dict(report, tile_probes=len(TILES), tile_top3=dict(tiles), probes=len(ATLAS), top3={k: sum(r) for k, r in ranks.items()},
                     reopened=reads, abstained=3, source_sha256=index["sources"][cap.DOCUMENT]["sha256"])
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="python -m tools.etl.hybrid", description=__doc__, allow_abbrev=False)
     parser.add_argument("--standalone", action="store_true", help="use verified local Linux archive")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--visual", action="store_true", help="include offline CLIP page ranking")
