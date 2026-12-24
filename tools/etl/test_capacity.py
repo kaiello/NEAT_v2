@@ -108,3 +108,45 @@ class Windows(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cap.plan(self.store, window=1)
             put.assert_not_called()
+
+    def test_unavailable_successful_window_cannot_be_recreated(self):
+        self.dispatch()
+        first = decode(self.store.get(self.results[0]))
+        root = decode(self.store.get(first["pointer"]["root"]))
+        missing = root["shards"][0]["ref"]
+        get = self.store.get
+
+        def read(ref):
+            if ref == missing:
+                raise ValueError("missing page")
+            return get(ref)
+
+        with patch.object(self.store, "get", side_effect=read), patch.object(self.store, "put") as put:
+            with self.assertRaises(ValueError):
+                cap.worker(self.jobs[0], None, store=self.store)
+            with self.assertRaises(ValueError):
+                cap.assemble(self.store, self.pin, self.results)
+            put.assert_not_called()
+        self.assertIsNone(self.store.read(cap.SEAL))
+
+
+class AtlasCLI(unittest.TestCase):
+    def test_serial_parallel_complete_and_identical(self):
+        import subprocess
+        import sys
+
+        baseline = None
+        for workers in (1, 4):
+            command = [sys.executable, "-B", *(["-O"] if not __debug__ else []),
+                       "-m", "tools.etl.capacity", "--workers", str(workers)]
+            result = decode(subprocess.check_output(command, timeout=180))
+            expected = dict(workers=workers, window=16, windows=12, pages=190, printed=187,
+                            assets=102, terms=1588, continuations=29, cross_window=4, ocr=1, reads=190)
+            self.assertEqual({k: result[k] for k in expected}, expected)
+            self.assertLessEqual(max(result["max_event_bytes"], result["max_reply_bytes"]), 2048)
+            self.assertLessEqual(result["seal_bytes"], 64 * 1024)
+            self.assertGreater(result["source_bytes"], 3 * 1024**2)
+            pair = result["source_sha256"], result["seal_sha256"]
+            if baseline is None:
+                baseline = pair
+            self.assertEqual(pair, baseline)
