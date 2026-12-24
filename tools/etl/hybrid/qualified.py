@@ -13,7 +13,8 @@ def load(graph, current: Callable[[str], dict], who: str, digest: str,
     """Run in the E5 process. Upstream owns the head, read access and source validation."""
     head = current(who)
     native.check(head, head, who)
-    require(core.matches(core.ID, digest) and head["build"] == core.identify("qualified/v1", digest))
+    require(core.matches(core.ID, digest) and head["build"] in
+            {core.identify(schema, digest) for schema in ("qualified/v1", "qualified/v2")})
     index, occurrences, edges = bridge.project(read(), digest, verify)
     require(all(index[k] == head[k] for k in ("scope", "edition", "build")))
     vectors = {}

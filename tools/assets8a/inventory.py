@@ -125,11 +125,31 @@ def _lines(page, parsed) -> tuple[str, list[dict]]:
         return "native", lines
 
 
-def _folio(page, lines: list[dict]) -> str | None:
+def _footer_box(page, label: str) -> Box | None:
+    """Digits can recur in body text. Keep only one isolated outer match."""
+    visible = list(page.get_bbox())
+    found = None
+    with closing(page.get_textpage()) as tp, closing(tp.search(label, match_whole_word=True)) as matches:
+        while match := matches.get_next():
+            start, count = match
+            box = _union([list(tp.get_charbox(i)) for i in range(start, start+count)])
+            if core.outer_footer(box, visible):
+                if found is not None:
+                    return None
+                found = box
+    return found
+
+
+def _folio(page, lines: list[dict], method: str) -> str | None:
     labels = [m[1] for line in lines if (m := LABEL.fullmatch(line["text"]))]
     if labels:
         return labels[0] if len(labels) == 1 else None
-    return footer(page)
+    label = footer(page)
+    if label and method == "native":
+        rows = [line for line in lines if line["text"] == label]
+        if len(rows) == 1 and rows[0]["box"] is None:
+            rows[0]["box"] = _footer_box(page, label)
+    return label
 
 
 def _resolve_bands(page, support, shapes, candidates, method):
@@ -175,7 +195,7 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
     layout.add_page(page_no=number, size=Size(width=page.get_width(), height=page.get_height()))
     shapes = _objects(page)
     method, lines = _lines(page, parsed)
-    folio = _folio(page, lines)
+    folio = _folio(page, lines, method)
     png = render(page)
     info = dict(page=number, index=number-1, label=folio, method=method, geometry=geo,
                 png_sha256=sha256(png).hexdigest(), lines=lines, placements=shapes,

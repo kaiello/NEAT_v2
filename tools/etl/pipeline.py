@@ -9,7 +9,7 @@ from typing import TypedDict
 
 from neat import core, nlp
 from neat.core import canonical, require
-from neat.store import LocalStore, _check_size, _key
+from neat.store import LocalStore, _change, _check_size, _decode, _key
 from tools.assets8a import catalog, contract, portable
 from tools.assets8a.portable import Ref
 from . import embeddings, registry
@@ -47,6 +47,32 @@ class Objects(LocalStore):
             self.cas(key, 0, value)
         require(self.read(key) == value)
 
+    def prepare_release(self, graph, index: dict, old: dict | None, head: dict) -> None:
+        from .release import prepare
+        prepare(self, graph, index, old, head)
+
+    def snapshot(self, *keys: str) -> tuple[dict | None, ...]:
+        """Observe related state at one SQLite statement boundary."""
+        slots = ", ".join("?" for _ in keys)
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute(f"SELECT pk, generation, payload FROM state WHERE pk IN ({slots})", keys)
+            states = {key: _decode(str(generation), data) for key, generation, data in rows}
+        return tuple(states.get(key) for key in keys)
+
+    def complete(self, run: str, build: str, seal: Ref) -> None:
+        """Commit both lookup keys or neither. Never fill in a damaged pair."""
+        keys = ("SEAL#" + run, "REGISTRY#" + build)
+        value = dict(generation=1, ref=seal)
+        rows = [(key, 1, _change(key, 0, value)) for key in keys]
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT pk, generation, payload FROM state WHERE pk IN (?, ?)", keys)
+            prior = existing.fetchall()
+            if prior:
+                require(sorted(prior) == sorted(rows))  # Identical concurrent winner.
+            else:
+                db.executemany("INSERT INTO state VALUES (?, ?, ?)", rows)
+
 
 class Task(TypedDict):
     plan: Ref
@@ -67,6 +93,16 @@ def _fixture(edition: str) -> dict:
     return originals
 
 
+def _completion(store: Objects, run: str, build: str) -> dict | None:
+    """Refuse inconsistent state before planning retries as well as at finalization."""
+    state, record, head, prior = store.snapshot(
+        "SEAL#" + run, "REGISTRY#" + build, "HEAD#" + SCOPE, "PRIOR#" + build)
+    require(state == record)
+    if state is None:
+        require((head is None or head["build"] != build) and prior is None)
+    return state
+
+
 def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, write: bool) -> Ref:
     require(core.matches(core.SLUG, run) and edition in ("r1", "r2") and type(e5) is bool)
     require(type(expected) is int and 0 <= expected < 2**63-1)
@@ -84,7 +120,7 @@ def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, wri
     # A run gets its own immutable manifest version, hence its own reader build.
     manifest = _object(store, f"manifests/{SCOPE}/{edition}.json", raw, write,
                        version=core.identify("etl-manifest", meta, doc))
-    core._header(doc, manifest, SCOPE)
+    _completion(store, run, core._header(doc, manifest, SCOPE))
     return _object(store, f"etl/{run}/plan.json", canonical(dict(meta, pages=pages, manifest=manifest)), write)
 
 
@@ -99,9 +135,9 @@ def _object(store: Objects, key: str, raw: bytes, write: bool, version: str | No
 
 def plan(store: Objects, run: str, edition: str, expected: int, e5: bool = False) -> Ref:
     require(core.matches(core.SLUG, run))
-    prior = store.read("PLAN#" + run)
+    prior, seal = store.snapshot("PLAN#" + run, "SEAL#" + run)
     if prior is None:
-        require(store.read("SEAL#" + run) is None)
+        require(seal is None)
         if e5 is True:
             embeddings.runtime()  # Prepare before the fixture imports Docling.
     ref = _pin(store, run, edition, expected, e5, write=prior is None)
@@ -195,10 +231,10 @@ def worker(event: Task, context, *, store: Objects) -> Ref:
         require(event["parent"] == parent)
         lines = _lines(part["pages"][0])
     slot = _slot(event)
-    state = store.read(slot)
+    state, seal = store.snapshot(slot, "SEAL#" + info["run"])
     if state and state["ref"]:
         return _read(store, event)[0]
-    require(store.read("SEAL#" + info["run"]) is None)
+    require(seal is None)
     generation = state["generation"] if state else 0
     try:
         doc = core._manifest(store, SCOPE, info["manifest"])
@@ -331,8 +367,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     info = _open(store, pin)
     doc = core._manifest(store, SCOPE, info["manifest"])
     build = core._header(doc, info["manifest"], SCOPE)
-    completion = store.read("SEAL#" + run)
-    require(completion == store.read("REGISTRY#" + build))
+    completion = _completion(store, run, build)
     write = submitted is not None and completion is None
     parts, refs, counts, passages = _collect(store, pin, doc, info["e5"] is not None, replay)
     require(submitted is None or canonical(refs) == canonical(submitted))
@@ -357,7 +392,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
         entry = catalog.project(checked, OWNER, lambda scope: scope == SCOPE)
         require(entry)
         packages[name] = dict(source=source, pointer=pointer, catalog=entry)
-        pages[name] = [dict(method=p["method"], lines=_lines(p)) for p in checked["pages"]]
+        pages[name] = registry.reader_pages(checked)
         physical[name] = checked["assets"]
         ocr += sum(p["method"] == "ocr" for p in checked["pages"])
         boxes += sum(a["status"] == "candidate" for a in checked["assets"])
@@ -381,9 +416,8 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     require(len(raw) <= portable.ROOT_LIMIT)
     seal = _object(store, f"etl/{run}/release.json", raw, write)
     if write:
-        store.checkpoint("SEAL#" + run, seal)
-        store.checkpoint("REGISTRY#" + build, seal)
-    require(sealed(store, run) == seal and store.read("REGISTRY#" + build) == dict(generation=1, ref=seal))
+        store.complete(run, build, seal)
+    require(_completion(store, run, build) == dict(generation=1, ref=seal))
     return seal, root
 
 

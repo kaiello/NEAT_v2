@@ -39,14 +39,15 @@ class RuntimeOrder(unittest.TestCase):
                 order.append("fixture")
                 raise ValueError("stop before PDF")
 
-            store = Mock()
+            store = Mock(spec=pipeline.Objects)
             info = dict(edition="r1", expected=0, e5=embeddings.profile() if enabled else None)
             with (patch.object(embeddings, "runtime", side_effect=lambda: order.append("onnx")),
                   patch.object(pipeline, "_fixture", side_effect=fixture),
                   patch.object(pipeline, "_open", return_value=info)):
-                store.read.return_value = None
+                store.snapshot.return_value = (None, None)
                 with self.assertRaisesRegex(ValueError, "stop before PDF"):
                     pipeline.plan(store, "first", "r1", 0, enabled)
+                store.snapshot.assert_called_once_with("PLAN#first", "SEAL#first")
                 self.assertEqual(order, ["onnx", "fixture"] if enabled else ["fixture"])
                 store.read.return_value = dict(ref={})
                 for replay in (False, True):

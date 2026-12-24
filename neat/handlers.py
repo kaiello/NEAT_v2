@@ -30,6 +30,7 @@ class Runtime:
     test_selector: Callable | None = None  # Python-only local evaluation, never an event field.
     reviewer: str = ""  # Trusted offline configuration only.
     semantic_revision: int | None = None
+    indexed: object = None  # Trusted local adapter. Never chosen by a request.
 
 
 @lru_cache(maxsize=1)
@@ -116,6 +117,9 @@ def search(event, context, *, runtime=None):
         except Exception:
             return _json(503, "unavailable")
         with _runtime(runtime, ranker=ranker) as rt:
+            if rt.indexed is not None:
+                core.require(rt.indexed.current(subject)["scope"] == rt.scope)
+                return _json(200, rt.indexed.lookup(subject, body))
             return _json(200, query.lookup(rt, subject, body))
     except _BAD:
         return _json(404, "withheld")
@@ -154,7 +158,11 @@ def source(event, context, *, runtime=None):
             multi = event.get("multiValueQueryStringParameters")
             core.require(multi is None or isinstance(multi, dict))
             core.require(not multi or multi == {k: [v] for k, v in params.items()})
-            raw, head = query.reopen(rt, subject, eid, params)
+            if rt.indexed is not None:
+                core.require(rt.indexed.current(subject)["scope"] == rt.scope)
+                raw, head = rt.indexed.reopen(subject, eid, params)
+            else:
+                raw, head = query.reopen(rt, subject, eid, params)
             size = len(raw)
             headers = {"Cache-Control": "private, no-store", "Content-Type": "application/pdf",
                        "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff",
@@ -170,7 +178,9 @@ def source(event, context, *, runtime=None):
                 raw = raw[start:end + 1]
             headers["Content-Length"] = str(len(raw))
             data = b64encode(raw).decode("ascii")
-            core.require(query.current(rt, subject, source=True) == head)
+            active = (rt.indexed.current(subject) if rt.indexed is not None
+                      else query.current(rt, subject, source=True))
+            core.require(active == head)
             return dict(statusCode=206 if span else 200, body=data, isBase64Encoded=True,
                         headers=headers)
     except _BAD:
