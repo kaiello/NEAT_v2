@@ -52,13 +52,12 @@ def _assets(doc: dict, build: str) -> tuple[dict, dict]:
 
 
 def _edges(assets: dict, links: list[dict]) -> list[dict]:
-    edges, spans, redirects, pairs = [], [], {}, set()
+    edges, spans, redirects = [], [], {}
     for link in links:
         core.shape(link, "source target relation part start")
         source, target, role = link["source"], link["target"], link["relation"]
         require(type(source) is str and type(target) is str and source in assets and target in assets)
-        require(source != target and (source, target) not in pairs)
-        pairs.add((source, target))
+        require(source != target)
         parts, i, start = assets[source]["parts"], link["part"], link["start"]
         require(type(i) is int and 0 <= i < len(parts) and type(start) is int and start >= 0)
         q, eid = parts[i]["quote"], parts[i]["id"]
@@ -76,7 +75,7 @@ def _edges(assets: dict, links: list[dict]) -> list[dict]:
         edges.append(dict(source=source, target=target, relation=role, eid=eid, start=start))
     spans.sort()
     require(all(a != b or end <= start for (a, _, end), (b, start, _) in zip(spans, spans[1:])))
-    require(sum(source in redirects for source, _ in pairs) == len(redirects))
+    require(sum(e["source"] in redirects for e in edges) == len(redirects))
     TopologicalSorter(redirects).prepare()  # Reject redirect cycles, allow reciprocal suggestions.
     return edges
 
@@ -117,8 +116,9 @@ def route(index: dict, edges: list[dict], key: str) -> tuple[str, list[str]]:
     while True:
         require(len(path) <= len(index["assets"]))
         choices = outgoing.get(path[-1], [])
-        if len(choices) > 1:
-            return "ambiguous", sorted(e["target"] for e in choices)
+        targets = {e["target"] for e in choices}
+        if len(targets) > 1:
+            return "ambiguous", sorted(targets)
         if not choices or choices[0]["relation"] != "redirect":
             return ("direct" if len(path) == 1 else "redirect"), path
         path.append(choices[0]["target"])

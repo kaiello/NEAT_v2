@@ -1,6 +1,7 @@
 """R07/R11/R37. Isolated native indexes over one whole, immutable ticket."""
 from collections import Counter
 from contextlib import closing
+from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
 import math
@@ -84,7 +85,7 @@ def records(pin, index, vectors, occurrences, encoder=None, originals=None):
                           vector=_vector(vectors[eid], 384))
             if occurrences[eid]:
                 record["occurrence"] = occurrences[eid]
-            if kind == "table" and "projection" not in index and not quote.startswith("Table " + key):
+            if kind == "table" and "projection" not in index and pin["scope"] == "bench" and not quote.startswith("Table " + key):
                 record["cells"] = cells(index["edition"], key, quote)
             rows[uid] = record
     require(len(rows) == len(vectors) == len(occurrences))
@@ -103,9 +104,10 @@ class Native:
     def __init__(self, backend: graph.NeoGraph, current: Callable[[str], dict], head: dict,
                  index: dict, vectors: dict, occurrences: dict, *, encoder=None, originals=None,
                  operator="reader", edges=()):
-        self.current, self.head, self.driver = current, head, backend.driver
+        self.current, self.head, self.driver = current, deepcopy(head), backend.driver
         self.operator, self.edges = operator, list(edges)
         self.profile = embeddings.profile()
+        self.clip = (visual.MODEL, visual.REVISION)
         check(head, current(operator), operator)
         self.pin, _, self.assets, _ = graph._plan(index, head["ticket"], head["access"]["read"])
         require(all(head[k] == v for k, v in self.pin.items()))
@@ -249,7 +251,7 @@ class Native:
         return scores
 
     def compare(self, who: str, text: str, *, edition: str, generation: int) -> Comparison:
-        require(embeddings.profile() == self.profile)
+        require(embeddings.profile() == self.profile and (visual.MODEL, visual.REVISION) == self.clip)
         require(type(text) is str and text.isprintable() and 1 <= len(text) <= 240 and literal(text))
         require(edition == self.head["edition"] and type(generation) is int
                 and generation == self.head["generation"])
@@ -285,6 +287,9 @@ class Native:
         edges = {a["key"]: 1 / (merged.index(a["target"]) + 1)
                  for a in self.assets if a["via"] and a["target"] in merged[:8]}
         priority = list(self.inventory.mentions(text.lower()))
+        exact = self.inventory.by_lower.get(text.lower())
+        if exact:
+            priority.insert(0, exact["key"])
         for word in nlp.CODE.findall(text.lower()):
             priority.extend(sorted(self.inventory.prefix.get(word, ())))
         ranks["without_graph"] = list(dict.fromkeys(priority + merged))
