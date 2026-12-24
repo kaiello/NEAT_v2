@@ -312,3 +312,38 @@ and their 71 citation pairs passed unchanged. Both Python modes passed
 47 indexed and 13 related offline controls. The earlier independent
 findings remain on their measured revisions. This is public synthetic
 development evidence pending fresh review.
+
+### R71 synthetic rendition portability
+
+Keep the independent Windows **NO-GO** at `4e72e30`. Its 80 dispositions,
+routes and orders and 71 source reads passed, but strict identity credit
+was 52/80. Linux and Windows matched on every input except `caption_box`
+for all eight public occurrences. In `original-asset-v2` that field
+contains the exact union of PDFium glyph bounds. Unembedded Helvetica
+permits different system substitutions. The qualified manifest also
+includes its two occurrence IDs, so a changed box can change the entire
+qualified build. The later Linux GO at `f548824` remains Linux evidence.
+
+Use a single synthetic rendition, `r71-builtin-v1`, for the two disposable
+indexed commands. Preserve every PDF, exact box, source pin, v2 occurrence,
+build, locator, question and scoring rule. Neither the live reader nor
+the shared ETL, registry or private import adapter selects this profile.
+Never recompute the expected answer from the extraction under test.
+
+* In a dedicated fresh process before opening PDFs, remove the system
+  font mapper using the [PDFium 6462 API](https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/6462/public/fpdf_sysfontinfo.h).
+  The [implementation](https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/6462/fpdfsdk/fpdf_sysfontinfo.cpp)
+  takes the mapper's system interface away, selecting
+  [internal substitution](https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/6462/core/fxge/cfx_fontmapper.cpp).
+  This setting lasts for the process. Include the parent doing publication
+  replay, both spawned ingest workers and the separate qualified parser.
+* Before accepting fixture work, check pypdfium2 4.30.0, PDFium
+  126.0.6462.0 and a separate, in-memory Helvetica calibration page.
+  Pin the built-in Chrom Sans OTF font digest and the exact glyph metrics
+  of an unrelated calibration line. Stop on unknown versions, late
+  initialization or mismatches. Never install or distribute fonts.
+* Require the unmodified 99 public checks, 90 original/range pairs,
+  revocation and ordinary CLI readback. Compare the eight exact v2 IDs
+  to the existing independent truth. Report Windows separately after
+  an independent native run. Keep prior release-specific extraction
+  identities immutable. No portability claim for arbitrary PDFs.
