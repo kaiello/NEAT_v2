@@ -288,3 +288,27 @@ separately before changing selection. Keep the default reader unchanged.
 * Require all previous cases and the new group, including full and range
   reads. Check the user-facing CLI and the independent source truth in
   normal and optimized Python. Preserve the independent review boundary.
+
+The 19 new cases were frozen at `ad3d70b37fb349fe1f5f9f553842e99944f959ab`.
+The unchanged CLI passed 10/19. Cases 1, 3, 5 and 6 lost a shared
+qualifier. Cases 10–14 overstated which pages proved the detail.
+
+At `d483f7f1c84706bb5d497092ff0a5bdb03f95300` (tree
+`7540445cdbe74b84c9163c0d75a3dfb6a4498e54`), only the opt-in selector
+changes reader behavior. Plain typed lists retain order. Coordinated
+detail abstains, including where the intended scope might be inferable.
+For a descriptive plural request, each supporting caption must contain
+the ordered witness. An explicit request for all or both pages of a
+named object can include other continuations. With a descriptive name,
+that exception requires the full normalized opening title and the matching type.
+The earlier limits on combined page requests still apply.
+
+The normal Linux handler and CLI runs used the same local Community
+5.26.12 and E5 pins. The new group passed 19/19, with eight supported
+requests and 11 abstentions. All 19 citations reopened through the CLI
+and through the handler's full and range checks, including four opening
+captions correctly labeled as context. All earlier 80 indexed cases
+and their 71 citation pairs passed unchanged. Both Python modes passed
+47 indexed and 13 related offline controls. The earlier independent
+findings remain on their measured revisions. This is public synthetic
+development evidence pending fresh review.
