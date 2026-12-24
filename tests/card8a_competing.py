@@ -136,3 +136,35 @@ class Competing(unittest.TestCase):
                         self.assertTrue(r < 500 if name == "B2" else l > 500)
                     pairs += located == set(targets)
         self.assertGreater(pairs, 0)
+
+    def test_dominant_outline_with_interior_details_and_subordinate_blocks(self):
+        for outline, large in ((False, False), (True, True), (True, False)):
+            with self.subTest(outline=outline, large=large):
+                stream = BytesIO()
+                sheet = Canvas(stream, pagesize=(500, 500), invariant=1)
+                sheet.setFillColorRGB(.8, .9, .9)
+                if outline:
+                    sheet.ellipse(50, 170, 450, 430, fill=1, stroke=1)
+                else:
+                    sheet.rect(50, 170, 400, 260, fill=1, stroke=1)
+                sheet.setFillColorRGB(.3, .4, .5)
+                for x in (98, 310):
+                    sheet.rect(x, 127, 90, 39, fill=1, stroke=0)
+                if large:
+                    for x in (68, 270):
+                        sheet.rect(x, 215, 162, 170, fill=1, stroke=0)
+                else:
+                    for x in (110, 215, 320):
+                        sheet.rect(x, 245, 70, 110, fill=1, stroke=0)
+                sheet.drawCentredString(250, 96, "Figure C2: Dial.")
+                sheet.showPage()
+                sheet.save()
+                doc = inventory(stream.getvalue(), "garden", "r1", "dial", "one")
+                item, = doc["assets"]
+                if outline and not large:
+                    self.assertEqual(item["status"], "candidate")
+                    self.assertEqual(len(doc["pages"][0]["placements"][item["placement"]]["members"]), 2)
+                else:
+                    self.assertEqual(item["status"], "unresolved")
+                    with self.assertRaises(ValueError):
+                        review(doc, sha256(canonical(doc)).hexdigest(), [item["id"]])

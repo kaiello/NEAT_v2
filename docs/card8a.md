@@ -269,3 +269,16 @@ positional evidence. Require normal and optimized controls, existing
 public regression probes, CLI replay and a separate review. Do not infer
 full-corpus coverage from these checks. Keep expansion blocked until
 planned pages, failures, overlaps and cross-window chains are reconciled.
+
+### R61 · Distinguish enclosed details from competing plates
+
+Preserve the first v4 public run. Rev 1 fell back to the whole page
+because several internal panels competed after the spanning outline
+was treated as a background. Rev 2 passed. Require an additional
+synthetic control before refining this case. A group can claim a
+dominant body when one closed, filled and stroked nonrectangular
+vector path spans its bounds and all internal parts occupy at most
+one quarter of those bounds each. Require a continuous visible band,
+small subordinate neighbors and independent review as before. An
+enclosing rectangular carrier, two large panels or missing visible
+support must still withhold the crop.
