@@ -1,5 +1,8 @@
 # Card 8A · Development receipt
 
+See the [PR #10 repair and independent re-review steps](card8a-review.md)
+for profile v4. The measurements below retain their original revisions.
+
 **Decision** · The bounded inventory, reviewed original previews, disposable
 graph and local export passed the focused development checks. Keep release
 review open. Two existing Linux checks stop on frozen PDF digests and one
@@ -195,14 +198,15 @@ using unchanged OCR code matched the counts and generated distinct
 derivative digests again. Windows lacks the POSIX owner checks used here.
 Keep that lane on Linux until a Windows ACL check has been reviewed.
 
-### Next native check
+### Replay the eleven historical native checks
 
 In a fresh Windows PowerShell session use a clean detached worktree under
 the repository's `out` directory. Verify its source tree against the tested
 commit above or the documentation-only handoff. Use the existing local
 Podman machine and cached image only. If the verified machine is stopped,
 start it first. Avoid remote engine overrides and use the original pinned
-model folder. Set `$public` to the private folder described above.
+model folder. The scorer preflight precedes the eleven measured steps.
+The public-document commands are separate and optional.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -225,6 +229,7 @@ function Invoke-NeatAssetCheck {
     python -B @args
     if ($LASTEXITCODE) { throw "Check exited $LASTEXITCODE" }
 }
+# Scorer preflight, outside the eleven steps
 Invoke-NeatAssetCheck -c 'from neat import rank; rank.scorer(rank.model_dir())'
 foreach ($mode in 'normal','optimized') {
     $flags = @()
@@ -233,7 +238,6 @@ foreach ($mode in 'normal','optimized') {
     Invoke-NeatAssetCheck @flags -m tools.assets8a synthetic
     Invoke-NeatAssetCheck @flags -m tools.assets8a reader --model-dir $env:NEAT_MODEL_DIR
     Invoke-NeatAssetCheck @flags -m tools.assets8a portable
-    Invoke-NeatAssetCheck @flags -m tools.assets8a public --originals $public --graph
     Invoke-NeatAssetCheck @flags -m unittest tests.card7a_checks tests.card7b_checks tests.card8_checks tests.card8_lifecycle
 }
 Invoke-NeatAssetCheck -m unittest discover -s tests -v
@@ -243,6 +247,17 @@ Expect 42 explicit Card 8A tests per mode in this native subset. Combine
 with the eight separately reported Linux OCR checks only when both have
 run against identical source. Verify discovery count and skipped tests
 manually. No package build or download is part of this command sequence.
+
+### Optional public originals
+
+Only for a separately authorized rehearsal, set `$public` to the existing
+private folder above. These two calls are outside the eleven native
+steps. They process the pinned public anchor pages only.
+
+```powershell
+Invoke-NeatAssetCheck -m tools.assets8a public --originals $public --graph
+Invoke-NeatAssetCheck -O -m tools.assets8a public --originals $public --graph
+```
 
 ## Native Windows completion
 
