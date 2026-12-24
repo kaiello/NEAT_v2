@@ -1,5 +1,6 @@
 """R51–R52. Authorized part recall before deterministic path selection."""
 from dataclasses import dataclass
+from itertools import islice
 import math
 import re
 
@@ -252,3 +253,205 @@ def select(question, assets, ranker, *, trace=None):
     if trace is not None:
         trace.update(targets=len(pool.targets), shortlist=len(pool.choices))
     return decide(question, pool, ranker, trace=trace)
+
+
+def _vote_windows(target: plan.Target, inv: nlp.Inventory, windows: list, score, expanded: bool):
+    """Fuse bounded real windows. Only a printed reference can transfer a vote upstream."""
+    texts = {i: w[2] for i, w in enumerate(windows)}
+    scores = None
+    if score:
+        values = score(target.text, list(texts.values()))
+        require(isinstance(values, (tuple, list)) and len(values) == len(texts))
+        scores = dict(zip(texts, values, strict=True))
+    ranks = intent.fuse(target.text, texts, scores)
+    # Maintain the real owner's best window. If a terminal nominated its
+    # parent, that parent's candidate must still cite its own printed edge.
+    original = {}
+    for i, (key, part, passage) in enumerate(windows):
+        original.setdefault(key, Candidate(key, part, passage, 0, 0.))
+    best, votes = {}, {}
+    for i, value in ranks:
+        key, part, passage = windows[i]
+        if key not in best:
+            overlap = len(nlp.concepts(target.text) & nlp.concepts(passage.lower()))
+            best[key] = Candidate(key, part, passage, overlap, scores[i] if scores else 0.)
+        votes[key] = max(votes.get(key, 0.), value)
+    if expanded:
+        for key, chain in inv.chains.items():
+            terminal = chain[-1]["key"]
+            if len(chain) > 1 and terminal in best:
+                votes[key] = max(votes.get(key, 0.), votes[terminal])
+    # Reserve whole keys and prefix families. A free-text match can neither
+    # repair an unknown ID nor nominate a different suffix for an exact ID.
+    priority = list(target.keys)
+    for name in target.identifiers:
+        if name not in inv.by_lower:
+            priority.extend(inv.prefix.get(name, ()))
+    ordered = list(dict.fromkeys(priority + sorted(votes, key=lambda k: (-votes[k], k))))
+    return [best.get(k, original[k]) for k in ordered if k not in target.exclusions], votes
+
+
+def window_pool(question: str, assets: list[dict], score, expanded: bool = True) -> Pool:
+    require(1 <= len(assets) <= 128)
+    owners = set(re.findall(r"([a-z0-9-]+)['’]s\b", question.lower()))
+    inv = nlp.Inventory(assets, owners)
+    targets = plan.parse(question, inv)
+    windows = list(islice(passages(assets), RERANK + 1))
+    if not targets or len(windows) > RERANK:
+        return Pool(targets, inv, (), bool(targets))
+    ranked = [_vote_windows(t, inv, windows, score, expanded) for t in targets]
+    picks = {}
+    for i in range(LIMIT):
+        for choices, _ in ranked:
+            if i < len(choices) and len(picks) < LIMIT:
+                picks.setdefault(choices[i].key, choices[i])
+    overflow = any(choices and not t.keys and any(
+        c.key not in picks and votes.get(c.key) == votes.get(choices[0].key)
+        for c in choices) for t, (choices, votes) in zip(targets, ranked, strict=True))
+    return Pool(targets, inv, tuple(picks.values()), overflow)
+
+
+@dataclass(frozen=True)
+class Witness:
+    """A nomination records the actual edge, header, row or caption identities."""
+    demand: plan.Demand
+    key: str
+    route: tuple[str, ...]
+    support: tuple[str, ...]
+
+
+def _tokens(text: str) -> set[str]:
+    return {nlp.singular(word) for word in nlp.words(text)}
+
+
+def _row_ids(demand: plan.Demand, asset: dict) -> tuple[str, ...]:
+    target = demand.target
+    count = "count" in target.properties
+    # Only an unambiguous scalar can be bound in this row grammar.
+    if (len(target.values) > 1 or len(target.units) > 1 or len(target.properties) > 1
+            or (count and (not demand.terms or target.units))):
+        return ()
+    header = None
+    for p in asset["parts"]:
+        line = p["quote"].lower()
+        if line.startswith("table " + asset["key"].lower()):
+            header = p
+            continue
+        if header is None or header["page"] != p["page"]:
+            continue
+        numbers = plan.NUMBER.findall(line)
+        if len(numbers) != 1 or (target.values and tuple(numbers) != target.values):
+            continue
+        if count and (not demand.terms <= _tokens(line) or not re.search(r"\s\d+$", line)
+                      or _tokens(line) & plan.PROPERTIES):
+            continue
+        if target.units and not re.search(r"(?<![\w.])" + re.escape(numbers[0]) + r"\s*"
+                                          + re.escape(target.units[0]) + r"\b", line):
+            continue
+        if demand.terms <= _tokens(header["quote"].partition(":")[2] + " " + line):
+            return (header["id"], p["id"])
+    return ()
+
+
+def _support(demand: plan.Demand, end: dict) -> tuple[str, ...]:
+    t, parts = demand.target, end["parts"]
+    kind = end["kind"]
+    if set(t.modalities) - {kind} or (intent.CAPTION.search(t.text) and kind not in ("image", "figure")):
+        return ()
+    if kind in ("figure", "image") and not demand.redirect and not intent.CAPTION.search(t.text):
+        framed = nlp._unframe(t.text, demand.sources | demand.destinations)
+        if not intent.NAV_VERB.match(framed) and not re.match(r"^(?:where|which)\b", framed):
+            return ()
+    if demand.pair or demand.continuation:
+        pages = {p["page"] for p in parts}
+        if (len(pages) < 2 or (demand.pair and len(pages) != 2)
+                or not any("(continued):" in p["quote"] and p["page"] != parts[0]["page"]
+                           for p in parts[1:])):
+            return ()
+    detail = t.properties or t.units or t.values
+    if kind == "table" and (detail or demand.terms):
+        return _row_ids(demand, end)
+    if detail:
+        return ()
+    if demand.terms:
+        if kind not in ("figure", "image"):
+            return ()
+        for p in parts[1:] if demand.continuation else parts:
+            line = p["quote"].partition(":")[2].lower()
+            sequence = (nlp.singular(w) for w in re.findall("[a-z0-9]+", line))
+            if demand.terms <= _tokens(line) and all(word in sequence for word in demand.caption):
+                return (p["id"],)
+        return ()
+    return tuple(p["id"] for p in parts)
+
+
+def _matches(demand: plan.Demand, inv: nlp.Inventory) -> list[Witness]:
+    t = demand.target
+    family = ()
+    if t.identifiers:
+        if len(t.identifiers) != 1:
+            return []
+        code, = t.identifiers
+        if code not in inv.by_lower:
+            family = inv.prefix.get(code, ())
+            if len(family) < 2 or t.keys or demand.terms:
+                return []
+        elif not t.keys or t.keys[0].lower() != code:
+            return []
+    if not t.keys and not family and (not demand.terms or not (
+            demand.redirect or intent.CAPTION.search(t.text) or t.modalities)):
+        return []
+    matches = []
+    for key in t.keys or family or inv.chains:
+        chain = inv.chains[key]
+        start, end = chain[0], chain[-1]
+        if (demand.redirect and len(chain) == 1) or (not t.keys and not demand.redirect and len(chain) > 1):
+            continue
+        if demand.sources - {start.get("document")} or demand.destinations - {end.get("document")}:
+            continue
+        support = _support(demand, end)
+        if support:
+            edges = tuple(a["parts"][0]["id"] for a in chain[:-1])
+            matches.append(Witness(demand, key, tuple(a["id"] for a in chain), edges + support))
+    # An incomplete identifier can only ask for clarification.
+    return [] if family and len(matches) < 2 else matches
+
+
+def grounded(pool: Pool, semantic: bool) -> tuple[str, list, tuple[Witness, ...]]:
+    """R57. Veto omissions and ties against the full authorized inventory."""
+    refuse = ("abstained", [], ())
+    if not pool.targets or pool.overflow or not pool.choices:
+        return refuse
+    # A modifier on a coordinated list may govern every member. Permit
+    # only independently named entries with a common scope and type.
+    if len(pool.targets) > 1:
+        frames = {(t.frames, t.sources, t.destinations, t.modalities) for t in pool.targets}
+        if len(frames) != 1 or any(not t.keys for t in pool.targets):
+            return refuse
+    allowed = {c.key for c in pool.choices}
+    proofs = []
+    for target in pool.targets:
+        demand = plan.demand(target, pool.inventory)
+        matches = _matches(demand, pool.inventory) if demand else []
+        if not matches or len(matches) > nlp.LIMIT or any(m.key not in allowed for m in matches):
+            return refuse
+        if len(matches) > 1:
+            if len(pool.targets) > 1:
+                return refuse
+            return "ambiguous", sorted(m.key for m in matches), tuple(matches)
+        proofs.extend(matches)
+    if len(set(m.key for m in proofs)) != len(proofs):
+        return refuse
+    mode = "hybrid" if semantic else "lexical"
+    seeds = [(m.key, "reference" if m.demand.target.keys else mode) for m in proofs]
+    return ("sources" if all(b == "reference" for _, b in seeds) else "candidates"), seeds, tuple(proofs)
+
+
+def recheck(question: str, assets: list[dict], pool: Pool, semantic: bool, decision: tuple) -> None:
+    """Reconstruct witnesses from the reopened projection without a second ranking call."""
+    owners = set(re.findall(r"([a-z0-9-]+)['’]s\b", question.lower()))
+    inv = nlp.Inventory(assets, owners)
+    bank = set(passages(assets))
+    require(all((c.key, c.part, c.passage) in bank for c in pool.choices))
+    fresh = Pool(plan.parse(question, inv), inv, pool.choices, pool.overflow)
+    require(grounded(fresh, semantic) == decision)
