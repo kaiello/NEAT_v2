@@ -157,7 +157,7 @@ def _plate(marker: str) -> Image.Image:
             pen.rectangle((x, 282, x+69, 479), fill=TEAL)
         pen.rectangle((221, 228, 859, 286), fill=BRICK)
         if marker == "MAPLE CANOPY":
-            pen.polygon([(141, 224), (241, 165), (839, 165), (939, 224)], fill=INK)
+            pen.polygon([(141, 224), (241, 165), (839, 165), (939, 224)], fill="#CFB37A")
     pen.rectangle((174, 480, 906, 496), fill=INK)
     return pic
 
@@ -173,7 +173,7 @@ def _scan(pdf: Canvas, stamped: bool) -> None:
         pen.text((108, 150), "Page L-5", font=ImageFont.load_default(size=54), anchor="ls", fill=INK)
     page.paste(_plate("STONE ARCH" if stamped else "MAPLE CANOPY"), (180, 330))
     text = "Figure E9: Arcade entrance." if stamped else "Figure C5: Porch canopy."
-    pen.text((720, 1014), text, font=ImageFont.load_default(size=48), anchor="ms", fill=INK)
+    pen.text((720, 1014), text, font=ImageFont.load_default(size=60), anchor="ms", fill=INK)
     if stamped:
         # Keep the native marker visible above the scan with no second copy.
         pdf.drawImage(ImageReader(page.crop((0, 240, 1440, 1200))), 0, 0, 480, 320)
