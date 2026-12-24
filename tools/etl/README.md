@@ -287,3 +287,40 @@ environment before considering a release. No live AWS calls are required.
 Keep retrieval and evaluation skills for the later authorized corpus
 phase. No independent acceptance, production capacity or release claim
 follows from this development exercise.
+
+## R01–R04, R61–R67 capacity gate before real-corpus ingest
+
+The roadmap requires a separate synthetic capacity check before any
+licensed run. This experiment must leave the 16-page bundle, 3 MiB store,
+reader, operator gates and retrieval contract unchanged. Passing it alone
+does **not** authorize a corpus, environment, deployment or publication.
+
+* Generate an invariant PDF larger than 3 MiB, with 190 physical pages,
+  three unlabelled pages and 187 independently expected printed labels.
+  Exercise 62 invented figure starts plus 24 continuations, 11 table
+  starts plus five continuations, 1,588 invented text lines and one
+  raster-only OCR page. Include a continuation across pages 16–17 and
+  evidence on page 190. Require exact synthetic expectations on assembly.
+* Pin one logical original by scope, edition, document, version, length
+  and SHA-256. Keep ordered verified parts of at most 1 MiB in the local
+  simulator. Stream them into a bounded random-access PDF buffer. Cap
+  the source at 16 MiB, the document at 192 pages and each window at
+  16 pages. Permit lower limits only. Bind the map, profile, run and
+  expected generation in an immutable plan. Worker messages and returns
+  must be pointers within 2 KiB. Never send the PDF in an event.
+* Dispatch disjoint windows by zero-based offset. Inventory only their
+  original one-based viewer pages. Keep package-local Docling references
+  qualified by window and preserve exact occurrence IDs. Independently
+  load the ordered results from storage, verify each window's ownership,
+  plan, labels, geometry and hashes, then reconcile continuation edges
+  across boundaries. No new crop rights. Reject missing, duplicate,
+  reordered or mixed results before sealing. Keep each root within
+  64 KiB and each page within 2 MiB. Never repair a completed checkpoint.
+* Only a complete immutable simulation seal may become readable. It has
+  no reader or graph authority. Verify that private, scoped references
+  return the full original with the exact viewer page and occurrence.
+  Compare fresh single-worker and parallel seals, coverage, counts, wall
+  time and process peak memory through the CLI. Keep generated artifacts
+  temporary. Require separate review of the actual input budget, OCR
+  workload, graph, ranking, access controls and source delivery before
+  progressing beyond this rehearsal.
