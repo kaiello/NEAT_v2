@@ -191,3 +191,7 @@ if ($LASTEXITCODE) { throw 'Preserve the public failures for review' }
 
 Stop at review. No packaging, private evaluation, deployment,
 push or merge is part of this procedure.
+
+## Native Windows portability follow-up
+
+The first native normal-Python targeted run at f0207a0 completed 33/40, with seven import errors in Card 7A checks. The tracked tools/select7a.py existed; Python resolved an unrelated installed regular tools package instead of the repository namespace. Mark repository tools as an explicit package to prevent this shadowing. This is a development import fix only; no reader behavior, model, PDF pins or acceptance expectations changed. The optimized run was not attempted after the initial error. Retest results will be recorded separately.
