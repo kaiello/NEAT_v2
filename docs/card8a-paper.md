@@ -155,3 +155,51 @@ adapter supplied the authenticated local graph in place of Podman startup.
 No Windows/Podman run, new public or client ingestion, blind evaluation
 or deployment. Earlier NASA results are historical. Keep wider corpus
 work on hold pending independent layout and coverage checks.
+
+## Independent engineering review and final native replay
+
+2026-12-24 UTC. A separate review of exact head
+`df796f481806f66feda3a38fbc1d7b9393b92fed` (tree
+`7fbc9627f73efa381c35c168e9146bf01d8ec5cb`) returned GO for the opt-in
+engineering experiment. The reviewer reproduced the former colored-paper
+false continuation and text-only crop conditions and checked all seven paper
+colors, mixed borders, real light/dark linework, package rejection and
+scope/version/revocation/rollback. The reviewer independently passed 149/149
+targeted tests per Python mode, retaining 18/18 eligible benchmark crops.
+Both historical Linux original-PDF errors and the Windows-specific skip
+remain visible. This is not blind generalization or full-corpus acceptance.
+
+The exact same head and tree passed the final native Windows CPython 3.12.7
+and Podman 5.7.1 replay using the cached pinned Neo4j and local E5. A first
+native run was interrupted by a session reset after 27 passing normal-mode
+new tests; it was not a test failure. A fresh dedicated replay completed
+all 16 steps, including the scorer preflight, on the identical source.
+Reproduction follows the native command groups linked above. The POSIX-only
+OCR tests were exercised separately on Linux, not counted here.
+
+| Native group | Normal | Optimized |
+| --- | ---: | ---: |
+| New paper, visible support, qualifier and visibility tests | 27/27 (13.079s) | 27/27 (27.905s) |
+| Prior review modules | 32/32 (86.551s) | 32/32 (83.603s) |
+| Earlier native Card 8A subset | 42/42 (173.380s) | 42/42 (168.432s) |
+| Prior Cards 7A, 7B and 8 | 40/40 (339.697s) | 40/40 (337.771s) |
+| Synthetic, reader and portable CLI | 3/3 commands | 3/3 commands |
+| Unchanged full public discovery | 294/294 (690.770s), zero skipped | Not run |
+
+Both modes passed 141 explicit native tests and all three CLI commands.
+The synthetic CLI reopened 19/19 pages, 22/22 observations and caption
+links, 2/2 continuations, 18/18 eligible crops (minimum IoU .9836), and
+four expected page fallbacks, with no wrong boxes, extra links or missing
+pages in this fixture. Each real lexical and E5 reader lane reopened 6/6
+regions, and both modes verified five denials, revocation and rollback.
+Portable single-page read and retry passed with a 376-byte pointer.
+The preflight and all measured commands exited zero. The verified worktree
+was clean before and after execution.
+
+The v7 profile remains experimental: preserve old editions and extraction
+receipts, re-extract and re-review from pinned originals, and prefer a
+whole-page link when graphic support is unclear. No new NASA or client
+corpus ingestion, independently authored blind retrieval run, AWS deployment,
+or production authorization was performed. The earlier independent retrieval
+acceptance miss is unchanged; this review clears only the bounded engineering
+experiment on the stacked feature branch.
