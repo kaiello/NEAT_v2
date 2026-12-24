@@ -301,10 +301,8 @@ def sync(path, text, *, write):
 
 
 def main():
-    if __package__:
-        from tools.verify import preflight
-    else:
-        from verify import preflight
+    sys.path.insert(0, str(ROOT))
+    from tools.verify import preflight
 
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
