@@ -41,6 +41,20 @@ class Commands(unittest.TestCase):
         get.assert_not_called()
         self.assertEqual(json.loads(output.getvalue()), dict(status="blocked", command="review"))
 
+    def test_report_separates_operator_request_from_artifact_failure(self):
+        store = Objects(self.folder)
+        pin = cli.etl.plan(store, "first", "r1", 0)
+        # Only the existence of a seal matters for request validation.
+        store.checkpoint("SEAL#first", pin)
+        args = ("ingest", "--run", "first", "--edition")
+        self.assertEqual(self.cli(*args, "r1", "--expected", "1", code=1)["reason"], "stale_generation")
+        self.assertEqual(self.cli(*args, "r2", "--expected", "0", code=1)["reason"], "plan_mismatch")
+        with (patch("sys.argv", ["etl", *args, "r1", "--expected", "0"]),
+              patch.object(cli, "FOLDER", self.folder), patch.object(cli, "_run", side_effect=RuntimeError),
+              redirect_stdout(StringIO()) as output):
+            self.assertEqual(cli.main(), 1)
+        self.assertEqual(json.loads(output.getvalue()), dict(status="blocked", command="ingest"))
+
     def test_cli_requires_explicit_review_and_publication(self):
         review = ("review", "--run", "first")
         self.cli(*review, code=1)
