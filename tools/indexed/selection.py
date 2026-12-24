@@ -25,7 +25,9 @@ def _words(text: str) -> tuple[str, ...]:
 
 
 def within_budget(assets: list[dict]) -> bool:
-    return next(islice(evidence.passages(assets), evidence.RERANK, None), None) is None
+    owners = {a["key"]: a for a in assets}
+    return len(owners) <= evidence.LIMIT and next(
+        islice(evidence.passages(owners.values()), evidence.RERANK, None), None) is None
 
 
 class _ConflictingRows(Exception):
@@ -106,10 +108,11 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     return ()
 
 
-def _witness(asset: dict, d: plan.Demand) -> Pick | None:
+def _witness(asset: dict, d: plan.Demand, terminal: dict) -> Pick | None:
     t, key, kind = d.target, asset["key"], asset["kind"]
     if (set(t.modalities) - {kind} or d.sources - {asset.get("document")}
-            or d.destinations - {asset.get("document")} or d.pair or d.continuation
+            or (d.destinations | set(t.destinations)) - {terminal.get("document")}
+            or d.pair or d.continuation
             or t.units or set(t.properties) - {"count"} or t.exclusions
             or (intent.CAPTION.search(t.text) and kind not in ("figure", "image"))):
         return None
@@ -136,8 +139,8 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list
     # Select from native nominations. Independently veto an omitted
     # competitor anywhere in the eligible inventory, even below ANN depth.
     try:
-        picks = [p for k in target.keys or owners if (p := _witness(inv.by_key[k], demand))]
-        if picks and not target.keys and any(_witness(a, demand) for k, a in inv.by_key.items()
+        picks = [p for k in target.keys or owners if (p := _witness(inv.by_key[k], demand, inv.chains[k][-1]))]
+        if picks and not target.keys and any(_witness(a, demand, inv.chains[k][-1]) for k, a in inv.by_key.items()
                                              if k not in owners):
             return []
         return picks

@@ -15,7 +15,7 @@ from neat.local_client import ask, open_source
 from tools.etl import pipeline
 
 from . import __main__ as cli
-from .cases import BENCH, QUALIFIED
+from .cases import BENCH, DOCUMENTS, QUALIFIED
 from .grading import grade
 
 
@@ -55,7 +55,8 @@ def _read(rt, head, raw, got, row):
 def _typed(got, occurrences):
     paths = [got["path"]] if "path" in got else [h["path"] for h in got["hits"]]
     for key, path in zip(got["candidates"], paths, strict=True):
-        roles = {"purge lamp": ["DIRECT", "SEE_ALSO"], "detent": ["DIRECT", "REDIRECT"]}
+        roles = {"purge lamp": ["DIRECT", "SEE_ALSO"], "detent": ["DIRECT", "REDIRECT"],
+                 "latch service": ["DIRECT", "REFERENCES"]}
         require([p["via"] for p in path] == roles.get(key, ["DIRECT"]))
     for row in got["evidence"]:
         # The original inventory recognizes figure/table captions only.
@@ -120,6 +121,8 @@ def run(graph, folder):
     e5 = replace(rt, indexed=None, selector="v3", ranker=rank.scorer())
     reports["v3_e5"], _ = measure(e5, BENCH, head, originals)
     reports["indexed"], links = measure(rt, BENCH, head, originals)
+    reports["documents"], extra = measure(rt, DOCUMENTS, head, originals)
+    links |= extra
     _denials(rt, links)
     handlers.index(dict(build=head["build"], expected=1, access=dict(read=[], source=[])), None, runtime=rt)
     require(ask(rt, "T7") == dict(status="withheld"))
@@ -141,7 +144,7 @@ def main():
     with cli.launcher(parser.parse_args().standalone) as graph, TemporaryDirectory() as folder:
         reports = run(graph, folder)
     print(core.canonical(reports).decode())
-    return int(any(reports[k]["misses"] for k in ("indexed", "qualified")))
+    return int(any(reports[k]["misses"] for k in ("indexed", "documents", "qualified")))
 
 
 if __name__ == "__main__":
