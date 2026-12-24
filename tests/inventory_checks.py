@@ -41,10 +41,13 @@ class Inventory(unittest.TestCase):
                     with self.subTest(private=i):
                         self.fail("diagnostic")
 
+        Probe.__qualname__ = "Probe"
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(Probe)
         result = unittest.TextTestRunner(stream=io.StringIO(), resultclass=cloud_suite.Count).run(suite)
         row = result.summary()
         self.assertEqual((row["total"], row["passed"], len(row["failures"])), (1, 0, 1))
+        self.assertEqual(row["failures"], [__name__ + ".Probe.test_example"])
+        self.assertTrue(row["valid"])
         self.assertEqual(row["failure_events"], 2)
         self.assertNotIn("private", json.dumps(row))
         self.assertNotIn("diagnostic", json.dumps(row))

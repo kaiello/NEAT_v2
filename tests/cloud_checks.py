@@ -88,3 +88,56 @@ class Cloud(unittest.TestCase):
             env = verify.environment(Path("scratch"))
         for key in ("PYTHONPATH", "NEAT_MODEL_DIR", "DOCKER_HOST", "AWS_PROFILE"):
             self.assertNotIn(key, env)
+
+    def test_missing_or_repeated_lock_include(self):
+        with TemporaryDirectory() as temp, patch.object(verify, "ROOT", Path(temp)):
+            (Path(temp) / verify.READER).write_text("")
+            for prefix in ("", "-r requirements-reader.txt\n" * 2):
+                (Path(temp) / verify.LOCK).write_text(prefix)
+                with self.assertRaises(ValueError):
+                    verify.lock()
+
+    def test_actual_distribution_set(self):
+        expected = {"example-pkg": "1.2", "pip": "25.0.1"}
+        rows = [["example_pkg", "1.2"], ["pip", "25.0.1"]]
+        self.assertEqual(verify.installed(rows, expected), expected)
+        for bad in (rows[:1], rows + [rows[0]], rows + [["more", "1"]],
+                    [rows[0], ["pip", "1.0"]]):
+            with self.assertRaises(ValueError):
+                verify.installed(bad, expected)
+
+    def test_requires_external_revision_before_setup(self):
+        import sys
+        with patch.object(verify.Run, "source", return_value=dict(commit="a"*40)), \
+                patch.object(verify.Run, "offline", side_effect=AssertionError) as offline, \
+                patch("builtins.print"):
+            for args in ([], ["--prepare", "--cache", "/unused"]):
+                with patch.object(sys, "argv", ["verify", *args]):
+                    self.assertEqual(verify.main(), 2)
+            offline.assert_not_called()
+
+    def test_partial_history_cannot_fetch(self):
+        import subprocess
+        with TemporaryDirectory() as temp:
+            subprocess.run(["git", "init", "-q", temp], check=True)
+            subprocess.run(["git", "-C", temp, "config", "remote.origin.promisor", "true"], check=True)
+            with self.assertRaisesRegex(ValueError, "partial"):
+                verify.preflight(Path(temp))
+        self.assertEqual(verify.environment(Path("scratch"))["GIT_NO_LAZY_FETCH"], "1")
+
+    def test_bad_checkout_import_does_not_preempt_source_receipt(self):
+        import json
+        import shutil
+        import subprocess
+        import sys
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "neat").mkdir()
+            (root / "tools").mkdir()
+            (root / "neat/__init__.py").write_text("invalid syntax!")
+            shutil.copy(verify.__file__, root / "tools/verify.py")
+            p = subprocess.run([sys.executable, "-I", "-B", "-S", "tools/verify.py", "--offline"],
+                               cwd=root, capture_output=True, timeout=15)
+            self.assertEqual(p.returncode, 2)
+            self.assertEqual(json.loads(p.stdout)["phase"], "source")
+            self.assertNotIn(temp.encode(), p.stdout + p.stderr)
