@@ -136,3 +136,5 @@ class Slice(unittest.TestCase):
         report = release.review(self.rt, "first")
         self.assertEqual(report["shards"], 30)
         self.assertGreater(report["vectors"], 10)
+        self.assertGreater(report["neighbors"], 0)
+        self.assertLessEqual(report["neighbors"], report["evidence"])

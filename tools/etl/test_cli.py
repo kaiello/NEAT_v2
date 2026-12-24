@@ -1,5 +1,6 @@
 """R04/R07/R09. Synthetic application entry points with a private working directory."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,7 +21,7 @@ class Commands(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         result = subprocess.run([sys.executable, "-B", *(["-O"] if not __debug__ else []),
                                  "-m", "tools.etl", *args], cwd=self.cwd, capture_output=True,
-                                env=dict(__import__("os").environ, PYTHONPATH=str(root)), timeout=90)
+                                env=dict(os.environ, PYTHONPATH=str(root)), timeout=90)
         self.assertEqual(result.returncode, code, result.stderr[-400:])
         return json.loads(result.stdout)
 
