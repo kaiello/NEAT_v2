@@ -11,7 +11,7 @@ from neat import core
 from neat.core import require
 from .geometry import envelope, geometry, pixels, render
 from .contract import PROFILE, SCHEMA, identity, parse, predecessor
-from .layout import Support, graphic_ink
+from .layout import frame_support
 
 
 @dataclass(frozen=True)
@@ -117,11 +117,9 @@ def preview(raw: bytes, manifest: dict, pin: str, asset_id: str,
                 # Crop only the exact page frame whose digest passed above.
                 with Image.open(BytesIO(data), formats=("PNG",)) as frame:
                     require(frame.mode == "RGB" and frame.size == tuple(geo["pixel_size"]))
-                    with frame.convert("L") as grey, graphic_ink(page, grey) as ink:
-                        support = Support(grey, ink)
+                    with frame_support(page, frame) as support:
                         # Only the requested rectangle can support its own crop.
-                        levels = support.extent(bounds)
-                        if levels and levels[0] < 248 and levels[0] != levels[1] and support.continuous(bounds):
+                        if support.supported(bounds, crop=True):
                             with frame.crop(bounds) as region, BytesIO() as out:
                                 region.save(out, format="PNG")
                                 data, rect, mode = out.getvalue(), bounds, "region"

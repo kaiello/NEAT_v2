@@ -4,7 +4,7 @@ import re
 from neat import core
 
 SCHEMA = "assets8a/v1"
-PROFILE = "docling47-pdfium430-en240-v6"
+PROFILE = "docling47-pdfium430-en240-v7"
 STABLE = "page occurrence label kind name caption caption_box continued geometry box"
 _DASHES = str.maketrans("‐‑–—", "----")
 _HEADER = re.compile(r"(Figure|Fig\.|Table) ([a-z]*[0-9]+(?:[.-][0-9]+)*[a-z]?"

@@ -1,9 +1,10 @@
 """R61. Bounded text and visible ink observations from the original display."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from ctypes import c_double, c_float, c_int
 from io import BytesIO
 from math import ceil
 import subprocess
+from typing import NamedTuple
 
 from PIL import Image
 import pypdfium2 as pdfium
@@ -119,24 +120,23 @@ def footer(page) -> str | None:
     return values[0] if len(values) == 1 else None
 
 
-def _bands(image):
-    # Row projection on original ink. Do not bridge distinct horizontal panels.
-    with image.point(lambda v: int(v < 248)) as mask:
-        rows = []
-        for i, ink in enumerate(mask.getprojection()[1]):
-            if ink:
-                if not rows or i-rows[-1][1] >= 12:
-                    rows.append([i, i+1])
-                rows[-1][1] = i+1
-        for top, bottom in rows:
-            if bottom-top < image.height * .20:
-                continue
-            with mask.crop((0, top, image.width, bottom)) as area:
-                l, _, r, _ = area.getbbox()
-                columns = area.getprojection()[0]
-                if r-l >= image.width*.40 and not any(
-                        not any(columns[x:x+24]) for x in range(l, r-23)):
-                    yield [l, top, r, bottom]
+def _bands(mask):
+    # Row projection on the same non-text marks used for review.
+    rows = []
+    for i, ink in enumerate(mask.getprojection()[1]):
+        if ink:
+            if not rows or i-rows[-1][1] >= 12:
+                rows.append([i, i+1])
+            rows[-1][1] = i+1
+    for top, bottom in rows:
+        if bottom-top < mask.height * .20:
+            continue
+        with mask.crop((0, top, mask.width, bottom)) as area:
+            l, _, r, _ = area.getbbox()
+            columns = area.getprojection()[0]
+            if r-l >= mask.width*.40 and not any(
+                    not any(columns[x:x+24]) for x in range(l, r-23)):
+                yield [l, top, r, bottom]
 
 
 def _carrier(shapes, kind, w, h):
@@ -174,14 +174,24 @@ def _spanning_outline(page, box: Box) -> bool:
     return False
 
 
-def graphic_ink(page, grey: Image.Image) -> Image.Image:
-    """Exclude native text and unexamined form contents from evidence of visible ink."""
+CONTRAST = 8
+
+
+def _classification(page, frame: Image.Image, grey: Image.Image) -> Image.Image:
+    """0 excludes a pixel. 1 counts paper in contrast only. 2 also supports geometry."""
     w, h = grey.size
     remaining = 4*w*h
     api = pdfium.raw
     if not 0 <= api.FPDFPage_CountObjects(page) <= 8192:
         return Image.new("L", (w, h))
-    mask = grey.point(lambda v: int(v < 248))
+    # No default paper color. Require the entire outer RGB border to agree.
+    expected = tuple((v, v) for v in frame.getpixel((0, 0)))
+    for strip in ((0, 0, w, 1), (0, h-1, w, h), (0, 0, 1, h), (w-1, 0, w, h)):
+        with frame.crop(strip) as edge:
+            if edge.getextrema() != expected:
+                return Image.new("L", (w, h))
+    paper = grey.getpixel((0, 0))
+    mask = grey.point(lambda v: 2 if abs(v-paper) >= CONTRAST else 1)
     for obj in page.get_objects(filter=[api.FPDF_PAGEOBJ_TEXT, api.FPDF_PAGEOBJ_FORM], max_depth=1):
         left, bottom, right, top = obj.get_pos()
         a, b = point(page, left, bottom)
@@ -199,65 +209,76 @@ def graphic_ink(page, grey: Image.Image) -> Image.Image:
     return mask
 
 
+@contextmanager
+def frame_support(page, frame: Image.Image):
+    with (frame.convert("L") as grey, _classification(page, frame, grey) as labels,
+          labels.point(lambda v: int(v == 2)) as ink):
+        yield Support(grey, labels, ink)
+
+
+class _Sample(NamedTuple):
+    low: int
+    high: int
+    marked: bool
+    continuous: bool
+    complete: bool
+
+
 class Support:
-    """Bound work on overlapping placements in a single original display frame."""
+    """Measure non-excluded pixels once per rectangle on the verified frame."""
 
-    def __init__(self, grey: Image.Image, ink: Image.Image):
-        self.grey = grey
-        self.ink = ink
+    def __init__(self, grey: Image.Image, labels: Image.Image, ink: Image.Image):
+        self.grey, self.labels, self.ink = grey, labels, ink
         self.remaining = 4 * grey.width * grey.height
-        self.ranges = {}
-        self.spans = {}
+        self.samples = {}
 
-    def continuous(self, rect) -> bool:
-        """Require ink in every interior row and column. Allow one pixel for stroke bounds."""
+    def sample(self, rect) -> _Sample | None:
         if not rect or not inside(rect, [0, 0, *self.ink.size]):
-            return False
+            return None
         key = tuple(rect)
-        if key not in self.spans:
+        if key not in self.samples:
             l, t, r, b = key
-            self.remaining -= (r-l)*(b-t)
-            if self.remaining < 0 or min(r-l, b-t) <= 2:
-                return False
-            with self.ink.crop(key) as mask:
-                self.spans[key] = all(all(axis[1:-1]) for axis in mask.getprojection())
-        return self.spans[key]
-
-    def supported(self, shape: dict, placements: list[dict]) -> bool:
-        if shape["kind"] == "foreground" and "members" in shape:
-            # Existing split-band proposals already identify the separate bodies.
-            return all(self.continuous(placements[i]["pixels"])
-                       for i in [shape["carrier"], *shape["members"]])
-        return self.continuous(shape["pixels"])
-
-    def extent(self, rect) -> tuple[int, int] | None:
-        key = tuple(rect)
-        if key not in self.ranges:
-            l, t, r, b = key
-            self.remaining -= (r-l)*(b-t)
+            area = (r-l)*(b-t)
+            self.remaining -= area
             if self.remaining < 0:
                 return None
-            with self.grey.crop(key) as body:
-                self.ranges[key] = body.getextrema()
-        return self.ranges[key]
+            # A nonzero label includes the original luminance, even on white
+            # paper. Excluded lettering contributes neither black nor white.
+            with self.grey.crop(key) as region, self.labels.crop(key) as valid:
+                hist = region.histogram(mask=valid)
+            levels = [i for i, count in enumerate(hist) if count]
+            if not levels:
+                return None
+            with self.ink.crop(key) as marks:
+                columns, rows = marks.getprojection()
+            spans = min(r-l, b-t) > 2 and all(columns[1:-1]) and all(rows[1:-1])
+            self.samples[key] = _Sample(levels[0], levels[-1], any(rows), spans, sum(hist) == area)
+        return self.samples[key]
 
-    def located(self, rect) -> bool:
-        levels = self.extent(rect)
-        if levels is None or levels[0] >= 248:
+    def supported(self, rect, *, crop: bool = False) -> bool:
+        body = self.sample(rect)
+        if body is None or not body.continuous:
             return False
-        lo, hi = levels
-        if hi != lo:
+        if body.high - body.low >= CONTRAST:
             return True
-        # A solid swatch may be identifiable on the page only by its
-        # perimeter. Require contrast on all four sides. Never crop it.
-        l, t, r, b = rect
-        if l == 0 or t == 0 or r == self.grey.width or b == self.grey.height:
+        # Uniform swatches can establish location via four visible boundaries.
+        # Their interior alone cannot supply a meaningful crop.
+        if crop or body.low != body.high:
             return False
+        l, t, r, b = rect
         for strip in ((l-1, t, l, b), (r, t, r+1, b), (l, t-1, r, t), (l, b, r, b+1)):
-            border = self.extent(strip)
-            if border is None or not (border[0] >= hi+8 or border[1] <= lo-8):
+            edge = self.sample(strip)
+            if (edge is None or not edge.complete or
+                    not (edge.low >= body.high+CONTRAST or edge.high <= body.low-CONTRAST)):
                 return False
         return True
+
+    def located(self, shape: dict, placements: list[dict]) -> bool:
+        if shape["kind"] == "foreground" and "members" in shape:
+            # A split location still needs independent support for each part.
+            return all(self.supported(placements[i]["pixels"])
+                       for i in [shape["carrier"], *shape["members"]])
+        return self.supported(shape["pixels"])
 
 
 def competing(page, support: Support, shapes: list[dict], options: list[int]) -> bool:
@@ -280,17 +301,17 @@ def competing(page, support: Support, shapes: list[dict], options: list[int]) ->
     for box in group["components"]:
         if box == group["box"] or min(box[2]-box[0], box[3]-box[1]) < 24:
             continue
-        levels = support.extent(pixels(page, box))
-        if levels is None:
+        sample = support.sample(pixels(page, box))
+        if sample is None:
             return True
-        if levels[0] < 248:
+        if sample.marked:
             parts.append(box)
     if len(parts) < 2:
         return False
     dominant = max(parts, key=area)
     # A background can inherit ink from distant children. It cannot raise
     # the size cutoff for its competitors without support across both axes.
-    if not support.continuous(pixels(page, dominant)):
+    if not support.supported(pixels(page, dominant)):
         return True
     largest = area(dominant)
     # Multiple neighbors still need the separate band and subordinate tests.
@@ -308,16 +329,16 @@ def competing(page, support: Support, shapes: list[dict], options: list[int]) ->
     return False
 
 
-def visible_band(page, grey: Image.Image, shapes: list[dict], scan: bool) -> dict | None:
+def visible_band(page, ink: Image.Image, shapes: list[dict], scan: bool) -> dict | None:
     """Propose an ink extent only when it has a unique, dominant carrier."""
     if page.get_rotation():
         return None
-    w, h = grey.size
+    w, h = ink.size
     index = _carrier(shapes, "raster" if scan else "vector", w, h)
     if index is None:
         return None
     x, y, right, bottom = shapes[index]["pixels"]
-    bands = [rect for rect in _bands(grey)
+    bands = [rect for rect in _bands(ink)
              if min(rect[2], right)-max(rect[0], x) >= .8*(rect[2]-rect[0])
              and min(rect[3], bottom)-max(rect[1], y) >= .65*(rect[3]-rect[1])]
     if len(bands) != 1:
