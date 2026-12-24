@@ -21,7 +21,8 @@ def _assets(doc: dict, build: str) -> tuple[dict, dict]:
     for item in doc["assets"]:
         core.shape(item, "key kind parts")
         key, kind, parts = item["key"], item["kind"], item["parts"]
-        require(_text(key, 240) and kind in ("definition", "text", "figure", "image", "table"))
+        require(_text(key, 240) and any(c.isalnum() for c in key))
+        require(kind in ("definition", "text", "figure", "image", "table"))
         name = normalize("NFC", key).casefold()
         require(name not in names and type(parts) is list and 1 <= len(parts) <= 4096 - len(occurrences))
         names.add(name)
@@ -117,6 +118,8 @@ def route(index: dict, edges: list[dict], key: str) -> tuple[str, list[str]]:
         require(len(path) <= len(index["assets"]))
         choices = outgoing.get(path[-1], [])
         targets = {e["target"] for e in choices}
+        if len(targets) > 3:
+            return "abstained", []
         if len(targets) > 1:
             return "ambiguous", sorted(targets)
         if not choices or choices[0]["relation"] != "redirect":

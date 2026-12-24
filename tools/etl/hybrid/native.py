@@ -36,11 +36,26 @@ def cells(edition: str, key: str, row: str) -> list[str]:
     raise ValueError("unreviewed table row")
 
 
-def fuse(lanes: list[dict], priority: list[str] = ()) -> list[str]:
+def _votes(lanes: list[dict]) -> Counter:
     votes = Counter()
     for scores in lanes:
         intent._add_ranks(votes, scores, 0.)
+    return votes
+
+
+def graph_votes(votes: dict, assets: list[dict]) -> dict:
+    """Verified printed links may nominate sources. Include ties at position eight."""
+    floor = sorted(votes.values(), reverse=True)[7] if len(votes) >= 8 else 0
+    return {a["key"]: votes[a["target"]] for a in assets
+            if a["via"] and a["target"] in votes and votes[a["target"]] >= floor}
+
+
+def _order(votes: dict, priority) -> list:
     return list(dict.fromkeys([*priority, *sorted(votes, key=lambda k: (-votes[k], k))]))
+
+
+def fuse(lanes: list[dict], priority=()) -> list:
+    return _order(_votes(lanes), priority)
 
 
 def _vector(values: list, size: int) -> list:
@@ -96,6 +111,7 @@ def records(pin, index, vectors, occurrences, encoder=None, originals=None):
 class Comparison:
     ranks: dict[str, list]
     milliseconds: dict[str, float]
+    scores: dict[str, dict]
 
 
 class Native:
@@ -250,7 +266,8 @@ class Native:
                 scores[key] = max(score, scores.get(key, 0.))
         return scores
 
-    def compare(self, who: str, text: str, *, edition: str, generation: int) -> Comparison:
+    def compare(self, who: str, text: str, *, edition: str, generation: int,
+                graph_vote: bool = False) -> Comparison:
         require(embeddings.profile() == self.profile and (visual.MODEL, visual.REVISION) == self.clip)
         require(type(text) is str and text.isprintable() and 1 <= len(text) <= 240 and literal(text))
         require(edition == self.head["edition"] and type(generation) is int
@@ -258,9 +275,9 @@ class Native:
         check(self.head, self.current(who), who)
         with self.driver.session(default_access_mode="READ") as session:
             self._schema(session)
-            return session.execute_read(self._compare, who, text)
+            return session.execute_read(self._compare, who, text, graph_vote)
 
-    def _compare(self, tx, who: str, text: str) -> Comparison:
+    def _compare(self, tx, who: str, text: str, graph_vote: bool) -> Comparison:
         self._eligible(tx, who)
         ranks, times = {}, {}
         for lane in ["baseline", *self.schemas]:
@@ -282,19 +299,22 @@ class Native:
 
         check(self.head, self.current(who), who)
         start = perf_counter()
-        # Only an authorized, verified SEE_ALSO or REFERENCES edge can nominate its source.
-        merged = fuse([lexical, dense])
-        edges = {a["key"]: 1 / (merged.index(a["target"]) + 1)
-                 for a in self.assets if a["via"] and a["target"] in merged[:8]}
+        votes = _votes([lexical, dense])
         priority = list(self.inventory.mentions(text.lower()))
         exact = self.inventory.by_lower.get(text.lower())
         if exact:
             priority.insert(0, exact["key"])
         for word in nlp.CODE.findall(text.lower()):
             priority.extend(sorted(self.inventory.prefix.get(word, ())))
-        ranks["without_graph"] = list(dict.fromkeys(priority + merged))
-        ranks["hybrid"] = fuse([lexical, dense, edges], priority)
-        times["hybrid"] = times["fulltext"] + times["vector"] + 1000 * (perf_counter() - start)
-        times["without_graph"] = times["fulltext"] + times["vector"]
+        ranks["hybrid"] = _order(votes, priority)
+        times["fusion"] = 1000 * (perf_counter() - start)
+        times["hybrid"] = times["fulltext"] + times["vector"] + times["fusion"]
+        if graph_vote:
+            check(self.head, self.current(who), who)
+            start = perf_counter()
+            intent._add_ranks(votes, graph_votes(votes, self.assets), 0.)
+            ranks["graph_vote"] = _order(votes, priority)
+            times["graph_increment"] = 1000 * (perf_counter() - start)
+            times["graph_vote"] = times["hybrid"] + times["graph_increment"]
         check(self.head, self.current(who), who)
-        return Comparison(ranks, times)
+        return Comparison(ranks, times, dict(fulltext=lexical, vector=dense))

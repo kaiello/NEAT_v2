@@ -9,7 +9,7 @@ from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from neat import connection, core, handlers
+from neat import connection, core, evidence, handlers
 from neat.core import require
 from neat.local_client import open_source
 from tools.etl import pipeline as etl, release
@@ -30,18 +30,21 @@ def _denied(fn, *args, **kwargs):
     raise ValueError("expected denial")
 
 
-def _rankings(engine):
+def _rankings(engine, graph_vote):
     pins = _pins(engine.head)
     samples, times, misses = defaultdict(list), defaultdict(list), defaultdict(list)
     end_to_end = []
     # Warm model sessions and query plans once. Keep query execution out of index timing.
-    engine.compare("reader", "synthetic rehearsal", **pins)
+    engine.compare("reader", "synthetic rehearsal", graph_vote=graph_vote, **pins)
     for i, (question, key) in enumerate(PROBES, 1):
         start = perf_counter()
-        results = engine.compare("reader", question, **pins)
+        results = engine.compare("reader", question, graph_vote=graph_vote, **pins)
         end_to_end.append((perf_counter()-start)*1000)
         if not key:
             continue  # Unrelated negative is a delivery check, never a recall success.
+        for op in ("fusion", "graph_increment"):
+            if op in results.milliseconds:
+                times[op].append(results.milliseconds[op])
         for lane, order in results.ranks.items():
             target = key
             if lane == "visual":
@@ -56,7 +59,9 @@ def _rankings(engine):
                 misses[lane].append(i)
     metrics = {k: dict(n=len(r), top1=r.count(1), top3=len(r)-len(misses[k]), misses=misses[k],
                        median_ms=round(median(times[k]), 3)) for k, r in samples.items()}
-    return dict(lanes=metrics, comparison_median_ms=round(median(end_to_end), 3))
+    costs = {op: round(median(t), 3) for op, t in times.items() if op not in samples}
+    return dict(lanes=metrics, comparison_median_ms=round(median(end_to_end), 3),
+                stage_median_ms=costs, discovery_k=3, evidence_shortlist=evidence.LIMIT)
 
 
 def _delivery(rt, engine):
@@ -94,7 +99,7 @@ def _delivery(rt, engine):
     return dict(supported=len(SUPPORT), ambiguous=len(AMBIGUOUS), abstained=len(REFUSE), reopened=reads)
 
 
-def _small(graph, with_visual):
+def _small(graph, with_visual, graph_vote):
     reports = []
     with TemporaryDirectory() as folder:
         rt = release.runtime(etl.Objects(folder), graph)
@@ -115,7 +120,7 @@ def _small(graph, with_visual):
             _denied(engine.compare, "missing", "T7", **pins)
             _denied(engine.compare, "reader", "T7", edition="other", generation=g+1)
             _denied(engine.compare, "reader", "T7", edition=edition, generation=g)
-            report = _rankings(engine)
+            report = _rankings(engine, graph_vote)
             report.update(_delivery(rt, engine), **counts, **pins)
             reports.append(report)
             old = bench.retrieve(rt, engine, "reader", "T7", **pins)["evidence"][0]["link"]
@@ -177,7 +182,11 @@ def main():
     mode.add_argument("--visual", action="store_true", help="include offline CLIP page ranking")
     mode.add_argument("--atlas", action="store_true", help="run only the 190-page downstream gate")
     mode.add_argument("--qualified", action="store_true", help="exercise the normalized import boundary")
+    mode.add_argument("--mixed", action="store_true", help="compare raw lanes across an edition switch")
+    parser.add_argument("--graph-vote", action="store_true", help="measure additional bench graph votes")
     args = parser.parse_args()
+    if args.graph_vote and (args.atlas or args.qualified or args.mixed):
+        parser.error("--graph-vote requires the small bench")
     logging.getLogger("neo4j").setLevel(logging.ERROR)
     try:
         launcher = connection.local_graph
@@ -188,8 +197,11 @@ def main():
             if args.qualified:
                 from .sample import exercise
                 report = exercise(graph)
+            elif args.mixed:
+                from .mixed import exercise
+                report = exercise(graph)
             else:
-                report = _large(graph) if args.atlas else _small(graph, args.visual)
+                report = _large(graph) if args.atlas else _small(graph, args.visual, args.graph_vote)
         print(core.canonical(report).decode())
     except Exception:
         print('{"status":"blocked"}')
