@@ -97,3 +97,66 @@ def parse(question: str, inventory: nlp.Inventory) -> tuple[Target, ...]:
                     for s in pieces[1:])):
         pieces = [subject]
     return tuple(_target(prefix + ", " + s if shared else s, inventory) for s in pieces)
+
+
+@dataclass(frozen=True)
+class Demand:
+    """R56. Only document names attached to a printed route can change roles."""
+    target: Target
+    sources: frozenset[str]
+    destinations: frozenset[str]
+    redirect: bool
+    continuation: bool
+    pair: bool
+    terms: frozenset[str]
+    caption: tuple[str, ...]
+
+
+def demand(target: Target, inventory: nlp.Inventory) -> Demand | None:
+    text = target.text
+    if (target.excluded_text or nlp.NEGATION.search(text) or nlp.BLOCK.search(text)
+            or nlp.JOIN.search(text) or text.endswith(",")
+            or nlp.intent.VISUAL_QUESTION.search(text) or nlp.intent.METRIC.search(text)
+            or nlp.intent.THRESHOLD.search(text) or len(target.keys) > 1
+            or re.search(r"\b(?:or|depict|interpretation|imply|predict|between)\b", text)):
+        return None
+    edge = nlp.REDIRECT.search(text)
+    left = text[:edge.start()] if edge else ""
+    before = {d for d in inventory.docs if nlp.literal(left, d)}
+    named = {d for d in inventory.docs if nlp.literal(text, d)}
+    sources = set(target.sources + target.frames) | before
+    destinations = named - sources
+    # An unmatched modifier before a reference describes the originating
+    # entry. A match in the destination cannot discharge that obligation.
+    if left:
+        residual = nlp.intent.NAV_VERB.sub("", left)
+        for key in target.keys:
+            residual = residual.replace(key.lower(), " ")
+        if nlp.words(residual) - nlp.FUNCTION - before - {"term", "entry", "definition"}:
+            return None
+    pair = bool(nlp.intent.PAIR.search(text))
+    if not pair and re.search(r"\b(?:both|two)\b", text):
+        return None
+    continuation = bool(re.search(r"\b(?:continuation|continued)\b", text))
+    # Roles remain bound above, independent of verb placement.
+    subject = nlp._unframe(text, set(target.frames)) if target.frames else text
+    subject = nlp.intent.PAIR.sub(" ", subject)
+    for token in (*target.keys, *named):
+        match = nlp.literal(subject, token.lower())
+        if match:
+            subject = subject[:match.start()] + " " + subject[match.end():]
+    subject = nlp.intent.NAV_VERB.sub("", subject.strip(" ,"))
+    subject = nlp.REDIRECT.sub(" ", nlp.CODE.sub(" ", subject))
+    subject = NUMBER.sub(" ", subject)
+    framing = nlp.intent.NAV_WORDS | nlp.MODES.keys() | {
+        "a", "an", "entry", "term", "show", "mentions", "includes", "contains", "has",
+        "how", "many", "list", "lists", "listed", "row", "continuation", "continued"}
+    # Keep the relative order and intervening spatial words of caption requests.
+    framing -= {"display", "on"}
+    caption = tuple(nlp.singular(t) for t in re.findall("[a-z0-9]+", subject)
+                    if t not in framing and t not in target.units)
+    terms = nlp.words(subject) - framing - set(target.units)
+    terms = {nlp.singular(AXES.get(w, w)) for w in terms}
+    terms |= set(target.properties) - {"count"}
+    return Demand(target, frozenset(sources), frozenset(destinations), bool(edge),
+                  continuation, pair, frozenset(terms), caption)

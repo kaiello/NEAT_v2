@@ -106,6 +106,9 @@ def lookup(rt, subject, body, *, trace=None):
         trace.clear()
         trace["stage"] = "authorization"
     head = current(rt, subject)
+    require(rt.selector in ("v1", "v2", "v3", "evidence_first"))
+    if rt.selector == "evidence_first":
+        require(rt.expand and not rt.previous and rt.test_selector is None and rt.proposal is None)
     for k in ("generation", "edition"):
         require(body.get(k, head[k]) == head[k])
     index, _ = snapshot(rt, head)
@@ -142,6 +145,17 @@ def lookup(rt, subject, body, *, trace=None):
         asset = by_name[term]
         if not prefix or asset["kind"] == prefix[1]:
             status, seeds = "verified", [(asset["key"], "exact")]
+    elif rt.selector == "evidence_first":
+        text = body["question"]
+        pool = selection.window_pool(text, assets, ranker)
+        decision = selection.grounded(pool, ranker is not None)
+        status, seeds, proofs = decision
+        if trace is not None:
+            trace.update(targets=len(pool.targets), shortlist=len(pool.choices), witnesses=len(proofs))
+        if seeds:
+            index, _ = snapshot(rt, head)
+            require(index["assets"] == assets and current(rt, subject) == head)
+            selection.recheck(text, index["assets"], pool, ranker is not None, decision)
     elif rt.expand:
         mode = "v1" if rt.previous else rt.selector
         selectors = {"v1": discovery, "v2": facets, "v3": selection}
