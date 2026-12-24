@@ -1,9 +1,7 @@
 """R17-R20. Two original Lumen optical bench PDFs per synthetic edition."""
-from contextlib import closing
 import json
 
-import pypdfium2 as pdfium
-
+from . import scans
 from .fixtures import _draw
 
 
@@ -55,9 +53,8 @@ def _atlas(edition):
 
     # Flatten the last page, including its marker. The final PDF has no
     # searchable text layer there, so an exact match exercises real OCR.
-    with closing(pdfium.PdfDocument(_draw(sheets[-1:]))) as doc, closing(doc[0]) as page:
-        with closing(page.render(scale=3)) as bitmap, bitmap.to_pil() as image:
-            raw = _draw(sheets, image)
+    with scans.sheet(sheets[-1][0], _draw(sheets[-1:])) as image:
+        raw = _draw(sheets, image)
 
     assets = [
         _asset(sheets, "F21A", "figure", ("S-1", 1), ("S-2", 0)),

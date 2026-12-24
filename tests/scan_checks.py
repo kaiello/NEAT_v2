@@ -34,6 +34,11 @@ class ScanChecks(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         fixtures.sample("r1")
                     path.unlink()
+                    parent = Path(tmp) / "linked"
+                    parent.symlink_to(tmp, target_is_directory=True)
+                    with patch.object(scans, "FILE", parent / "original"):
+                        with self.assertRaises(ValueError):
+                            fixtures.sample("r1")
                 path.hardlink_to(original)
                 with self.assertRaises(ValueError):
                     fixtures.sample("r1")
