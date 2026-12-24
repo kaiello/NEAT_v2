@@ -114,3 +114,161 @@ separate startup costs from steady processing.
 Review must report the bound scope, edition, run, expected generation,
 input plan digest and E5 mode. Check active source rights before reading
 the private release for active review. Keep candidate metadata internal.
+
+## Run in an isolated checkout
+
+Use CPython 3.12, the repository's pinned `requirements.txt`, local
+English Tesseract and a fresh private working directory at repository
+root. Enable `--e5` only with `requirements-rank.txt` and the approved
+offline `NEAT_MODEL_DIR` pair from `neat.rank.FILES`. It is required for
+both E5 review and publication. Never download a replacement on failure.
+The application writes only generated fixtures and private state under
+ignored `out/parallel-ingest`, or a temporary directory for benchmarks,
+tests and smoke checks. Never share the database with a live reader.
+
+```sh
+export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export TOKENIZERS_PARALLELISM=false AWS_EC2_METADATA_DISABLED=true PIP_NO_INDEX=1
+python -B -m tools.etl ingest --run first --edition r1 --expected 0 --workers 2 --plan-only
+python -B -m tools.etl ingest --run first --edition r1 --expected 0 --workers 2
+python -B -m tools.etl review --run first
+```
+
+Use the same options when retrying ingestion. A failed task has a
+quarantined slot. A valid retry replaces only a failed slot. Missing
+objects behind an already successful checkpoint are integrity failures.
+Preserve that run for investigation. A corrected input or profile needs
+a new run. Review exits nonzero on incomplete results. Compare source
+revision, plan, edition, mode, counts and seal with the operator handoff.
+Expect three PDFs, ten pages including one OCR page, 13 logical assets,
+17 evidence entries, two box candidates, and 20 tasks or 30 with E5.
+No active readback is claimed by staged review.
+
+Stop for an explicit decision. The following commands illustrate a
+**separately authorized local simulation**. Supply the approved digest
+independently. Never pipe an ingestion result into publication.
+
+```sh
+python -B -m tools.etl publish --run first --expected 0 --approved "$APPROVED_SHA256"
+python -B -m tools.etl review --run first --active
+```
+
+For the next edition use run `second`, edition `r2`, generation 1 and
+its own approval. The inserted sheet moves F21A to physical pages 2–3.
+After a separate rollback decision, pass `--rollback` with the prior
+run, its approved digest and current expected generation. Review the
+active result again. Grants come from the current head. The digest
+comparison is a human handoff check, not a digital signature or user
+identity system. Protect the operator process and store separately.
+
+### Reproduce the checks
+
+```sh
+export NEAT_RANK_TEST=1
+python -B -m unittest tools.etl.test_registry tools.etl.test_embeddings tools.etl.test_pipeline tools.etl.test_cli
+python -B -O -m unittest tools.etl.test_registry tools.etl.test_embeddings tools.etl.test_pipeline tools.etl.test_cli
+python -B -m tools.etl benchmark
+python -B -m tools.etl benchmark --e5
+python -B -m tools.etl smoke
+python -B -m tools.etl smoke --e5
+python -B -m tools.etl smoke --e5 --neo4j
+```
+
+The last command needs the existing `neat.connection.local_graph`
+disposable launcher and its preloaded image. No endpoint arguments.
+Smoke uses isolated synthetic approvals in a temporary store. It checks
+A → B → A, obsolete links, all 17 full and range reads per release, a
+cross-document redirect and revocation. The other commands use the
+persistent local graph double where a graph is needed. The double
+supplies rows to the existing graph planner and traversal. It cannot
+validate Cypher. Without the offline model omit the E5 commands and
+unset `NEAT_RANK_TEST`. Record both skips. E5 scores do not authorize
+evidence and the ordinary reader does not consume these vectors.
+
+Benchmark trials use identical inputs and run identity with a fresh store
+each time. Trial 0 includes process startup. Trials 1–3 reuse the process
+pool. Compare their median wall times. The timer includes plan creation,
+worker processing and assembly. It excludes shared fixture initialization,
+operator review, graph activation, source readback and pool shutdown.
+Review and publication deliberately repeat whole-document extraction
+and, if enabled, embeddings as independent checks. Account for those
+serial costs separately before estimating end-to-end throughput.
+
+## Storage and deployment boundary
+
+* An immutable plan binds logical scope, edition and document to a
+  versioned original, operator manifest, run and page map. Its digest
+  covers all these fields. Task JSON carries only that reference,
+  document, physical page, stage and parent reference. The handler
+  receives the trusted store separately. It returns one reference.
+  Keep requests below 2 KiB, each page result within 2 MiB and each
+  root within 64 KiB. The local store limits objects to 3 MiB. This
+  experiment admits at most 16 pages across the entire bundle.
+* Reuse canonical UTF-8 JSON and SHA-256 with explicit key, version
+  and digest fields. Local content versions make trials comparable.
+  Manifest versions also incorporate run metadata to distinguish
+  builds. S3 would supply actual VersionIds. Compare logical content
+  separately from transport IDs across stores. Never use latest.
+* Resolve an authorized head through its immutable build and registry
+  reference. The release root binds the ordered task references, index,
+  evidence-to-occurrence map, Card 8A portable roots and optional catalog
+  projections. `portable.load_page` fetches the original and a single
+  validated page from a trusted root. Raw objects remain private. The
+  reader receives only authorized original-page links. Orphaned staging
+  records or graph tickets carry no active authority. A conflict leaves
+  the previous head current. The head CAS is the visibility boundary.
+* E5 encodes one passage per line in batches of eight, up to 128 lines
+  and 512 tokens per passage including prefix. Keep per-line hashes.
+  Record at most one other-asset neighbor at cosine 0.80 or higher per
+  evidence ID. These and literal references are review candidates only.
+  Optional future image-vector records would require an approved region
+  ID, original version, reviewed box and pixel digest, model digest,
+  dimensions and vector reference. No image model runs here.
+
+### Proposed AWS path, unprovisioned
+
+Start with private versioned S3 objects and a small conditional state
+table. A trusted planning Lambda validates the approved version and
+page map. A Step Functions Map with maximum concurrency two can invoke
+one inventory Lambda per physical page, followed by parallel signal
+and optional E5 Lambdas for that page. Send only pointers. Start tests
+with 2 GiB and 90 seconds for inventory, 512 MiB and 15 seconds for
+signals, and 3 GiB and 60 seconds for a pinned offline E5 image. Measure
+memory, timeouts, cold starts and peak parallelism before changing these
+trial settings. Bound native threads and the number of concurrent OCR
+and model workers. Reject oversized work before dispatch.
+
+Retry transient failures twice with backoff. Quarantine invalid evidence
+and exhausted tasks. Keep all immutable successes. Use a separate
+assembler Lambda, initially 2 GiB and 120 seconds, to validate the full
+set against the plan. For larger corpora first design bounded manifest
+windows, full-source validation and cross-window continuation tests.
+The present limits do not admit an arbitrary technical standard.
+A read-only reviewer checks the sealed version. Only a separately
+authorized publisher may stage a private Neo4j ticket, reconcile it and
+conditionally advance the head. Give each function only its own read
+or write scope. Keep Search and Source separate. Test conditional races,
+quarantine retention, rollback, grant withdrawal and cost in an approved
+environment before considering a release. No live AWS calls are required.
+
+## Cloud-first practice review
+
+| Practice | Application here |
+| --- | --- |
+| 1. Project scope | Keep one branch on the reviewed parent and isolate every added path. |
+| 2. Cloud execution | Use an isolated checkout, synthetic PDFs and disposable local services. |
+| 3. Routine autonomy | Retry reversible tasks within the same plan. Reserve publication for an explicit decision. |
+| 4. Self-verification | Exercise actual CLI commands, negative controls and both repo-local skills. |
+| 5. Maintenance | Repeat the checks when inputs or pins change. Leave scheduling and CI to the existing workflow. |
+| 6. Measurable outcome | Require identical outputs, complete support and zero unauthorized bytes. |
+| 7. Tool scope | Use pinned local libraries and a private graph. Exclude hosted inference. |
+| 8. Written principles | Preserve the repository agreement, reader contract and frozen fixtures. |
+| 9. Stewardship | Require independent review, then rebase and revalidate after the engineering parent merges. |
+| 10. Optimization | Compare one, two and four workers with and without E5. |
+| 11. Visual explanation | Keep the dataflow diagram with the executable contract. |
+| 12. Whole milestone | Follow one release from immutable input through retrieval and revocation. |
+| 13. Spec first and exact evidence | Commit requirements and failing controls before behavior. Bind each release decision to verified bytes, IDs, rights and generation. |
+
+Keep retrieval and evaluation skills for the later authorized corpus
+phase. No independent acceptance, production capacity or release claim
+follows from this development exercise.
