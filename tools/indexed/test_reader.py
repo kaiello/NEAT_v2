@@ -73,3 +73,13 @@ class Handler(unittest.TestCase):
         row["page"] = 1
         self.adapter.path.return_value[2][0]["id"] = "0"*64
         self.assertEqual(ask(self.rt, "A2"), dict(status="withheld"))
+
+    def test_redirect_destination_counts_against_budget(self):
+        _, keys, path = self.adapter.path.return_value
+        blue = self.adapter.snapshot.return_value["assets"][-1]
+        extra = dict(key="third", kind="text", document="book", id="e"*64,
+                     parts=[dict(id=str(i), quote="Long excerpt.", page=1) for i in range(96)])
+        self.engine.inventory.assets.append(extra)
+        path.append(dict(id=extra["id"], via="REDIRECT", evidence=[p["id"] for p in extra["parts"]]))
+        self.adapter.path.return_value = ("redirect", keys + ["third"], path)
+        self.assertEqual(ask(self.rt, blue["key"]), dict(status="abstained"))
