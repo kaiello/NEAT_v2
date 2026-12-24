@@ -42,3 +42,33 @@ class Rendition(unittest.TestCase):
             with patch.object(rendition, "_active", False), patch.object(rendition.pipeline, "processes") as normal:
                 self.assertIs(rendition.workers(1), normal.return_value)
                 normal.assert_called_once_with(1)
+
+    def test_launch_stops_before_graph_on_unknown_rendition(self):
+        from . import __main__ as cli
+
+        with (patch.object(cli.embeddings, "initialize") as e5,
+              patch.object(rendition, "install", side_effect=ValueError) as install,
+              patch.object(cli.connection, "local_graph") as graph):
+            with self.assertRaises(ValueError):
+                cli.launcher(False)
+            e5.assert_called_once_with()
+            install.assert_called_once_with()
+            graph.assert_not_called()
+
+    def test_boundaries_use_profiled_workers(self):
+        from . import __main__ as cli
+
+        with (patch.object(rendition, "workers") as workers,
+              patch.object(cli.pipeline, "Objects"),
+              patch.object(cli.release, "runtime"),
+              patch.object(cli, "_ingest", side_effect=ValueError) as ingest):
+            with self.assertRaises(ValueError):
+                cli.bundle(None, "unused")
+            workers.assert_called_once_with(2)
+            pool = workers.return_value.__enter__.return_value
+            self.assertIs(ingest.call_args.kwargs["pool"], pool)
+            pool.submit.side_effect = ValueError
+            with self.assertRaises(ValueError):
+                cli.qualified(None)
+            workers.assert_called_with(1)
+            pool.submit.assert_called_once_with(cli.sample._extract)

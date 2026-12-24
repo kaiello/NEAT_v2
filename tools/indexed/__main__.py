@@ -11,13 +11,15 @@ from neat.core import require
 from neat.local_client import ask, open_source
 from tools.etl import embeddings, pipeline, release
 from tools.etl.__main__ import _ingest
-from . import sample
+from . import rendition, sample
 from .reader import Reader, attach
 
 
 def launcher(standalone: bool):
+    """Dedicated synthetic process, including the parent's full PDF replay."""
     logging.getLogger("neo4j").setLevel(logging.ERROR)
     embeddings.initialize()  # Before graph driver or parser dependencies.
+    rendition.install()
     if standalone:
         from tools.etl.hybrid.standalone import sandbox
         return sandbox()
@@ -26,7 +28,8 @@ def launcher(standalone: bool):
 
 def bundle(graph, folder: str) -> handlers.Runtime:
     rt = release.runtime(pipeline.Objects(folder), graph)
-    sealed = _ingest(rt.store, "first", "r1", 0, 2, True)
+    with rendition.workers(2) as pool:
+        sealed = _ingest(rt.store, "first", "r1", 0, 2, True, pool=pool)
     release.publish(rt, "first", sealed["sha256"], 0)  # Disposable fixture only.
     return attach(rt, "first", operator="reader")
 

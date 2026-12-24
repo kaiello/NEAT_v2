@@ -5,9 +5,9 @@ from itertools import batched
 
 from neat import core
 from neat.core import require
-from tools.etl import pipeline
 from tools.etl.hybrid import native, qualified
 from tools.etl.hybrid.test_import import fixture
+from . import rendition
 from .normalized import Adapter
 
 
@@ -47,7 +47,7 @@ def _extract() -> tuple[bytes, bytes]:
 
 def build(graph) -> tuple[Adapter, bytes]:
     """Use the caller's initialized E5 process. The parser exits before indexing."""
-    with pipeline.processes(1) as worker:
+    with rendition.workers(1) as worker:
         raw, pdf = worker.submit(_extract).result()
     approved = core.decode(raw)
     digest = sha256(raw).hexdigest()
