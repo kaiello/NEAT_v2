@@ -66,3 +66,18 @@ full original and verify fragment and occurrence for each selected page.
 These grids have no verified cells. Decline unknown IDs and value requests.
 This gate excludes visual inference at scale and grants no deployment or
 real corpus authority.
+
+## Qualified import boundary
+
+R03, R07, R11, R51–R52. Accept a normalized, independently pinned
+manifest from a trusted local adapter. Bind the source version and digest,
+each reviewed segment and qualified occurrence, including two captions on
+one page, and every anchored reference. Require complete original and
+segment verification by the upstream adapter. Keep explicit redirects,
+See Also suggestions and ordinary references distinct. Multiple targets
+must remain separate graph edges and return alternatives without links.
+Never follow one by rank. Verify all targets, anchor spans, roles and
+membership before use. Refuse malformed or mixed inputs. Provide an
+offline E5-only worker boundary, separate from the PDF extractor.
+Exercise only generated synthetic data here. The licensed format and
+operator environment require a private mapping and separate validation.
