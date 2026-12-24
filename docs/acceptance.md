@@ -1614,3 +1614,11 @@ verified source reads, denied access, revocation, cold and warm latency,
 and provider usage separately. A model suggestion must never count as
 a verified hit. Preserve incomplete and failed measurements. Stop at
 the public checkpoint before authoring independent questions.
+
+## Card 8A · R61–R67
+
+See the [isolated inventory contract and diagram](card8a.md),
+[public-safe development measurements and replay](card8a-acceptance.md),
+[mixed OCR comparison](card8a-ocr.md), [catalog mapping](card8a-catalog.md)
+and [portable registry](card8a-portable.md). The reader's original-only
+source gate, earlier receipts and release status are unchanged.

@@ -5,6 +5,12 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
+**[Card 8A research and diagram](docs/card8a.md)** · Inventory a bounded
+window of an original PDF. Review page and region provenance separately
+from search. [Run the checks and inspect the results](docs/card8a-acceptance.md)
+or [read the portable registry contract](docs/card8a-portable.md).
+These tools run locally and leave the reader's page-only contract intact.
+
 **[Card 6b draft](docs/acceptance.md#card-6b-review-results)**. The reader
 checks a measurement against one table row and distinguishes the entry's
 document from a linked figure's document. Both search modes correctly

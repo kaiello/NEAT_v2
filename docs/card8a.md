@@ -19,7 +19,8 @@ flowchart LR
   R --> P[Recheck grants and render original]
   O --> P
   P --> B[Page PNG or approved region]
-  M -. document version only .-> C[Catalog export]
+  M --> S[Versioned root and per-page registry shards]
+  S -. document version only .-> C[Optional catalog export]
 ```
 
 The diagram shows intended boundaries. The spike uses a separate OCR
@@ -142,3 +143,83 @@ Keep the graph free of captions, original bytes, URLs, rendered images
 and absolute paths. Use no published head, service credentials, production
 reader, grant mutation or new upload route. A local graph test principal
 can test lookup isolation only. It cannot certify reader entitlement.
+
+## How to use the local experiment
+
+See the [measurement log](card8a-acceptance.md) for gates and dependencies,
+[OCR mapping](card8a-ocr.md), [portable package](card8a-portable.md) and
+[optional OpenMetadata projection](card8a-catalog.md). The executable
+[entry point](../tools/assets8a/__main__.py) is outside the reader.
+Use only trusted test material. PDF processing here has size and geometry
+bounds but no untrusted-file sandbox. Keep outputs private and outside
+Git. Choose a fresh directory. The following is a POSIX example.
+
+```sh
+set -eu
+export OMP_THREAD_LIMIT=1
+umask 077
+D=$(mktemp -d)
+python -B -m tools.assets8a fixture --edition r1 --output "$D/book.pdf"
+HASH=$(sha256sum "$D/book.pdf" | cut -d' ' -f1)
+python -B -m tools.assets8a inventory --pdf "$D/book.pdf" --sha256 "$HASH" \
+  --scope pavilion --edition r1 --document manual --version "$HASH" \
+  --pages 1 2 --output "$D/inventory.json"
+PIN=$(sha256sum "$D/inventory.json" | cut -d' ' -f1)
+ID=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["assets"][0]["id"])' "$D/inventory.json")
+python -B -m tools.assets8a preview --pdf "$D/book.pdf" --manifest "$D/inventory.json" \
+  --pin "$PIN" --asset "$ID" --output "$D/page.png"
+```
+
+For operator inspection, the review file has exactly the following JSON
+fields. A reviewer must first inspect the original, page label, literal
+caption, geometry and location against independent truth. Pass the
+reviewer's separately pinned file via `--review FILE --review-pin SHA256`
+and use a new output name. The tool never accepts a region from a caller.
+
+```json
+{"schema":"review8a/v1","manifest":"<inventory SHA-256>","ids":["<approved asset ID>"]}
+```
+
+File possession allows local inspection. These pins detect substitution
+relative to a trusted decision. They do not authenticate a local caller
+who can rewrite every pin. Never expose this interface directly as a
+service. The synthetic [reader harness](../tools/assets8a/guard.py) uses
+the original source route and checks the complete response, current
+generation and source grants around both fetches and renders. A fallback
+returns the original page only when the caller is entitled to that page.
+No public handbook bytes enter that harness.
+
+### Implementation choices
+
+* [DoclingDocument](https://docling-project.github.io/docling/concepts/docling_document/)
+  represents text items, captions, pictures, tables and provenance.
+  This experiment combines Docling Parse cells and PDFium placements,
+  then constructs Docling Core objects. It runs no pretrained layout
+  detector. A table proposal identifies a region without interpreting
+  cells. Uppercase and numbered lines are section hints only.
+* Profile `docling47-pdfium430-en240-v3` records one-based physical
+  location and zero-based source index. An extraction change needs a
+  new profile and review. Each manifest pins the full original, page
+  PNGs and exact scope, document, edition and immutable source version.
+  Record provider-specific versions separately if a deployment cannot
+  use the bounded ASCII version format. Never infer the latest version.
+* [PDFium transforms](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/public/fpdfview.h)
+  use the render's dimensions and rotation. Boxes use the effective
+  visible PDF frame in user space. PNG rectangles use a top-left origin,
+  right and bottom exclusive, like pixel regions in
+  [IIIF Image API 3](https://iiif.io/api/image/3.0/). No public IIIF
+  server, arbitrary region API or URL template is exposed. Annotations
+  and interactive forms are disabled. The preview crops the exact
+  checked RGB frame. The pins depend on PDFium and PNG encoder versions.
+* Tesseract's English word boxes support positioning in a scanned
+  original. The separate OCRmyPDF comparison uses a derived searchable
+  PDF and verifies its page map. No sidecar, OCR text, catalog property,
+  graph hit or placement alone authorizes any pixels. Companion derivative
+  and full manifest bytes need separate versioned records before any
+  remote use. The portable registry omits the redundant layout tree.
+* Geometric clustering, horizontal bands, isolated numeric footers and
+  caption syntax are hypotheses. Sparse art, multi-column layouts,
+  faint boundaries, invisible text or overlays, nested forms, inherited
+  boxes, unusual units, multilingual material, duplicate text and
+  missing captions can defeat them. Keep ambiguous objects and unexamined
+  pages unresolved. Use separate reviewed examples before broadening scope.
