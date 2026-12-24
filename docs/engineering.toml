@@ -41,13 +41,19 @@ C8A = {title="Original pixels and registry", requirements=["R61-R66","R67"], sta
 PR11 = {title="Engineering index", requirements=["R68"], status="implemented", path="WORKFLOW.md", needs=["C8A"], gates=["V7"]}
 PR12 = {title="Cloud verification", requirements=["R69"], status="implemented", path="docs/cloud.md", needs=["PR11"], gates=["Engineering"]}
 
-# R70 plans only. Verify the feature merge manually before integration.
-PR13 = {title="Parallel page ingest with indexes and skills", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
+# R70 development measurements are separate from adoption and independent review.
+PR13Lab = {title="Synthetic parallel ingest and native retrieval", requirements=["R70"], status="experimental", path="docs/pr13.md", needs=["C8A"], gates=["CorrectedCloud"]}
+PR13 = {title="Adoption after integrated PR13 review", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
 Corpus = {title="Approved public or licensed corpus ingest", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR13"], gates=[]}
 NLQ = {title="Independent unseen questions and citation acceptance", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["Corpus"], gates=[]}
 C9 = {title="AWS packaging and console approval", requirements=["R01-R12","R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["C8A","NLQ"], gates=[]}
 
 [component]
+PageIngest = {card="PR13Lab", path="tools/etl/pipeline.py"}
+Windows = {card="PR13Lab", path="tools/etl/capacity.py"}
+OperatorCLI = {card="PR13Lab", path="tools/etl/__main__.py"}
+IndexImport = {card="PR13Lab", path="tools/etl/hybrid/qualified.py"}
+NativeSearch = {card="PR13Lab", path="tools/etl/hybrid/native.py"}
 Reader = {card="C0-5", path="neat/handlers.py"}
 Scoring = {card="C5A", path="neat/discovery.py"}
 Bundle = {card="C5B", path="neat/facets.py"}
@@ -71,6 +77,14 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+Shards = {component="PageIngest", path="tools/etl/test_pipeline.py"}
+AtlasWindows = {component="Windows", path="tools/etl/test_capacity.py"}
+HandoffCLI = {component="OperatorCLI", path="tools/etl/test_cli.py"}
+SkillContract = {component="OperatorCLI", path="tools/etl/test_skills.py"}
+Qualified = {component="IndexImport", path="tools/etl/hybrid/sample.py"}
+Coexisting = {component="NativeSearch", path="tools/etl/hybrid/mixed.py"}
+RankControls = {component="NativeSearch", path="tools/etl/hybrid/test_r70.py"}
+Integrated = {component="NativeSearch", path="tools/etl/hybrid/__main__.py"}
 Pilot = {component="Reader", path="tests/test_pilot.py"}
 Semantic = {component="Scoring", path="tests/test_discovery.py"}
 Facets = {component="Bundle", path="tests/bench_gate.py"}
@@ -129,7 +143,19 @@ CorrectedB = {test="CloudChecks", release="CorrectedCloud", status="pass", commi
 CorrectedReview = {test="CloudChecks", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#independent-review-and-ci"}
 CorrectedCI = {test="CloudChecks", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#independent-review-and-ci"}
 
+PageControls = {test="Shards", release="IngestChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+WindowControls = {test="AtlasWindows", release="IngestChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+OperatorChecks = {test="HandoffCLI", release="IngestChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+SkillChecks = {test="SkillContract", release="IngestChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+NormalizedLoad = {test="Qualified", release="IndexChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+EditionSwitch = {test="Coexisting", release="IndexChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+FusionChecks = {test="RankControls", release="IndexChecks", status="pass", commit="c24c69a77c331ea9858f235a39c47eb70cef15b7", path="docs/pr13.md#integration-checks"}
+Review13 = {test="Integrated", release="IntegrationReview", status="pending", path="docs/pr13.md#candidate-review"}
+
 [release]
+IngestChecks = {status="checked", path="docs/pr13.md#integration-checks"}
+IndexChecks = {status="checked", path="docs/pr13.md#integration-checks"}
+IntegrationReview = {status="pending", path="docs/pr13.md#candidate-review"}
 Local = {status="checked", path="docs/research-index.md#development-checkpoints"}
 Project = {status="blocked", path="docs/acceptance.md"}
 Handoff = {status="blocked", path="docs/research-index.md#independent-retrieval"}
@@ -140,12 +166,16 @@ Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
 CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
+PageWorkers = {result="PageControls", status="experimental", path="tools/etl/README.md"}
+ScopedIndexes = {result="EditionSwitch", status="experimental", path="tools/etl/hybrid/README.md"}
 PrintedRoutes = {result="RouteRecall", status="experimental", path="docs/card7a.md"}
 WitnessSelection = {result="Proof", status="experimental", path="docs/card7b.md"}
 AliasReview = {result="Ablation", status="experimental", path="docs/card8.md"}
 PixelReview = {result="NativeChecks", status="experimental", path="docs/card8a.md"}
 
 [decision]
+GraphOptIn = {result="FusionChecks", status="experimental", path="docs/pr13.md#reviewed-inputs"}
+HoldAdoption = {result="Review13", status="deferred", path="docs/pr13.md#candidate-review"}
 KeepDefault = {result="Proof", status="implemented", path="docs/card7b-acceptance.md"}
 RequireReview = {result="NativeChecks", status="experimental", path="docs/card8a-paper.md"}
 HoldHandoff = {result="Blind6D", status="deferred", path="docs/research-index.md#card-6d-results"}

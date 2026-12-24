@@ -52,6 +52,7 @@ Cards 7–8 and asset tests explicitly. These are separate measurements.
 | Packaging and failure controls | [Local Lambda rehearsal](../README.md#local-lambda-rehearsal) | [Templates](../tests/test_template.py), [semantic package](../tests/test_semantic_template.py), [handoff](../tests/test_handoff.py), [invariants](../tests/test_invariants.py) |
 | Experimental reader | [Cards 7–8 replay](card8-acceptance.md#regression-and-local-commands) | [Printed references](../tests/card7a_checks.py), [witnesses](../tests/card7b_checks.py), [aliases](../tests/card8_checks.py), [withdrawal](../tests/card8_lifecycle.py) |
 | Asset discovery and readback | [Inventory and preview CLI](card8a.md#how-to-use-the-local-experiment) | [Geometry](../tests/card8a_frame.py), [paper](../tests/card8a_paper.py), [grants](../tests/card8a_guard.py), [registry](../tests/card8a_registry_review.py), [projection](../tests/card8a_projection.py) |
+| R70 synthetic ingest and retrieval | [Focused commands and scope](pr13.md#integration-checks) | [CLI](../tools/etl/test_cli.py), [skill examples](../tools/etl/test_skills.py), [windows](../tools/etl/test_capacity.py), [normalized import](../tools/etl/hybrid/test_atlas.py), [mixed editions](../tools/etl/hybrid/test_mixed.py), [votes and routes](../tools/etl/hybrid/test_r70.py) |
 
 ## Replaying the asset experiment
 

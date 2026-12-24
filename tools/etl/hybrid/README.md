@@ -1,17 +1,17 @@
 # PR13 roadmap · optional hybrid retrieval experiment
 
 This synthetic development gate follows the [page ETL](../README.md) and
-runs independently of its capacity rehearsal. It leaves the reader, CLI
+runs separately from capacity performance trials. It leaves the reader, CLI
 publication and review contracts, old measurements, packages and releases
 unchanged. No external endpoints, operator data or production inference.
 
 ## Contract before implementation
 
-* R01–R04, R11, R15, R51. Only use the generated bench r1/r2 bundles.
+* R01–R04, R11, R15, R51. For bench delivery use only the generated r1/r2 bundles.
   Require the active, sealed, E5-enabled build and the exact current
   scope, edition, generation and ticket. Check both read and source
   rights, the graph grant and the entire eligible inventory **before**
-  ranking. Check again after I/O. Reject missing or stale artifacts,
+  each lane's upstream top-k and before fusion. Check again after I/O. Reject missing or stale artifacts,
   revision mismatches, revoked access and malformed evidence. A new
   ticket needs its own indexes, even on rollback.
 * R03, R22, R37, R61–R67. Index each reviewed support separately, including
@@ -56,7 +56,10 @@ unchanged. No external endpoints, operator data or production inference.
 R01–R04, R07–R08, R11, R37, R61–R67. Exercise a separate synthetic
 adapter on one sealed [190-page atlas](../README.md#roadmap-capacity-gate-before-real-corpus-ingest).
 Reconcile all immutable windows, occurrence predecessors, line and original
-identities before issuing a distinct, local experiment ticket. A capacity
+identities. Project these verified anchors to canonical `qualified/v1`,
+bind the digest, E5 profile, seal and projection into a separate ticket
+and run [the same normalized loader](qualified.py) after parser exit.
+The temporary staging grant expires when the experiment head is set. A capacity
 seal by itself must never grant access. No writes to a reader head, no
 change to the 16-page reader limit and no capacity timing comparison.
 Use the same native indexes and E5 pins on 1,588 exact glossary lines,
@@ -75,7 +78,7 @@ each reviewed segment and qualified occurrence, including two captions on
 one page, and every anchored reference. Require complete original and
 segment verification by the upstream adapter. Keep explicit redirects,
 See Also suggestions and ordinary references distinct. Multiple targets
-must remain separate graph edges and return alternatives without links.
+must remain separate graph edges. Offer up to three choices without links.
 Never follow one by rank. Verify all targets, anchor spans, roles and
 membership before use. Refuse malformed or mixed inputs. Provide an
 offline E5-only worker boundary, separate from the PDF extractor.
@@ -94,9 +97,9 @@ synthetic rehearsal is exposed on the command line.
 | Field | Boundary |
 | --- | --- |
 | Envelope | `schema="qualified/v1"`, slug `scope`, `edition`, `document`, immutable `source` with key `sources/{scope}/{edition}/{document}.pdf`, version and SHA-256, integer `pages` from 1 to 192. Manifest limit 16 MiB. The source remains upstream. |
-| `assets` | 1–2,048 distinct reviewed keys, each up to 240 printable characters. Supply `kind` as definition, text, figure, image or table and nonempty ordered `parts`. Maximum 4,096 parts total. |
+| `assets` | 1–2,048 distinct reviewed keys, each trimmed with up to 240 printable characters and at least one Unicode alphanumeric character. Supply `kind` as definition, text, figure, image or table and nonempty ordered `parts`. Maximum 4,096 parts total. |
 | Part | One-based `page` and `line`, printed `label` or null, `method` native or ocr, exact `quote` up to 2,048 characters and 512 E5 tokens including prefix, `occurrence` as a distinct verified SHA-256 for a caption or null for prose. The pair of page and line must be unique. Keep continuation parts under the same key. No inferred prose, table cells, or regions. |
-| `links` | At most 4,096. Use exact `source` and `target` keys, zero-based source `part`, zero-based Unicode character `start` of the printed target and `relation` as redirect, see_also or reference. Every distinct span survives. Require complete English See syntax for redirects. A lone suggestion stays on the source. Multiple distinct targets require clarification. |
+| `links` | At most 4,096. Use exact `source` and `target` keys, zero-based source `part`, zero-based Unicode character `start` of the printed target and `relation` as redirect, see_also or reference. Every distinct span survives. Require complete English See syntax for redirects. A lone suggestion stays on the source. Clarify two or three distinct targets. Abstain above three and retain every edge. |
 
 Run the index stage in a fresh process without Docling loaded. A parser
 process may exit after the private handoff. The following Python interface
@@ -126,6 +129,23 @@ before returning literal True. Any failed check blocks the run.
 the same release and grants, reopen every original and verify each
 locator before exposing evidence. An ambiguous route yields alternatives
 only. No generic licensed delivery or Windows compatibility is certified.
+
+### Original source contract
+
+* Bench delivery compares each issued link with [the reader builder](../../../neat/query.py).
+  Keep the evidence ID, edition, generation, build, document, one-based
+  page and `#page=N`. Verify physical page, printed label, line, method,
+  quote, asset, version, full PDF digest and original bytes independently.
+* The [synthetic atlas](atlas.py) uses a private `{seal, page, occurrence}`
+  pointer. Recheck the active ticket and scope. Reopen the entire sealed
+  original at `#page=N`. A colocated term carries the page's occurrence
+  for the capacity read, while its own indexed segment has no occurrence.
+  This fixture has at most one caption on each page.
+* For a qualified route, use the upstream adapter's separately authorized
+  original service. Bind every part by evidence ID and immutable document
+  version. Resolve multiple captions by individual occurrence and line.
+  Never construct a reader link from an index hit. Return no evidence if
+  any grant, edition, original or anchor fails verification.
 
 ## Index structure and limits
 
@@ -160,11 +180,27 @@ exact quotes and any explicitly verified cells. Native ANN requests 32
 neighbors. Retain the existing E5 cosine floor of 0.79, converted from
 Neo4j's score. Combine best per-owner ranks with the existing reciprocal
 rank helper (60, eight positions plus ties), stable key ordering and
-exact key priority. The graph comparison transfers an additional vote to
-a source of a verified printed edge. Qualified branching edges are checked
-separately. Never rank through ambiguity. Approximate neighbor membership
-may vary across rebuilds. Bench delivery also requires the incumbent
-reader's entire evidence decision to survive the shortlist.
+exact key priority. Report top-three discovery separately from the
+eight-key shortlist used by [bench delivery](bench.py). The latter
+must contain every candidate selected by the incumbent evidence gate.
+Approximate neighbor membership can vary across builds.
+
+Graph validation stays mandatory. Only `--graph-vote` also transfers
+a vote from a ranked target to its printed source on the small bench.
+Include ties at the eighth position and give equal targets equal votes.
+Qualified branching edges never choose a target by rank. The graph
+variant lost first-place hits in [development](../../../docs/pr13.md#reviewed-inputs)
+and stays separate from delivery. The hybrid time sums full-text,
+E5 and fusion including priority. Report the extra graph computation and
+reordering separately and add that increment for the variant total.
+End-to-end comparison time includes membership checks and all requested
+lanes. Median totals use per-query sums.
+
+The [mixed-edition check](mixed.py) keeps 36 matching old passages and
+the old indexes online. Require 32 stronger old E5 neighbors than the
+current target. Compare E5 only under identical profiles. Check the
+current asset in the per-owner scores after the E5 floor and before
+rank votes can mask a miss. Lucene scores are local to each index.
 
 CLIP ranks whole original pages bearing reviewed figure, image or table
 anchors. Several objects may share one page. Report the page ranking
@@ -194,8 +230,9 @@ with HTTP disabled, then shuts it down.
   transformers 4.55.4 and safetensors 0.8.0. Set `NEAT_CLIP_DIR` to
   exactly the eight [pinned files](visual.py) from the
   [LAION CLIP ViT-B/32 revision](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K/tree/1a25a446712ba5ee05982a381eed697ef9b435cf).
-  The [MIT model card](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K#out-of-scope-use)
-  excludes deployment. This English research run uses the 605 MB
+  The [publisher's model card](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K#out-of-scope-use)
+  lists MIT and describes research use. Deployment is out of scope.
+  The license alone does not establish suitability for a corpus. This English research run uses the 605 MB
   Transformers safetensors, CPU, original RGB render with square white
   padding, 224-pixel processor, 77-token limit and normalized vectors.
   Budget for the verified in-memory copy as well as model weights.
@@ -208,8 +245,9 @@ python -B -m unittest discover -s tools/etl/hybrid -t .
 python -B -O -m unittest discover -s tools/etl/hybrid -t .
 python -B -m tools.etl.hybrid --standalone
 python -B -m tools.etl.hybrid --standalone --qualified
+python -B -m tools.etl.hybrid --standalone --mixed
 python -B -m tools.etl.hybrid --standalone --atlas
-python -B -m tools.etl.hybrid --standalone --visual
+python -B -m tools.etl.hybrid --standalone --visual --graph-vote
 ```
 
 Without CLIP omit the last command and unset `NEAT_CLIP_TEST`. Each

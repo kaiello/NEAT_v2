@@ -21,15 +21,15 @@ approval for a pilot.
 * [PR #11 merged](engineering.md#pr-11-merge) on the feature branch.
   [PR #12](cloud.md#corrected-engineering-acceptance) passed the R69
   synthetic engineering checks on `bc9bfed`.
-  [R70](#r70-ingest-roadmap) plans the next ingest and acceptance steps.
+  [R70](#r70-ingest-roadmap) separates synthetic experiments from adoption and release.
 
 ## R70 ingest roadmap
 
-**PR #13 proposal.** The [corrected PR #12 gate](cloud.md#corrected-engineering-acceptance)
-passed. Keep the parallel prototype separate until a maintainer confirms
-the reviewed feature-branch merge. Index work and any licensed staging
-remain private experiments. Full corpus ingest and retrieval acceptance
-are separate future checks.
+**PR #13 experiment.** The [corrected PR #12 gate](cloud.md#corrected-engineering-acceptance)
+passed and the feature merge is `ea93d72`. The [synthetic card and
+measured receipts](pr13.md) cover page ingest, native indexes and local
+skills. Adoption stays proposed pending review of the integrated revision
+and owner approval. Keep the reader unchanged.
 
 ### Synthetic ingest and index acceptance
 
@@ -43,9 +43,13 @@ are separate future checks.
    Keep visual candidates in a separate optional lane. Record index and
    model versions and which lanes ran. Exact identifiers must still lead
    to the same evidence with visual search disabled.
-3. Restrict every lane to the authorized scope and active release **before
-   fusion**. Reject stale or cross-scope candidates before ranking. Test
-   rollback, revocation and denial for both search and original access.
+3. Enforce scope, grants and active edition and release **before the first
+   top-k in each lane**, including native full-text, vector, visual and
+   graph expansion. Use isolated eligible indexes or search the eligible
+   subset exactly. Filtering global results before reciprocal rank fusion
+   can already have lost the target. Compare both raw text lanes after an
+   edition switch with many older matches. Test rollback, revocation and
+   denial for search and original access.
 4. Traverse typed graph relationships for definitions, figures and
    tables. Verify each hop against the original wording, caption, OCR
    text or table content. Reopen every evidence link at its exact
@@ -53,10 +57,11 @@ are separate future checks.
    A visual match can only suggest a candidate.
    Never interpret a figure. Clarify ambiguity or abstain without support.
 
-Add separate `ingest` and `review-ingest` skills once the commands are
-stable. The first should reproduce the synthetic build. The second should
-independently check coverage, index isolation and cited evidence before
-acceptance. See the [skills roadmap](cloud-practices.md#skills-roadmap).
+Use [ingest](../.agents/skills/ingest/SKILL.md) to reproduce the synthetic
+build and [review-ingest](../.agents/skills/review-ingest/SKILL.md) for
+independent read-only inspection. Practice 13 binds the [source checks
+and separate gates](pr13.md#integration-checks) to measured revisions.
+The local graph double alone cannot establish native index behavior.
 
 **Private corpus.** Require separate permission for the real corpus and
 its environment before ingesting public or certified licensed originals.

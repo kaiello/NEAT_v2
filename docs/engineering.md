@@ -163,11 +163,13 @@ approval boundary.
 
 ## R70 planned dependencies
 
-[PR #13 and the later acceptance steps](build-plan.md#r70-ingest-roadmap)
-are plans. Keep PR13 proposed until integration is separately reviewed.
-Require PR12 implemented and CorrectedCloud checked, then confirm the
-actual feature-branch merge before integration. The graph cannot verify
-that merge or grant permission to use a corpus.
+[PR13Lab](pr13.md) records the measured synthetic experiment after the
+verified feature merge `ea93d72`. Its checked development gates apply to
+the named source revision. The [adoption proposal](build-plan.md#r70-ingest-roadmap)
+still requires PR12 implemented and CorrectedCloud checked. Require a
+separate independent review of the exact integrated commit and tree,
+then an owner decision. The board cannot verify the merge or grant
+permission to use a corpus.
 
 Corpus, NLQ and C9 are deferred. Each edge records a prerequisite.
 A future independent citation check needs its own truth and evidence.

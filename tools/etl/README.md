@@ -1,10 +1,10 @@
 # Page-sharded ingestion experiment
 
-**Decision pending.** This is an isolated synthetic rehearsal for R01–R04,
-R07–R12, R15, R17, R20, R22–R23 and R61–R67. It cannot accept a PDF
+**Experimental.** This is the [R70 synthetic rehearsal](../../docs/pr13.md)
+for R01–R04, R07–R12, R15, R17, R20, R22–R23 and R61–R67. It cannot accept a PDF
 path, import a corpus or grant cloud authority. A licensed original needs
 separate explicit corpus and environment approval. No production reader,
-frozen fixture, engineering manifest, verifier or deployment changes.
+frozen fixture, verifier or deployment changes.
 Keep candidate outputs private. There is no figure interpretation.
 
 ## Existing path and split
@@ -387,4 +387,8 @@ The [hybrid retrieval experiment](hybrid/README.md) consumes the small
 synthetic release after local activation. It tests ticket-isolated native
 indexes, evidence discovery, original-page verification and an optional
 visual comparison. The capacity seal has no retrieval authority. Keep the
-existing ingest and read-only review skills unchanged.
+[ingest](../../.agents/skills/ingest/SKILL.md) and
+[review](../../.agents/skills/review-ingest/SKILL.md) roles separate.
+A distinct adapter sends a verified synthetic atlas through the same
+[normalized handoff](hybrid/README.md#qualified-import-boundary).
+Neither flow enables deployment or general document import.
