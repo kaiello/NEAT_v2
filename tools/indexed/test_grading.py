@@ -99,3 +99,17 @@ class Grading(unittest.TestCase):
         outcome = grade(LOCK, self.result, indexed=True)
         self.assertFalse(outcome["typed"])
         self.assertFalse(outcome["matched"])
+
+    def test_distinct_segments_on_the_same_page(self):
+        from neat import core
+        from .check import check_identity
+        from tools.etl.hybrid.test_import import fixture, project
+
+        index, occurrences, _ = project(fixture())
+        red, blue = index["assets"][-2:]
+        p, = red["parts"]
+        row = dict(p, asset_id=red["id"], asset=red["key"], kind="figure",
+                   occurrence=occurrences[p["id"]])
+        check_identity(index["build"], row, True)
+        with self.assertRaises(ValueError):
+            check_identity(index["build"], dict(row, id=blue["parts"][0]["id"]), True)
