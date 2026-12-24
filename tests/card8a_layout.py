@@ -60,3 +60,24 @@ class Layout(unittest.TestCase):
         doc = inventory(fixture(), "garden", "v1", "manual", "one", [8])
         self.assertEqual([a["reason"] for a in doc["assets"]], ["ambiguous", "unlocated"])
         self.assertFalse(any(a["box"] for a in doc["assets"]))
+
+    def test_split_vector_needs_a_single_dominant_body_in_the_same_band(self):
+        raw = BytesIO()
+        page = Canvas(raw, pagesize=(400, 500), invariant=1)
+        for body in (True, False):
+            if body:
+                page.rect(35, 196, 330, 230, fill=1, stroke=0)
+                # A thin separate central key between the two panels and their legend.
+                page.rect(120, 187, 160, 6, fill=1, stroke=0)
+            page.rect(64, 123, 105, 60, fill=1, stroke=0)
+            page.rect(221, 123, 105, 60, fill=1, stroke=0)
+            page.drawCentredString(200, 84, "Figure M45: Diptych.")
+            page.showPage()
+        page.save()
+        doc = inventory(raw.getvalue(), "garden", "v1", "manual", "one")
+        together, separate = doc["assets"]
+        self.assertGreaterEqual(iou(together["box"], [35, 123, 365, 426]), .98)
+        placed = doc["pages"][0]["placements"][together["placement"]]
+        self.assertEqual(len(placed["members"]), 2)
+        self.assertEqual(separate["reason"], "ambiguous")
+        self.assertIsNone(separate["box"])

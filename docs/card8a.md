@@ -115,3 +115,14 @@ on these windows as development checks. Require additional independent
   exact original bytes, literal captions, labels, 0.90 minimum IoU and
   manual truth before the evaluator can approve a crop. Recheck rotated
   pages and tampered approvals. A new proposal grants no source access.
+
+### R61 · Split drawings
+
+At `ff7a1fc` one public placement remained unresolved. Treat multiple
+adjacent vector fragments as a single candidate only when a separate,
+dominant vector body supports a single visible band and every proposed
+fragment is a small subordinate vector inside that band within one
+point of stroke tolerance. Preserve the membership indices. Reject
+standalone pairs, mixed raster/vector pairs and competing large bodies.
+The caption, folio, approval, geometry and source checks still apply.
+Record this as a separate development pass with a new profile.
