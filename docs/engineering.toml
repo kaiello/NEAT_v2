@@ -111,6 +111,7 @@ Local11 = {test="Index", release="Engineering", status="pass", commit="afcb62413
 Review11 = {test="Index", release="Engineering", status="pass", commit="aaa32d2cd7ea7a3ec223e43ce1aa190a5823e575", path="docs/engineering.md#pr-11-merge"}
 Timing12 = {test="Timing", release="Cloud", status="pass", commit="5a4f5514d6a568962c35fb6e29820f15d05592e7", path="docs/cloud.md#focused-checks"}
 PDF12 = {test="Digests", release="Cloud", status="error", commit="5a4f5514d6a568962c35fb6e29820f15d05592e7", path="docs/cloud.md#focused-checks"}
+Prep12 = {test="CloudChecks", release="Cloud", status="pass", commit="011bfad5a81125ea60f9dafd522c44598a64e06b", path="docs/cloud.md#preparation-receipt"}
 CloudA = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}
 CloudB = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}
 Review12 = {test="CloudChecks", release="Cloud", status="pending", path="docs/cloud.md#acceptance"}

@@ -135,7 +135,7 @@ listed. Review11 records this bounded check and disposition. No merge to
 main or security review is implied.
 
 [R69](cloud.md) follows up on independent review feedback. The validator
-reads the reviewed merge's manifest from Git and compares all 18 completed
+reads the reviewed merge's manifest from Git and compares all 19 completed
 results and their test and component rows. It ignores fenced examples
 when resolving both headings and links. Add new IDs for new measurements.
 The [historical Linux run](card8a-paper.md#linux-replay) was on

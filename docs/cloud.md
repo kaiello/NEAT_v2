@@ -180,6 +180,17 @@ cause requires a comparison of the pre-render PDF and decoded raster
 hashes on Windows. Do not transfer proprietary fonts or substitute
 platform-specific gold.
 
+## Preparation receipt
+
+At `011bfad5a81125ea60f9dafd522c44598a64e06b`, tree
+`648ae67a457c85785b3c34f77b8700fe7549124a`, both the offline command
+and the first [prepared task command](#prepared-tasks) exited 0. The
+board matched. Controls passed 34/34 per mode and the offline subset
+passed 22/22 without skips. Setup took 74.391 seconds with new wheel
+and model directories and the pinned image already present in Docker.
+A wrong SHA and a stale cache both exited 2. This evidence covers
+preparation only. Repeat full verification on the final head.
+
 ## Acceptance
 
 Run `python3 -I -B -S tools/verify.py --offline` for the board,

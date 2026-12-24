@@ -15,7 +15,7 @@ Human review only. No actions or approvals.
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
-| review | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pending)](../docs/cloud.md#acceptance), [CloudA (pending)](../docs/cloud.md#acceptance), [CloudB (pending)](../docs/cloud.md#acceptance), [PDF12 (error)](../docs/cloud.md#focused-checks), [Review12 (pending)](../docs/cloud.md#acceptance), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
+| review | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pending)](../docs/cloud.md#acceptance), [CloudA (pending)](../docs/cloud.md#acceptance), [CloudB (pending)](../docs/cloud.md#acceptance), [PDF12 (error)](../docs/cloud.md#focused-checks), [Prep12 (pass)](../docs/cloud.md#preparation-receipt), [Review12 (pending)](../docs/cloud.md#acceptance), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
 | deferred | [C9 · Packaging and handoff](../docs/build-plan.md#roadmap) | [R01-R12](../docs/spec.md) | C8A | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
@@ -35,7 +35,7 @@ Human review only. No actions or approvals.
 
 ## Release gates
 
-- [Cloud](../docs/cloud.md#acceptance) · **blocked** · CI12, CloudA, CloudB, PDF12, Review12, Timing12
+- [Cloud](../docs/cloud.md#acceptance) · **blocked** · CI12, CloudA, CloudB, PDF12, Prep12, Review12, Timing12
 - [Engineering](../docs/engineering.md#pr-11-merge) · **checked** · Local11, Review11
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
