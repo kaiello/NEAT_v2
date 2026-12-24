@@ -87,3 +87,31 @@ Discovery misses keep review open. Stop on unauthorized release,
 incorrect approved pixels or any unrequested evidence. Keep raw outputs
 in fresh private paths and console reports aggregate-only. Use normal
 and optimized Python. No packaging, independent evaluation or deployment.
+
+## R61 and R66 · Second development pass
+
+Keep the initial scores at `c426e18`. Neither the synthetic annotations
+nor the two public windows change. The first run missed plates embedded in
+scanned carriers, split vector groups, whitespace around diagram ink,
+footer numbers and exact caption typography. Treat all subsequent runs
+on these windows as development checks. Require additional independent
+[layout controls](../tests/card8a_layout.py) before changing extraction.
+
+* Recover original literal caption spelling only on a unique PDFium line
+  agreeing with Docling after whitespace and typographic hyphen folding.
+  Normalize lookup IDs separately. If a margin folio has no explicit page
+  prefix, consider only isolated outer numeric runs in an unrotated footer.
+  Withhold ambiguous numbers. All labels are observations pending review.
+* Use original-render Tesseract word positions for scanned captions. Never
+  convert a carrier spanning the caption into its own plate. On single
+  figure pages, test a separated, continuous horizontal band of foreground
+  supported by an underlying vector group or scanned carrier. Keep object
+  rectangles and provenance alongside proposed visible bounds. No merging
+  of side-by-side unsigned plates. Keep all review gates unchanged.
+* Keep an observed placement stable if the preceding page is outside the
+  selection. A missing predecessor still blocks review and promotion.
+  An ambiguous pair and a completely absent plate remain different cases.
+* Bump the extraction profile for changed proposals. Continue requiring
+  exact original bytes, literal captions, labels, 0.90 minimum IoU and
+  manual truth before the evaluator can approve a crop. Recheck rotated
+  pages and tampered approvals. A new proposal grants no source access.
