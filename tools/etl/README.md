@@ -90,7 +90,9 @@ flowchart TD
   with the same pins completes the worker plan. Separate `review` may
   read an existing store and compare whole originals with shards. It
   must never create state, approve a digest, or repair missing bytes.
-  A rejected run reports missing or quarantined tasks without raw errors.
+  An unfinished staged run reports missing or quarantined tasks.
+  A denied active review must return immediately, without reading the
+  source or running a diagnostic that reopens it.
 * Each operator evidence ID must resolve to exactly one document, page,
   part and optional physical occurrence. Keep image-only captions and
   table rows at page scope. A candidate placement is never crop authority.
@@ -112,8 +114,20 @@ Measure both fresh processes and reused workers against fresh stores to
 separate startup costs from steady processing.
 
 Review must report the bound scope, edition, run, expected generation,
-input plan digest and E5 mode. Check active source rights before reading
-the private release for active review. Keep candidate metadata internal.
+input plan digest and E5 mode. Report the actual active `generation` after
+authorized readback, or null for a staged review. The plan's `expected`
+never changes on rollback. Check source rights and the requested run's
+active binding before loading originals. Keep candidate metadata internal.
+
+**R04 / R07 / R15 follow-up.** A completed ingest retry, including
+`--plan-only`, must validate all stored versions without writing. Return
+a blocked result for missing or inconsistent artifacts. Never regenerate
+them from the fixture. Only unfinished tasks can be retried. Before a
+switch or rollback, reconcile the outgoing head's scope, edition, build,
+generation, registry and seal with its original plan and manifest. Check
+the destination and its prior record before writing history or staging a
+graph. A rollback may have a later generation than initial activation.
+Any disagreement stops the operation without modifying release state.
 
 ## Run in an isolated checkout
 
