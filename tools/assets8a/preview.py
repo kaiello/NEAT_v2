@@ -111,13 +111,14 @@ def preview(raw: bytes, manifest: dict, pin: str, asset_id: str,
             require(sha256(data).hexdigest() == row["png_sha256"])
             mode = "page"
             if approved and asset_id in approved.ids:
-                rect = pixels(page, item["box"])
-                require(list(rect) == row["placements"][item["placement"]]["pixels"])
+                bounds = pixels(page, item["box"])
+                require(list(bounds) == row["placements"][item["placement"]]["pixels"])
                 # Crop only the exact page frame whose digest passed above.
                 with Image.open(BytesIO(data), formats=("PNG",)) as frame:
                     require(frame.mode == "RGB" and frame.size == tuple(geo["pixel_size"]))
-                    with frame.crop(rect) as region, BytesIO() as out:
-                        region.save(out, format="PNG")
-                        data = out.getvalue()
-                mode = "region"
+                    with frame.crop(bounds) as region, region.convert("L") as grey, BytesIO() as out:
+                        lo, hi = grey.getextrema()
+                        if lo < 248 and lo != hi:
+                            region.save(out, format="PNG")
+                            data, rect, mode = out.getvalue(), bounds, "region"
             return Preview(asset_id, n, mode, rect, sha256(data).hexdigest(), data)

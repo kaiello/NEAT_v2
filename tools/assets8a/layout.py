@@ -121,7 +121,7 @@ def footer(page) -> str | None:
 
 def _bands(image):
     # Row projection on original ink. Do not bridge distinct horizontal panels.
-    with image.convert("L") as grey, grey.point(lambda v: int(v < 248)) as mask:
+    with image.point(lambda v: int(v < 248)) as mask:
         rows = []
         for i, ink in enumerate(mask.getprojection()[1]):
             if ink:
@@ -174,7 +174,45 @@ def _spanning_outline(page, box: Box) -> bool:
     return False
 
 
-def competing(page, png: bytes, shapes: list[dict], options: list[int]) -> bool:
+class Support:
+    """Bound work on overlapping placements in a single original display frame."""
+
+    def __init__(self, grey: Image.Image):
+        self.grey = grey
+        self.remaining = 4 * grey.width * grey.height
+        self.ranges = {}
+
+    def extent(self, rect) -> tuple[int, int] | None:
+        key = tuple(rect)
+        if key not in self.ranges:
+            l, t, r, b = key
+            self.remaining -= (r-l)*(b-t)
+            if self.remaining < 0:
+                return None
+            with self.grey.crop(key) as body:
+                self.ranges[key] = body.getextrema()
+        return self.ranges[key]
+
+    def located(self, rect) -> bool:
+        levels = self.extent(rect)
+        if levels is None or levels[0] >= 248:
+            return False
+        lo, hi = levels
+        if hi != lo:
+            return True
+        # A solid swatch may be identifiable on the page only by its
+        # perimeter. Require contrast on all four sides. Never crop it.
+        l, t, r, b = rect
+        if l == 0 or t == 0 or r == self.grey.width or b == self.grey.height:
+            return False
+        for strip in ((l-1, t, l, b), (r, t, r+1, b), (l, t-1, r, t), (l, b, r, b+1)):
+            border = self.extent(strip)
+            if border is None or not (border[0] >= hi+8 or border[1] <= lo-8):
+                return False
+        return True
+
+
+def competing(page, support: Support, shapes: list[dict], options: list[int]) -> bool:
     """A common background cannot turn substantial separate bodies into one plate."""
     def area(box):
         return (box[2]-box[0]) * (box[3]-box[1])
@@ -190,8 +228,15 @@ def competing(page, png: bytes, shapes: list[dict], options: list[int]) -> bool:
         # Only small neighbors can still qualify under subordinate().
         if any(area(shapes[i]["pixels"]) > .25*area(group["pixels"]) for i in options):
             return True
-    parts = [b for b in group["components"] if b != group["box"]
-             and min(b[2]-b[0], b[3]-b[1]) >= 24]
+    parts = []
+    for box in group["components"]:
+        if box == group["box"] or min(box[2]-box[0], box[3]-box[1]) < 24:
+            continue
+        levels = support.extent(pixels(page, box))
+        if levels is None:
+            return True
+        if levels[0] < 248:
+            parts.append(box)
     if len(parts) < 2:
         return False
     largest = max(map(area, parts))
@@ -200,35 +245,28 @@ def competing(page, png: bytes, shapes: list[dict], options: list[int]) -> bool:
             and _spanning_outline(page, group["box"])):
         return False
     bodies = [b for b in parts if area(b) > .25*largest]
-    # Opposing edges suffice to find a separated pair in linear time.
+    # All bodies are visible before ranking or testing separation. If any
+    # pair has a gap, min(end) and max(start) have at least that gap.
     for axis in (0, 1):
         first = min(bodies, key=lambda b: b[axis+2])
         last = max(bodies, key=lambda b: b[axis])
-        if last[axis] - first[axis+2] <= 1:
-            continue
-        with Image.open(BytesIO(png)) as image, image.convert("L") as grey:
-            for box in (first, last):
-                with grey.crop(pixels(page, box)) as body:
-                    if body.getextrema()[0] >= 248:
-                        break
-            else:
-                return True
+        if last[axis] - first[axis+2] > 1:
+            return True
     return False
 
 
-def visible_band(page, png: bytes, shapes: list[dict], scan: bool) -> dict | None:
+def visible_band(page, grey: Image.Image, shapes: list[dict], scan: bool) -> dict | None:
     """Propose an ink extent only when it has a unique, dominant carrier."""
     if page.get_rotation():
         return None
-    with Image.open(BytesIO(png)) as image:
-        w, h = image.size
-        index = _carrier(shapes, "raster" if scan else "vector", w, h)
-        if index is None:
-            return None
-        x, y, right, bottom = shapes[index]["pixels"]
-        bands = [rect for rect in _bands(image)
-                 if min(rect[2], right)-max(rect[0], x) >= .8*(rect[2]-rect[0])
-                 and min(rect[3], bottom)-max(rect[1], y) >= .65*(rect[3]-rect[1])]
+    w, h = grey.size
+    index = _carrier(shapes, "raster" if scan else "vector", w, h)
+    if index is None:
+        return None
+    x, y, right, bottom = shapes[index]["pixels"]
+    bands = [rect for rect in _bands(grey)
+             if min(rect[2], right)-max(rect[0], x) >= .8*(rect[2]-rect[0])
+             and min(rect[3], bottom)-max(rect[1], y) >= .65*(rect[3]-rect[1])]
     if len(bands) != 1:
         return None
     rect, = bands

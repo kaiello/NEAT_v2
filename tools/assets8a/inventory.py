@@ -10,13 +10,14 @@ from docling_core.types.doc.base import BoundingBox, CoordOrigin, Size
 from docling_core.types.doc.document import ProvenanceItem
 from docling_core.types.doc.labels import DocItemLabel
 from docling_parse.pdf_parser import DoclingPdfParser
+from PIL import Image
 import pypdfium2 as pdfium
 
 from neat import core
 from neat.core import require
 from .contract import PROFILE, SCHEMA, fold, identity, parse, predecessor
 from .geometry import Box, display_box, envelope, geometry, inside, observation_pixels, render
-from .layout import competing, footer, ocr_lines, subordinate, visible_band
+from .layout import Support, competing, footer, ocr_lines, subordinate, visible_band
 
 
 LABEL = re.compile(r"Page ([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)", re.I)
@@ -131,23 +132,23 @@ def _folio(page, lines: list[dict]) -> str | None:
     return footer(page)
 
 
-def _resolve_bands(page, png, shapes, candidates, method):
+def _resolve_bands(page, support, shapes, candidates, method):
     # A shared carrier cannot resolve two competing bodies. Only a single
     # caption may claim a distinct continuous foreground band.
     conflicts = {}
     for item in candidates:
         item["competing"] = False
-        if item["kind"] != "figure" or item["caption_box"] is None:
+        if item["caption_box"] is None:
             continue
         options = item["options"]
-        if len(candidates) != 1:
+        if len(candidates) != 1 or item["kind"] == "table":
             if len(options) == 1:
                 i, = options
                 if i not in conflicts:
-                    conflicts[i] = competing(page, png, shapes, options)
+                    conflicts[i] = competing(page, support, shapes, options)
                 item["competing"] = conflicts[i]
             continue
-        band = visible_band(page, png, shapes, method == "ocr")
+        band = visible_band(page, support.grey, shapes, method == "ocr")
         adjacent = band and _adjacent(page, {"box": item["caption_box"]}, [band])
         if not options and adjacent and method == "native":
             # A short centered caption may sit between subordinate neighbors.
@@ -157,7 +158,7 @@ def _resolve_bands(page, png, shapes, candidates, method):
                       and min(s["pixels"][2]-s["pixels"][0], s["pixels"][3]-s["pixels"][1]) >= 48]
             if len(nearby) > 1:
                 options = nearby
-        item["competing"] = competing(page, png, shapes, options)
+        item["competing"] = competing(page, support, shapes, options)
         if not band or item["competing"]:
             continue
         contained = inside(band["box"], shapes[band["carrier"]]["box"])
@@ -195,7 +196,14 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
         candidates.append(dict(page=number, label=folio, kind=kind, name=name, caption=text,
                                caption_ref=ref.self_ref, caption_box=line["box"], continued=continued,
                                occurrence=len(candidates), geometry=geo, options=options))
-    _resolve_bands(page, png, shapes, candidates, method)
+    with Image.open(BytesIO(png), formats=("PNG",)) as image, image.convert("L") as grey:
+        support = Support(grey)
+        _resolve_bands(page, support, shapes, candidates, method)
+        for item in candidates:
+            options = item["options"]
+            if len(options) == 1 and not item["competing"]:
+                if not support.located(shapes[options[0]]["pixels"]):
+                    item["options"] = []
     for item in candidates:
         options = item.pop("options")
         conflict = item.pop("competing")

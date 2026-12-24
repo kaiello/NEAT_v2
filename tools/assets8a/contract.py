@@ -4,12 +4,13 @@ import re
 from neat import core
 
 SCHEMA = "assets8a/v1"
-PROFILE = "docling47-pdfium430-en240-v4"
+PROFILE = "docling47-pdfium430-en240-v5"
 STABLE = "page occurrence label kind name caption caption_box continued geometry box"
 _DASHES = str.maketrans("‐‑–—", "----")
-_HEADER = re.compile(r"(Figure|Fig\.|Table) ([a-z]*[0-9]+(?:[.-][0-9]+)*[a-z]?)", re.I | re.ASCII)
-_MARKER = re.compile(r"(?:\(\s*continued\.?\s*\)|continued\b)", re.I)
-_SEPARATOR = re.compile(r"\s*[:.\u2013\u2014-]\s*|\s+")
+_HEADER = re.compile(r"(Figure|Fig\.|Table) ([a-z]*[0-9]+(?:[.-][0-9]+)*[a-z]?"
+                     r"(?:-[a-z])?(?:\([a-z]\))?)", re.I | re.ASCII)
+_MARKER = re.compile(r"(?: ?\(\s*continued\.?\s*\)|(?: -)? continued(?=$|[.:]))", re.I)
+_TITLE = re.compile(r"(?::.*|\.(?: .+)?|(?: -)? \w.*)")
 
 
 def fold(text: str) -> str:
@@ -18,23 +19,19 @@ def fold(text: str) -> str:
 
 
 def parse(text: str) -> tuple[str, str, bool] | None:
-    # Match the entire identifier independently. A missing title must never
-    # force a numeric suffix or continuation marker into the title.
+    # Consume a maximal ID once. Never retry a shorter parent to fit a
+    # qualifier into the title. A colon starts the literal title.
     line = fold(text)
     header = _HEADER.match(line)
     if not header:
         return None
     kind = "table" if header[1].lower() == "table" else "figure"
     rest = line[header.end():]
-    separator = _SEPARATOR.match(rest)
-    if rest and not separator and not rest.startswith("("):
-        return None
-    tail = rest[separator.end():] if separator else rest
-    marker = _MARKER.match(tail)
+    marker = _MARKER.match(rest)
     if marker:
-        tail = tail[marker.end():]
-        if tail and not _SEPARATOR.match(tail):
-            return None
+        rest = rest[marker.end():]
+    if rest and not _TITLE.fullmatch(rest):
+        return None
     return kind, header[2], marker is not None
 
 
