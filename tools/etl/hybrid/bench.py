@@ -3,7 +3,7 @@ from hashlib import sha256
 
 from neat import core, evidence, query
 from neat.core import require
-from tools.etl import embeddings, pipeline as etl
+from tools.etl import embeddings, pipeline as etl, view
 from tools.assets8a import portable
 from .native import Native, check
 
@@ -18,7 +18,9 @@ def stage(rt, run: str, encoder=None) -> Native:
     head = current("reader")
     _, root = etl._build(rt.store, run, None)
     require(root["build"] == head["build"] and etl._open(rt.store, root["plan"])["e5"] == embeddings.profile())
-    return _engine(rt, root, head, current, encoder)
+    engine = _engine(rt, root, head, current, encoder)
+    engine.read_only = True
+    return engine
 
 
 def prepare(rt, run: str, root: dict, head: dict, old: dict | None, encoder=None) -> None:
@@ -35,7 +37,7 @@ def prepare(rt, run: str, root: dict, head: dict, old: dict | None, encoder=None
 
 def _engine(rt, root: dict, head: dict, current, encoder) -> Native:
     index, originals = query.snapshot(rt, head)
-    entries = core.decode(rt.store.get(root["entries"]))
+    entries = view.project(head, index, core.decode(rt.store.get(root["entries"]))).entries
     by_line = {}
     for ref in root["shards"]:
         shard = portable._json(rt.store, ref, portable.PAGE_LIMIT)
@@ -50,7 +52,11 @@ def _engine(rt, root: dict, head: dict, current, encoder) -> Native:
             require(row["sha256"] == sha256(p["quote"].encode()).hexdigest())
             vectors[p["id"]] = row["vector"]
     occurrences = {eid: entry["occurrence"] for eid, entry in entries.items()}
-    return Native(rt.graph, current, head, index, vectors, occurrences, encoder=encoder, originals=originals)
+    engine = Native(rt.graph, current, head, index, vectors, occurrences, encoder=encoder, originals=originals)
+    for row in engine.rows.values():
+        entry = entries[row["evidence"]]
+        row.update({key: entry[key] for key in ("role", "header", "origin") if entry[key] is not None})
+    return engine
 
 
 def retrieve(rt, native: Native, who: str, question: str, *, edition: str, generation: int) -> dict:

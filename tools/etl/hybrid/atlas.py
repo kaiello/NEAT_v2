@@ -120,6 +120,7 @@ def stage(store: Objects, graph: NeoGraph, seal: portable.Ref) -> tuple[native.N
     engine.build()
     require(staging("reader") == head)
     require(store.cas(HEAD, 0, head) and current(store, "reader") == head)
+    engine.read_only = True
     engine.current = lambda who: current(store, who)
     return engine, index
 

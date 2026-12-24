@@ -126,6 +126,7 @@ class Native:
                  operator="reader", edges=()):
         self.current, self.head, self.driver = current, deepcopy(head), backend.driver
         self.operator, self.edges = operator, list(edges)
+        self.read_only = False
         self.profile = embeddings.profile()
         self.clip = (visual.MODEL, visual.REVISION)
         check(head, current(operator), operator)
@@ -206,6 +207,8 @@ class Native:
             require(sorted(map(core.canonical, edges)) == sorted(map(core.canonical, self.edges)))
 
     def build(self) -> dict:
+        if self.read_only:
+            return self.verify()
         check(self.head, self.current(self.operator), self.operator)
         with self.driver.session() as session:
             version = session.run("CALL dbms.components() YIELD versions, edition RETURN versions[0], edition")
