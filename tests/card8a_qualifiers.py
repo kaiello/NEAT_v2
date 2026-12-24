@@ -1,11 +1,14 @@
 """R61/R62/R67. Bind continuation edges to complete printed identifiers."""
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+
+from reportlab.pdfgen.canvas import Canvas
 
 from neat.core import canonical
 from tests.card8a_occurrences import edges, observe, pin, sheets
@@ -59,6 +62,28 @@ class Qualifiers(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     review(doc, pin(doc), [b["id"]])
                 self.assertEqual(preview(raw, doc, pin(doc), b["id"]).mode, "page")
+
+    def test_qualified_pair_with_detail_reopens_a_region(self):
+        stream = BytesIO()
+        pdf = Canvas(stream, pagesize=(500, 500), invariant=1)
+        for caption in ("Figure B23(J)", "Figure B23(J) (continued): Detail."):
+            pdf.rect(100, 110, 220, 100)
+            pdf.line(100, 110, 320, 210)
+            pdf.drawString(100, 85, caption)
+            pdf.showPage()
+        pdf.save()
+        raw = stream.getvalue()
+        doc = observe(raw)
+        a, b = doc["assets"]
+        self.assertEqual(edges(doc), [(b["id"], a["id"])])
+        approved = review(doc, pin(doc), [b["id"]])
+        self.assertEqual(preview(raw, doc, pin(doc), b["id"], approved).mode, "region")
+
+    def test_ambiguous_marker_is_never_an_ordinary_parent(self):
+        for tail in (" continued — Main view.", " - continued, Main view.", " continued, Main view.",
+                     " - A (continued)", " continued (continued)", ": (continued)"):
+            with self.subTest(tail=tail):
+                self.assertIsNone(parse("Figure B23"+tail))
 
     def test_title_and_marker_punctuation(self):
         _, doc, a, b = self.pair("Figure B23", "Figure B23: Continued operation under load.")
