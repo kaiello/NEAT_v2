@@ -371,7 +371,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
         entry = catalog.project(checked, OWNER, lambda scope: scope == SCOPE)
         require(entry)
         packages[name] = dict(source=source, pointer=pointer, catalog=entry)
-        pages[name] = [dict(method=p["method"], lines=_lines(p)) for p in checked["pages"]]
+        pages[name] = registry.reader_pages(checked)
         physical[name] = checked["assets"]
         ocr += sum(p["method"] == "ocr" for p in checked["pages"])
         boxes += sum(a["status"] == "candidate" for a in checked["assets"])

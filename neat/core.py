@@ -2,6 +2,8 @@
 from hashlib import sha256
 import json
 import re
+from sys import float_info
+from typing import TypedDict
 
 from .store import validate_ref
 
@@ -87,10 +89,34 @@ def _originals(store, doc):
     return {name: store.get(item["source"]) for name, item in doc["documents"].items()}
 
 
-def _check_pages(pages, labels):
+class Footer(TypedDict):
+    """Inventory evidence for an isolated printed folio in a schema 2 bundle."""
+    line: int
+    box: list[float]
+    visible: list[float]
+    rotation: int
+
+
+def _check_footer(footer: Footer, lines: list[str], label: str) -> None:
+    shape(footer, "line box visible rotation")
+    require(type(footer["rotation"]) is int and footer["rotation"] == 0)
+    require(matches(r"[0-9]{1,5}", label) and lines.count(label) == 1)
+    require(type(footer["line"]) is int and footer["line"] == lines.index(label) + 1)
+    for rect in (footer["box"], footer["visible"]):
+        require(type(rect) is list and len(rect) == 4
+                and all(type(v) in (int, float) and abs(v) <= float_info.max for v in rect))
+    x, y, right, top = footer["box"]
+    l, b, r, t = footer["visible"]
+    require(0 < r-l < 2401 and 0 < t-b < 2401)
+    require(l <= x < right <= r and b <= y < top <= b + .10*(t-b))
+    require(right < l + .2*(r-l) or x > r - .2*(r-l))
+
+
+def _check_pages(pages, labels, *, footers=False):
     require(isinstance(pages, list) and len(pages) == len(labels))
     for page, label in zip(pages, labels):
-        shape(page, "method lines")
+        has_footer = footers and isinstance(page, dict) and "footer" in page
+        shape(page, "method lines footer" if has_footer else "method lines")
         lines = page["lines"]
         require(page["method"] in ("native", "ocr") and isinstance(lines, list) and lines)
         require(all(isinstance(s, str) and s.strip() and s.isprintable() for s in lines))
@@ -98,8 +124,12 @@ def _check_pages(pages, labels):
         require(label is None or (matches(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", label)
                                   and len(label) <= 32 and labels.count(label) == 1))
         markers = [s for s in lines if re.match(r"(?i)page\b", s)]
-        require(markers == ([] if label is None else ["Page " + label]))
-        require(len(lines) > len(markers))
+        if has_footer:
+            require(page["method"] == "native" and not markers and len(lines) > 1)
+            _check_footer(page["footer"], lines, label)
+        else:
+            require(markers == ([] if label is None else ["Page " + label]))
+            require(len(lines) > len(markers))
 
 
 def _support(part, pages, labels, aid, document=None):
@@ -110,6 +140,7 @@ def _support(part, pages, labels, aid, document=None):
     require(isinstance(quote, str) and len(quote) <= 1024 and lines.count(quote) == 1)
     require(not re.match(r"(?i)page\b", quote))
     line = lines.index(quote)
+    require("footer" not in pages[i] or pages[i]["footer"]["line"] != line + 1)
     start = sum(len(s) + 1 for s in lines[:line])
     loc = dict(index=i, page=i + 1, label=labels[i], method=pages[i]["method"],
                line=line + 1, start=start, end=start + len(quote), quote=quote,
@@ -198,7 +229,7 @@ def project(doc, pages, ref, scope):
         assets = []
         for name in sorted(documents):
             item = documents[name]
-            _check_pages(pages[name], item["labels"])
+            _check_pages(pages[name], item["labels"], footers=True)
             assets.extend(_asset(a, build, pages[name], item["labels"], name) for a in item["assets"])
 
     # Validate links only after assembling the entire pinned edition.
