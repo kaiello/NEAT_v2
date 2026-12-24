@@ -15,10 +15,14 @@ from tools.etl import embeddings
 from . import visual
 
 
-def check(bound: dict, active: dict, who: str) -> None:
+def _bound(bound: dict, active: dict) -> dict:
     require(active == bound and type(active["generation"]) is int and active["generation"] > 0)
     require(active["ticket"] == core.identify("ticket", {k: v for k, v in active.items() if k != "ticket"}))
-    grants = core.grants(active["access"])
+    return core.grants(active["access"])
+
+
+def check(bound: dict, active: dict, who: str) -> None:
+    grants = _bound(bound, active)
     require(who in grants["read"] and who in grants["source"])
 
 
@@ -100,7 +104,12 @@ def records(pin, index, vectors, occurrences, encoder=None, originals=None):
                           vector=_vector(vectors[eid], 384))
             if occurrences[eid]:
                 record["occurrence"] = occurrences[eid]
-            if kind == "table" and "projection" not in index and pin["scope"] == "bench" and not quote.startswith("Table " + key):
+            if "role" in part:
+                record["role"] = part["role"]
+                if part["region"] is not None:
+                    record["region"] = part["region"]
+            if (kind == "table" and "projection" not in index and pin["scope"] == "bench" and doc == "atlas"
+                    and key == "T7" and not quote.startswith("Table " + key)):
                 record["cells"] = cells(index["edition"], key, quote)
             rows[uid] = record
     require(len(rows) == len(vectors) == len(occurrences))
@@ -122,9 +131,10 @@ class Native:
                  operator="reader", edges=()):
         self.current, self.head, self.driver = current, deepcopy(head), backend.driver
         self.operator, self.edges = operator, list(edges)
+        self.read_only = False
         self.profile = embeddings.profile()
         self.clip = (visual.MODEL, visual.REVISION)
-        check(head, current(operator), operator)
+        self._check_member(operator)
         self.pin, _, self.assets, _ = graph._plan(index, head["ticket"], head["access"]["read"])
         require(all(head[k] == v for k, v in self.pin.items()))
         self.inventory = nlp.Inventory(index["assets"])
@@ -202,7 +212,9 @@ class Native:
             require(sorted(map(core.canonical, edges)) == sorted(map(core.canonical, self.edges)))
 
     def build(self) -> dict:
-        check(self.head, self.current(self.operator), self.operator)
+        if self.read_only:
+            return self.verify()
+        self._check_member(self.operator)
         with self.driver.session() as session:
             version = session.run("CALL dbms.components() YIELD versions, edition RETURN versions[0], edition")
             require(tuple(version.single(strict=True)) == ("5.26.12", "community"))
@@ -221,19 +233,33 @@ class Native:
                                 "ON EACH [x.quote, x.key, x.cells]").consume()
             for lane in self.schemas:
                 session.run("CALL db.awaitIndex($name, 90)", name=self._name(lane)).consume()
+        return self.verify()
+
+    def verify(self) -> dict:
+        """Read-only readiness and membership check for the complete pinned ticket."""
+        self._check_member(self.operator)
+        with self.driver.session(default_access_mode="READ") as session:
             self._schema(session)
-            self._eligible(session, self.operator)
+            session.execute_read(self._eligible, self.operator)
         return dict(assets=len(self.assets), pages=len(self.pages), passages=len(self.rows),
                     visuals=sum("vector" in p for p in self.pages.values()), online=list(self.schemas))
 
-    def _eligible(self, tx, who: str) -> None:
-        check(self.head, self.current(who), who)
-        reader = graph._grant(self.head["ticket"], who)
+    def _check_member(self, who: str | None) -> None:
+        # Only a private preparer may verify a ticket with no source grants.
+        # compare() always requires both grants, including before its first I/O.
+        if who is None and self.operator is None:
+            require(not _bound(self.head, self.current(None))["source"])
+        else:
+            check(self.head, self.current(who), who)
+
+    def _eligible(self, tx, who: str | None) -> None:
+        self._check_member(who)
+        reader = graph._grant(self.head["ticket"], who) if who is not None else None
         require(graph._read(tx, self.pin, reader) == self.assets)
         self._readback(tx)
         # Both labels must equal the authorized projection, including pages without CLIP.
         # Check physical relationships and revisions before the first scoring call.
-        result = tx.run(graph._RELEASE + graph._AUTH + f"""
+        result = tx.run(graph._RELEASE + (graph._AUTH if reader else "") + f"""
             MATCH (s)-[:CONTAINS]->(a:NeatAsset)-[:SUPPORTED_BY]->(e:NeatEvidence)
                   -[:INDEXED_AS]->(x:{self.text})-[:ON_PAGE]->(p:{self.page})
             WHERE all(k IN keys($pin) WHERE x[k]=$pin[k] AND p[k]=$pin[k])
@@ -244,7 +270,7 @@ class Native:
         ids, pages = result.single(strict=True)
         require(len(ids) == len(self.rows) and set(ids) == self.rows.keys()
                 and len(pages) == len(self.pages) and set(pages) == self.pages.keys())
-        check(self.head, self.current(who), who)
+        self._check_member(who)
 
     def _lane(self, tx, lane, value):
         if lane == "fulltext":

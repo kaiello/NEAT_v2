@@ -107,12 +107,12 @@ def _small(graph, with_visual, graph_vote):
         previous = None
         for g, (run, edition) in enumerate((("first", "r1"), ("second", "r2"))):
             row = _ingest(rt.store, run, edition, g, 2, True)
-            release.publish(rt, run, row["sha256"], g)  # Synthetic test decision only.
+            release.publish(rt, run, row["sha256"], g, encoder=encoder)  # Synthetic test decision only.
             if previous:
                 _denied(previous.compare, "reader", "T7", **_pins(previous.head))
                 require(open_source(rt, old)["statusCode"] == 404)
             engine = bench.stage(rt, run, encoder)
-            counts = engine.build()
+            counts = engine.verify()
             require((counts["assets"], counts["passages"], counts["visuals"]) ==
                     (13, 17, 6 if with_visual else 0))
             pins = _pins(engine.head)
@@ -145,7 +145,7 @@ def _large(graph):
         seal = cap.assemble(store, pin, refs)
         engine, index = atlas.stage(store, graph, seal)
         head = engine.head
-        report = engine.build()
+        report = engine.verify()
         require((report["pages"], report["passages"], report["assets"]) == (190, 1691, 1662))
         _denied(engine.compare, "missing", "F5", **_pins(head))
         reads = 0

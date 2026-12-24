@@ -5,6 +5,23 @@ from neat import core
 from tools.assets8a import portable
 
 
+def reader_pages(checked: dict) -> list[dict]:
+    """Carry the inventory's native folio observation without changing any line."""
+    pages = []
+    for page in checked["pages"]:
+        lines = [row["text"] for row in page["lines"]]
+        item = dict(method=page["method"], lines=lines)
+        label = page["label"]
+        if label is not None and "Page " + label not in lines:
+            core.require(lines.count(label) == 1)
+            i = lines.index(label)
+            geo = page["geometry"]
+            item["footer"] = core.Footer(line=i+1, box=page["lines"][i]["box"],
+                                         visible=geo["visible"], rotation=geo["rotation"])
+        pages.append(item)
+    return pages
+
+
 def _append_page(doc: dict, part: dict, counts: dict[str, int]) -> None:
     from tools.assets8a.inventory import _append
 
