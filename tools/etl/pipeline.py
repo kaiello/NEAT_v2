@@ -72,10 +72,6 @@ def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, wri
     require(type(expected) is int and 0 <= expected < 2**63-1)
     meta = dict(schema=SCHEMA, profile=contract.PROFILE, scope=SCOPE, edition=edition, run=run,
                 expected=expected, e5=embeddings.profile() if e5 else None)
-    # The fixture imports Docling. Review and publish recover E5 from
-    # the stored plan even though their CLI has no model flag.
-    if e5:
-        embeddings.runtime()
     docs, pages = {}, []
     for name, (raw, labels, assets) in sorted(_fixture(edition).items()):
         key = f"sources/{SCOPE}/{edition}/{name}.pdf"
@@ -106,6 +102,8 @@ def plan(store: Objects, run: str, edition: str, expected: int, e5: bool = False
     prior = store.read("PLAN#" + run)
     if prior is None:
         require(store.read("SEAL#" + run) is None)
+        if e5 is True:
+            embeddings.runtime()  # Prepare before the fixture imports Docling.
     ref = _pin(store, run, edition, expected, e5, write=prior is None)
     if prior is None:
         store.checkpoint("PLAN#" + run, ref)
@@ -124,12 +122,16 @@ def _open(store: Objects, ref: Ref) -> dict:
     return info
 
 
-def planned(store: Objects, run: str) -> Ref:
+def planned(store: Objects, run: str, *, replay: bool = False) -> Ref:
     require(core.matches(core.SLUG, run))
     state = store.read("PLAN#" + run)
     require(state)
     ref = state["ref"]
     info = _open(store, ref)
+    # Only replay encodes stored passages. A predecessor check validates
+    # the sealed vectors and suggestions without loading the old runtime.
+    if replay and info["e5"] is not None:
+        embeddings.runtime()
     require(ref == _pin(store, run, info["edition"], info["expected"], info["e5"] is not None, write=False))
     return ref
 
@@ -325,7 +327,7 @@ def _collect(store: Objects, pin: Ref, doc: dict, e5: bool, replay: bool) -> tup
 
 def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: bool = False) -> tuple[Ref, dict]:
     """On review reopen every version without writing objects, state or graph."""
-    pin = planned(store, run)
+    pin = planned(store, run, replay=replay)
     info = _open(store, pin)
     doc = core._manifest(store, SCOPE, info["manifest"])
     build = core._header(doc, info["manifest"], SCOPE)

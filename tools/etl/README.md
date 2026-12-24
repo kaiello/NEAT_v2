@@ -141,10 +141,19 @@ root. Enable `--e5` only with `requirements-rank.txt` and the approved
 offline `NEAT_MODEL_DIR` pair from `neat.rank.FILES`. It is required for
 both E5 review and publication. Never download a replacement on failure.
 For the [Windows checks](../../docs/pr13.md#native-replay) start a fresh
-process per command. On E5 plans the coordinator and mixed page workers
-import ONNX Runtime before Docling. They load the verified session when
-encoding. Reuse a worker pool only within the same plan mode. Disabled
-plans require neither ONNX Runtime nor model files.
+process per command. E5 plan creation, mixed page workers and enabled
+review or publication replay prepare ONNX Runtime before Docling.
+They load the verified session when encoding. Reuse a worker pool only
+within the same plan mode. Disabled plans require neither ONNX Runtime
+nor model files.
+
+R70 requires a transition from E5-enabled r1 to disabled r2 without
+loading the outgoing encoder. Validate the predecessor's sealed plan,
+stored vectors, profiles, exact supports, entries and digest before
+recording it for rollback. Keep the old seal intact, retire old links
+and reopen all 17 current supports. A full E5 review or rollback still
+requires the pinned model.
+
 The application writes only generated fixtures and private state under
 ignored `out/parallel-ingest`, or a temporary directory for benchmarks,
 tests and smoke checks. Never share the database with a live reader.
@@ -205,7 +214,12 @@ cross-document redirect and revocation. The other commands use the
 persistent local graph double where a graph is needed. The double
 supplies rows to the existing graph planner and traversal. It cannot
 validate Cypher. Without the offline model omit the E5 commands and
-unset `NEAT_RANK_TEST`. Record both skips. E5 scores do not authorize
+unset `NEAT_RANK_TEST`. Record three skips in the four standalone test
+modules above, covering E5 passage replay, page shards and CLI review.
+The [current focused inventory](../../docs/pr13.md#native-replay)
+has 61 checks including `tools.etl.test_runtime`. The
+[52-check receipt](../../docs/pr13.md#integration-checks)
+remains bound to its original revision. E5 scores do not authorize
 evidence and the ordinary reader does not consume these vectors.
 
 Benchmark trials use identical inputs and run identity with a fresh store

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from . import __main__ as cli, check, embeddings, pipeline
 from .hybrid import __main__ as hybrid
@@ -39,11 +39,21 @@ class RuntimeOrder(unittest.TestCase):
                 order.append("fixture")
                 raise ValueError("stop before PDF")
 
+            store = Mock()
+            info = dict(edition="r1", expected=0, e5=embeddings.profile() if enabled else None)
             with (patch.object(embeddings, "runtime", side_effect=lambda: order.append("onnx")),
                   patch.object(pipeline, "_fixture", side_effect=fixture),
-                  self.assertRaisesRegex(ValueError, "stop before PDF")):
-                pipeline._pin(None, "first", "r1", 0, enabled, write=False)
-            self.assertEqual(order, ["onnx", "fixture"] if enabled else ["fixture"])
+                  patch.object(pipeline, "_open", return_value=info)):
+                store.read.return_value = None
+                with self.assertRaisesRegex(ValueError, "stop before PDF"):
+                    pipeline.plan(store, "first", "r1", 0, enabled)
+                self.assertEqual(order, ["onnx", "fixture"] if enabled else ["fixture"])
+                store.read.return_value = dict(ref={})
+                for replay in (False, True):
+                    order.clear()
+                    with self.assertRaisesRegex(ValueError, "stop before PDF"):
+                        pipeline.planned(store, "first", replay=replay)
+                    self.assertEqual(order, ["onnx", "fixture"] if enabled and replay else ["fixture"])
 
     def test_worker_imports_runtime_before_inventory_only_on_e5_plan(self):
         # Stop at the import boundary. No PDF, model, or graph is needed.

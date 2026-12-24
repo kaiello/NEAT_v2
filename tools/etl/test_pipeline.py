@@ -217,9 +217,25 @@ class Slice(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "local pinned E5 required")
     def test_e5_shards(self):
-        self.build(e5=True)
+        first = self.build(e5=True)
         report = release.review(self.rt, "first")
         self.assertEqual(report["shards"], 30)
         self.assertGreater(report["vectors"], 10)
         self.assertGreater(report["neighbors"], 0)
         self.assertLessEqual(report["neighbors"], report["evidence"])
+
+        release.publish(self.rt, "first", first["sha256"], 0)
+        old = ask(self.rt, "F21A")["evidence"][0]["link"]
+        with (patch.object(etl.embeddings, "runtime", side_effect=AssertionError("unexpected ONNX")),
+              patch.object(etl.embeddings, "_load", side_effect=AssertionError("unexpected model"))):
+            second = self.build("next", "r2", 1)
+            with patch.object(etl.embeddings, "validate", wraps=etl.embeddings.validate) as validate:
+                release.publish(self.rt, "next", second["sha256"], 1)
+                self.assertEqual(validate.call_count, report["pages"])
+            self.assertEqual(self.store.read("PRIOR#" + report["build"]), dict(generation=1, ref=first))
+            self.assertEqual(etl.sealed(self.store, "first"), first)
+            self.assertEqual(open_source(self.rt, old)["statusCode"], 404)
+            active = release.review(self.rt, "next", active=True)
+            self.assertEqual(active["sha256"], second["sha256"])
+            self.assertEqual((active["generation"], active["edition"]), (2, "r2"))
+            self.assertEqual((active["e5"], active["vectors"], active["reopened"]), (False, 0, 17))
