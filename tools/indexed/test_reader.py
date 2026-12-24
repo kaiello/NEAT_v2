@@ -83,3 +83,36 @@ class Handler(unittest.TestCase):
         path.append(dict(id=extra["id"], via="REDIRECT", evidence=[p["id"] for p in extra["parts"]]))
         self.adapter.path.return_value = ("redirect", keys + ["third"], path)
         self.assertEqual(ask(self.rt, blue["key"]), dict(status="abstained"))
+
+
+class Ranking(unittest.TestCase):
+    def test_only_active_text_lanes_before_voting(self):
+        from unittest.mock import MagicMock, patch
+        from tools.etl.hybrid import native
+
+        index, occ, edges = project(fixture())
+        active = dict(scope="test", edition="r1", generation=1, build=index["build"],
+                      access=dict(read=["reader"], source=["reader"]))
+        active["ticket"] = core.identify("ticket", active)
+        engine = native.Native(MagicMock(), lambda _: deepcopy(active), active, index,
+                               {key: [1.] + [0.]*383 for key in occ}, occ, edges=edges)
+        session = engine.driver.session.return_value.__enter__.return_value
+        session.execute_read.side_effect = lambda f, *args: f(None, *args)
+        order = []
+
+        def lane(tx, name, value):
+            order.append(name)
+            return {"A2": .9} if name == "vector" else {"detent": 1.}
+
+        with (patch.object(engine, "_schema"), patch.object(engine, "_lane", lane),
+              patch.object(engine, "_eligible", side_effect=lambda tx, who: order.append("grant")),
+              patch.object(native.embeddings, "query_vector", return_value=[]),
+              patch.object(native.intent, "fuse", side_effect=AssertionError("unexpected baseline"))):
+            keys = engine.nominate("reader", "A1", edition="r1", generation=1)
+            self.assertEqual(keys[0], "A1")
+            self.assertEqual(set(keys), {"detent", "A1", "A2"})
+            self.assertEqual(order, ["grant", "fulltext", "vector"])
+            active["generation"] = 2
+            with self.assertRaises(ValueError):
+                engine.nominate("reader", "A1", edition="r1", generation=1)
+            self.assertEqual(len(order), 3)
