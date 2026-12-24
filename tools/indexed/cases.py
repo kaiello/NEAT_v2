@@ -1,7 +1,7 @@
 """R71. Public development gold. No imports from the parser, index or selector."""
 from tests.bench_cases import TRUTH
 
-from .grading import Case, Line
+from .grading import Case, Line, Release
 
 
 def _bench(key, kind):
@@ -9,9 +9,9 @@ def _bench(key, kind):
     return tuple(Line(key, kind, *row, method) for row in TRUTH[key])
 
 
-def _one(question, lines, context=()):
+def _one(question, lines, context=(), *, status="sources"):
     key = lines[0].asset
-    return Case(question, "support", (key,), ((key,),), lines, context)
+    return Case(question, "support", (key,), ((key,),), lines, context, status=status)
 
 
 def _no(*questions):
@@ -28,10 +28,10 @@ LAMP = _bench("purge lamp", "definition") + _bench("ready light", "definition")
 PAIR = ("F21A", "F21B")
 
 BENCH = (
-    _one("F21A", CLOSED),
+    _one("F21A", CLOSED, status="verified"),
     _one("Open table T7", KIT),
     Case("What is purge lamp?", "support", ("purge lamp",),
-         (("purge lamp", "ready light"),), LAMP),
+         (("purge lamp", "ready light"),), LAMP, status="verified"),
     Case("Show the outlet filter and the inlet filter", "support",
          ("outlet filter", "inlet filter"), (("outlet filter",), ("inlet filter",)), OUTLET + INLET),
     _one("Could you locate the shut latch drawing?", CLOSED[:1], CLOSED[1:]),
@@ -59,7 +59,7 @@ RED = Line("A1", "figure", "book", 1, "P-1", 4, "Figure A1: Red.")
 BLUE = Line("A2", "figure", "book", 1, "P-1", 5, "Figure A2: Blue.")
 NOTE = Line("beacon note", "text", "book", 27, "P-27", 2, "The amber lamp stays on before startup.")
 QUALIFIED = (
-    _one("Show A2", (BLUE,)),
+    _one("Show A2", (BLUE,), status="verified"),
     _one("Find the red figure", (RED,)),
     Case("Where does detent point?", "support", ("detent",), (("detent", "A1"),), (DETENT, RED)),
     Case("switch", "ambiguous", ("A1", "A2")),
@@ -128,3 +128,45 @@ BOOK_REVIEW = (
          "Show the captions of beacon note", "Show the continuation of A2",
          "Open figure A1 and table A2"),
 )
+
+
+# Reviewed public originals and printed occurrences, pinned separately from
+# the Search response. Only header captions have an occurrence in a table.
+_PDFS = {
+    "guide": "a666dcf241500840f91ebcae8f348bc1c6523fb0f26dd2d71760fc8273ce4ff0",
+    "atlas": "5c964b6adeccddf241ed2fa5b9aaaaf177f57c76e610206179191e5e90d1c072",
+    "plates": "9f5a187dbe218471169b99f7aed77031db7c6ca80a7c674b22dc08973b07f312",
+}
+BUNDLE = Release(
+    "bench", "r1", 1, "8c483533de485fe810bc1967072fc4dd9cd2216431cd72d76d00546a9468eb3e",
+    {doc: (digest, digest) for doc, digest in _PDFS.items()},
+    {CLOSED[0]: "ddd7e39785d288e40df3c03668e6a246cf94fe3e589e2cbe85c18c57c68b5681",
+     CLOSED[1]: "17673127df7ca4b54a67109084168a6e9ec8419e9eff96d37e928150c19651ed",
+     OPEN[0]: "4c014212661d7bf948f06f500b2036c5eef7fa2135b70a6da65951448216543a",
+     KIT[0]: "bee55c8a33c00ece564f58c7cdb4612cd8c465361ea7bf9bb2a98f9bae2e6c42",
+     TILE[0]: "efc0493c61b002d53cb57d63d19fa0f76ff53ad1acb2140af3dd32804bd66a42",
+     TILE[1]: "b83025cb5fad661c79c3e6654861b2189ece2171094b881536c24cc129fc0226"},
+    {KIT[1]: ("Lens caps", "2"), KIT[2]: ("Foam pads", "3")})
+BOOK = Release(
+    "test", "r1", 1, "a5fca9c3d38b59a96076f6bb35bfde5d420390a8bf2c97eb153b3f824a828238",
+    {"book": ("v1", "94d24f46f9b65ae8aa5b221be6012f83ca4b09ba41794ffcf212d5a3f23a2869")},
+    {RED: "aea016dd0da81672d8a191424499297e0a5d5744f6205c521905e614529d9b20",
+     BLUE: "65654f3c89b53874c353156f4543a7215399abea5120cd8162131b2ad1441fa4"}, {}, True)
+_EDGES = {("purge lamp", "ready light"): "SEE_ALSO",
+          ("latch service", "F21A"): "REFERENCES",
+          ("detent", "A1"): "REDIRECT"}
+
+
+def _pin(cases, release):
+    for case in cases:
+        via = tuple(("DIRECT",) + tuple(_EDGES[pair] for pair in zip(route, route[1:]))
+                    for route in case.routes)
+        status = case.status or {"ambiguous": "ambiguous", "abstain": "abstained", "support": "sources"}[case.mode]
+        yield case._replace(status=status, via=via, release=release)
+
+
+BENCH = tuple(_pin(BENCH, BUNDLE))
+DOCUMENTS = tuple(_pin(DOCUMENTS, BUNDLE))
+REVIEW = tuple(_pin(REVIEW, BUNDLE))
+QUALIFIED = tuple(_pin(QUALIFIED, BOOK))
+BOOK_REVIEW = tuple(_pin(BOOK_REVIEW, BOOK))

@@ -7,7 +7,6 @@ from hashlib import sha256
 from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter
-from urllib.parse import parse_qs, urlsplit
 
 from neat import core, handlers, rank
 from neat.core import require
@@ -15,36 +14,15 @@ from neat.local_client import ask, open_source
 from tools.etl import pipeline
 
 from . import __main__ as cli
-from .cases import BENCH, DOCUMENTS, QUALIFIED
-from .grading import grade
+from .cases import BENCH, BOOK_REVIEW, DOCUMENTS, QUALIFIED, REVIEW
+from .grading import check_identity, grade
 
 
-def check_identity(build: str, row: dict, qualified: bool) -> None:
-    """Bind the issued link to the exact printed segment, even on a shared page."""
-    aid = core.identify("asset", build, row["document"], row["asset"], row["kind"])
-    require(row.get("asset_id", aid) == aid)
-    anchor = {k: row[k] for k in ("page", "label", "line", "method", "quote")}
-    if qualified:
-        anchor["occurrence"] = row["occurrence"]
-        expected = core.identify("qualified-segment", aid, anchor)
-    else:
-        anchor.update({k: row[k] for k in ("index", "start", "end", "text_sha256", "document")})
-        expected = core.identify("evidence", aid, anchor)
-    require(row["id"] == expected)
-
-
-def _read(rt, head, raw, got, row):
-    doc, page = row["document"], row["page"]
-    check_identity(head["build"], row, doc == "book")
+def _read(rt, rev, raw, row):
+    doc = row["document"]
+    check_identity(rev.build, row, rev.qualified)
     pdf = raw[doc]
-    digest = sha256(pdf).hexdigest()
-    version = "v1" if doc == "book" else digest
-    require(got["sources"][doc] == dict(sha256=digest, version=version))
-    require(row["index"] == page - 1 and core.matches(core.ID, row["id"]))
-    url = urlsplit(row["link"])
-    require(url.path == "/pilot/v1/source/" + row["id"] and url.fragment == f"page={page}")
-    require(parse_qs(url.query, keep_blank_values=True) == dict(
-        edition=["r1"], generation=["1"], build=[head["build"]], page=[str(page)], document=[doc]))
+    require(sha256(pdf).hexdigest() == rev.sources[doc][1])
     for span, status, expected in ((None, 200, pdf), ("bytes=5-23", 206, pdf[5:24])):
         result = open_source(rt, row["link"], span)
         require(result["statusCode"] == status and b64decode(result["body"], validate=True) == expected)
@@ -52,48 +30,30 @@ def _read(rt, head, raw, got, row):
             require(result["headers"]["Content-Range"] == f"bytes 5-23/{len(pdf)}")
 
 
-def _typed(got, occurrences):
-    paths = [got["path"]] if "path" in got else [h["path"] for h in got["hits"]]
-    for key, path in zip(got["candidates"], paths, strict=True):
-        roles = {"purge lamp": ["DIRECT", "SEE_ALSO"], "detent": ["DIRECT", "REDIRECT"],
-                 "latch service": ["DIRECT", "REFERENCES"]}
-        require([p["via"] for p in path] == roles.get(key, ["DIRECT"]))
-    for row in got["evidence"]:
-        # The original inventory recognizes figure/table captions only.
-        # The bench image has a typed passage ID and no geometric occurrence.
-        if row["kind"] == "image":
-            require(row["asset"] == "I8" and row["occurrence"] is None)
-        if row["kind"] == "figure" or row["quote"].startswith("Table "):
-            occ = row["occurrence"]
-            require(core.matches(core.ID, occ))
-            loc = row["document"], row["page"], row["line"], row["asset"]
-            require(occurrences.setdefault(occ, loc) == loc)
-        if row["asset"] == "T7" and row["line"] > 2:
-            require(row["cells"] == {3: ["Lens caps", "2"], 4: ["Foam pads", "3"]}[row["line"]])
-
-
 def measure(rt, cases, head, originals):
-    times, misses, links, counts, occurrences = [], [], set(), Counter(), {}
+    times, misses, links, counts = [], [], set(), Counter()
     for i, case in enumerate(cases, 1):
         start = perf_counter()
-        got = ask(rt, case.question, edition="r1", generation=1)
+        rev = case.release
+        got = ask(rt, case.question, edition=rev.edition, generation=rev.generation)
         times.append((perf_counter() - start) * 1000)
         score = grade(case, got, indexed=rt.indexed is not None)
-        counts["disposition"] += int(score["disposition"] == case.mode)
+        counts["disposition"] += int(score["exact"])
         for k in ("seeds", "routes", "ordered", "typed"):
             counts[k] += int(score[k])
         counts.update({case.mode: 1, "correct_" + case.mode: int(score["matched"]),
                        "related": int(score["disposition"] == "related"),
                        "surplus": score["surplus"], "missing": score["missing"],
+                       "missing_links": score["missing_links"],
                        "context": score["context"], "matched": int(score["matched"])})
         if not score["matched"]:
             misses.append(i)
         if got.get("evidence"):
             require(all(got[k] == head[k] for k in ("scope", "edition", "build", "generation")))
-            if rt.indexed:
-                _typed(got, occurrences)
             for row in got["evidence"]:
-                _read(rt, head, originals, got, row)
+                if not row.get("link"):
+                    continue
+                _read(rt, rev, originals, row)
                 links.add(row["link"])
                 counts["reopened"] += 1
     stats = dict(counts, total=len(cases), misses=misses, median_search_ms=round(median(times), 2))
@@ -120,8 +80,11 @@ def run(graph, folder):
         reports[selector], _ = measure(default, BENCH, head, originals)
     e5 = replace(rt, indexed=None, selector="v3", ranker=rank.scorer())
     reports["v3_e5"], _ = measure(e5, BENCH, head, originals)
+    reports["v3_review"], _ = measure(replace(rt, indexed=None, selector="v3"), REVIEW, head, originals)
     reports["indexed"], links = measure(rt, BENCH, head, originals)
     reports["documents"], extra = measure(rt, DOCUMENTS, head, originals)
+    links |= extra
+    reports["review"], extra = measure(rt, REVIEW, head, originals)
     links |= extra
     _denials(rt, links)
     handlers.index(dict(build=head["build"], expected=1, access=dict(read=[], source=[])), None, runtime=rt)
@@ -132,9 +95,9 @@ def run(graph, folder):
     reports["revoked_links"] = len(links)
 
     book, pdf = cli.qualified(graph)
-    require(sha256(pdf).hexdigest() == "94d24f46f9b65ae8aa5b221be6012f83ca4b09ba41794ffcf212d5a3f23a2869")
     reports["qualified"], links = measure(book, QUALIFIED, book.indexed.current("reader"), {"book": pdf})
-    _denials(book, links)
+    reports["book_review"], extra = measure(book, BOOK_REVIEW, book.indexed.current("reader"), {"book": pdf})
+    _denials(book, links | extra)
     return reports
 
 
@@ -144,7 +107,7 @@ def main():
     with cli.launcher(parser.parse_args().standalone) as graph, TemporaryDirectory() as folder:
         reports = run(graph, folder)
     print(core.canonical(reports).decode())
-    return int(any(reports[k]["misses"] for k in ("indexed", "documents", "qualified")))
+    return int(any(reports[k]["misses"] for k in ("indexed", "documents", "qualified", "review", "book_review")))
 
 
 if __name__ == "__main__":
