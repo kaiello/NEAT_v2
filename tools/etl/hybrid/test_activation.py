@@ -1,6 +1,7 @@
 """R04/R07/R11/R42/R70. Native release rehearsal on synthetic originals only."""
 from base64 import b64decode
 from hashlib import sha256
+import logging
 import os
 from tempfile import TemporaryDirectory
 import unittest
@@ -18,6 +19,9 @@ from . import bench, native, qualified, standalone
 class Activation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        logger = logging.getLogger("neo4j")
+        cls.addClassCleanup(logger.setLevel, logger.level)
+        logger.setLevel(logging.ERROR)
         embeddings.initialize()
         cls.graph = cls.enterClassContext(standalone.sandbox())
 
@@ -61,6 +65,12 @@ class Activation(unittest.TestCase):
             engine = bench.stage(rt, "a")
             self.assertEqual(engine.verify()["online"], ["fulltext", "vector"])
             pins = dict(edition="r1", generation=1)
+            table = [r for r in engine.rows.values() if r["key"] == "T7"]
+            self.assertEqual([r["role"] for r in table], ["caption", "row", "row"])
+            self.assertEqual({r["header"] for r in table}, {table[0]["evidence"]})
+            self.assertEqual(len({r["occurrence"] for r in table}), 1)
+            with patch.object(native.Native, "_write", side_effect=AssertionError("active index write")):
+                self.assertEqual(engine.build(), engine.verify())
             result = bench.retrieve(rt, engine, "reader", "latch service", **pins)
             link = result["evidence"][-1]["link"]
             self.assertEqual(b64decode(open_source(rt, link)["body"]), etl._fixture("r1")["atlas"][0])
