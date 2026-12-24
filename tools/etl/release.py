@@ -1,0 +1,65 @@
+"""R04/R07/R08/R11/R15. Review has no writes. Activation uses the existing ticket CAS."""
+from base64 import b64decode
+from dataclasses import replace
+
+from neat import core, handlers, query
+from neat.core import require
+from neat.local_client import ask, open_source
+from .graph import Checked, LocalGraph
+from .pipeline import Objects, SCOPE, _build, _open
+
+
+def runtime(store: Objects, graph=None) -> handlers.Runtime:
+    return handlers.Runtime(store, SCOPE, graph or LocalGraph(store), "local", "local", selector="evidence_first")
+
+
+def _reopen(rt: handlers.Runtime, build: str) -> int:
+    head = query.current(rt, "reader", source=True)
+    require(head["build"] == build)
+    index, sources = query.snapshot(rt, head)
+    seen = set()
+    for asset in index["assets"]:
+        path, chain = query.authorized_path(rt, head, "reader", index, asset["key"])
+        response = ask(rt, asset["key"], edition=head["edition"], generation=head["generation"])
+        require(response["status"] == "verified" and response["path"] == path)
+        expected = [(a, p) for a in chain for p in a["parts"]]
+        for row, (a, p) in zip(response["evidence"], expected, strict=True):
+            link = query._link(head, p)
+            require(row == dict(p, asset=a["key"], kind=a["kind"], link=link))
+            if p["id"] in seen:
+                continue
+            seen.add(p["id"])
+            raw = sources[p["document"]]
+            for span, code, data in ((None, 200, raw), ("bytes=0-15", 206, raw[:16])):
+                result = open_source(rt, link, span)
+                require(result["statusCode"] == code and b64decode(result["body"], validate=True) == data)
+    require(query.current(rt, "reader", source=True) == head)
+    return len(seen)
+
+
+def review(rt: handlers.Runtime, run: str, active: bool = False) -> dict:
+    seal, root = _build(rt.store, run, None, replay=True)
+    checked = _reopen(rt, root["build"]) if active else 0
+    require(not active or checked == root["counts"]["evidence"])
+    return dict(root["counts"], sha256=seal["sha256"], build=root["build"], reopened=checked)
+
+
+def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False) -> dict:
+    seal, root = _build(rt.store, run, None)
+    require(approved == seal["sha256"] and type(expected) is int)
+    info = _open(rt.store, root["plan"])
+    old = rt.store.read("HEAD#" + SCOPE)
+    require(expected == (old["generation"] if old else 0))
+    if rollback:
+        require(old and old["build"] != root["build"] and rt.store.read("PRIOR#" + root["build"])
+                == dict(generation=1, ref=seal))
+    else:
+        require(expected == info["expected"])
+    event = dict(build=root["build"], expected=expected)
+    if old:
+        previous = rt.store.read("REGISTRY#" + old["build"])
+        require(previous)
+        rt.store.checkpoint("PRIOR#" + old["build"], previous["ref"])
+    else:
+        event["access"] = dict(read=["reader", "limited"], source=["reader"])
+    return handlers.index(event, None, runtime=replace(rt, graph=Checked(rt.graph)))

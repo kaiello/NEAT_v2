@@ -1,0 +1,303 @@
+"""R01–R04, R61–R67. Synthetic input gate, immutable tasks and ordered join."""
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import closing
+from hashlib import sha256
+import sqlite3
+from typing import TypedDict
+
+from neat import core, nlp
+from neat.core import canonical, decode, require
+from neat.store import LocalStore, _check_size, _key
+from tools.assets8a import catalog, contract, portable
+from tools.assets8a.portable import Ref
+from . import embeddings, registry
+
+
+SCOPE = "bench"
+SCHEMA = "parallel-ingest/v1"
+OWNER = "de000000-0000-4000-8000-000000000001"  # Fictional local catalog team.
+
+
+class Objects(LocalStore):
+    """Content versions in the local simulator. Keep the existing verified get and CAS."""
+
+    def put(self, key: str, raw: bytes, *, version: str | None = None) -> Ref:
+        _key(key)
+        _check_size(raw)
+        digest = sha256(raw).hexdigest()
+        ref = Ref(key=key, version=version or digest, sha256=digest)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT OR IGNORE INTO objects VALUES (?,?,?)", (key, ref["version"], raw))
+        require(self.get(ref) == raw)
+        return ref
+
+    def checkpoint(self, key: str, ref: Ref) -> None:
+        value = dict(generation=1, ref=ref)
+        if not self.read(key):
+            self.cas(key, 0, value)
+        require(self.read(key) == value)
+
+
+class Task(TypedDict):
+    plan: Ref
+    document: str
+    page: int
+    stage: str
+    parent: Ref | None
+
+
+def _fixture(edition: str) -> dict:
+    from neat import bench
+    from tests.card8a_occurrences import sheets
+
+    originals = bench.sample(edition)
+    captions = ["Figure Q4: Square tile.", "Figure Q4 (continued): Square tile reverse."]
+    parts = [dict(index=i, quote=t) for i, t in enumerate(captions)]
+    originals["plates"] = (sheets(*captions), [None, None], [dict(key="Q4", kind="figure", parts=parts)])
+    return originals
+
+
+def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, write: bool) -> Ref:
+    require(core.matches(core.SLUG, run) and edition in ("r1", "r2") and type(e5) is bool)
+    require(type(expected) is int and 0 <= expected < 2**63-1)
+    meta = dict(schema=SCHEMA, profile=contract.PROFILE, scope=SCOPE, edition=edition, run=run,
+                expected=expected, e5=embeddings.profile() if e5 else None)
+    docs, pages = {}, []
+    for name, (raw, labels, assets) in sorted(_fixture(edition).items()):
+        key = f"sources/{SCOPE}/{edition}/{name}.pdf"
+        ref = _object(store, key, raw, write)
+        docs[name] = dict(source=ref, labels=labels, assets=assets)
+        pages.extend(dict(document=name, index=i, page=i+1, label=label) for i, label in enumerate(labels))
+    require(len(pages) <= 16)
+    doc = dict(schema=2, scope=SCOPE, edition=edition, documents=docs)
+    raw = canonical(doc)
+    # A run gets its own immutable manifest version, hence its own reader build.
+    manifest = _object(store, f"manifests/{SCOPE}/{edition}.json", raw, write,
+                       version=core.identify("etl-manifest", meta, doc))
+    core._header(doc, manifest, SCOPE)
+    return _object(store, f"etl/{run}/plan.json", canonical(dict(meta, pages=pages, manifest=manifest)), write)
+
+
+def _object(store: Objects, key: str, raw: bytes, write: bool, version: str | None = None) -> Ref:
+    if write:
+        return store.put(key, raw, version=version)
+    digest = sha256(raw).hexdigest()
+    ref = Ref(key=key, sha256=digest, version=version or digest)
+    require(store.get(ref) == raw)
+    return ref
+
+
+def plan(store: Objects, run: str, edition: str, expected: int, e5: bool = False) -> Ref:
+    ref = _pin(store, run, edition, expected, e5, write=True)
+    store.checkpoint("PLAN#" + run, ref)
+    return ref
+
+
+def _open(store: Objects, ref: Ref) -> dict:
+    info = portable._json(store, ref, portable.ROOT_LIMIT)
+    require(info["schema"] == SCHEMA and info["profile"] == contract.PROFILE and info["scope"] == SCOPE)
+    require(store.read("PLAN#" + info["run"]) == dict(generation=1, ref=ref))
+    return info
+
+
+def planned(store: Objects, run: str) -> Ref:
+    require(core.matches(core.SLUG, run))
+    state = store.read("PLAN#" + run)
+    require(state)
+    ref = state["ref"]
+    info = _open(store, ref)
+    require(ref == _pin(store, run, info["edition"], info["expected"], info["e5"] is not None, write=False))
+    return ref
+
+
+def tasks(store: Objects, plan: Ref) -> list[Task]:
+    return [Task(plan=plan, document=p["document"], page=p["page"], stage="page", parent=None)
+            for p in _open(store, plan)["pages"]]
+
+
+def _slot(task: Task) -> str:
+    return "TASK#" + core.identify(SCHEMA, task)
+
+
+def _key_for(task: Task) -> str:
+    return f"etl/shards/{_slot(task)[5:]}.json"
+
+
+def _read(store: Objects, task: Task) -> tuple[Ref, dict]:
+    state = store.read(_slot(task))
+    require(state and state["ref"])
+    ref = state["ref"]
+    portable._ref(ref, _key_for(task))
+    row = portable._json(store, ref, portable.PAGE_LIMIT)
+    core.shape(row, "task result")
+    require(canonical(row["task"]) == canonical(task))
+    return ref, row["result"]
+
+
+def _signals(lines: list[str], manifest: dict) -> dict:
+    """Literal signals and tentative targets only. A score cannot grant a relationship."""
+    names = sorted(a["key"] for d in manifest["documents"].values() for a in d["assets"])
+    terms, links = [], []
+    for i, text in enumerate(lines, 1):
+        terms.append(dict(line=i, terms=sorted(nlp.words(text))))
+        if not text.startswith(("Figure ", "Image ", "Table ")):
+            for key in names:
+                if core.prose_citation(text, key):
+                    links.append(dict(line=i, target=key, status="candidate"))
+    return dict(terms=terms, links=links)
+
+
+def _lines(page: dict) -> list[str]:
+    return [line["text"] for line in page["lines"]]
+
+
+def worker(event: Task, context, *, store: Objects) -> Ref:
+    """An internal pointer event, with trusted store injection outside JSON."""
+    core.shape(event, "plan document page stage parent")
+    require(len(canonical(event)) <= 2048 and type(event["page"]) is int)
+    info = _open(store, event["plan"])
+    page = Task(plan=event["plan"], document=event["document"], page=event["page"], stage="page", parent=None)
+    require(page in tasks(store, event["plan"]))
+    stage = event["stage"]
+    require(stage in ("page", "signals") or (stage == "e5" and info["e5"] == embeddings.profile()))
+    if stage == "page":
+        require(event == page)
+    else:
+        parent, part = _read(store, page)
+        require(event["parent"] == parent)
+        lines = _lines(part["pages"][0])
+    slot = _slot(event)
+    state = store.read(slot)
+    if state and state["ref"]:
+        return _read(store, event)[0]
+    generation = state["generation"] if state else 0
+    try:
+        doc = core._manifest(store, SCOPE, info["manifest"])
+        name = event["document"]
+        if stage == "page":
+            from tools.assets8a.inventory import inventory
+            source = doc["documents"][name]["source"]
+            result = inventory(store.get(source), SCOPE, info["edition"], name, source["version"], [event["page"]])
+            result.pop("layout")
+        else:
+            result = _signals(lines, doc) if stage == "signals" else embeddings.encode(lines)
+        raw = canonical(dict(task=event, result=result))
+        require(len(raw) <= portable.PAGE_LIMIT)
+        ref = store.put(_key_for(event), raw)
+    except Exception:
+        store.cas(slot, generation, dict(generation=generation+1, ref=None))
+        raise ValueError("quarantined task") from None
+    store.cas(slot, generation, dict(generation=generation+1, ref=ref))
+    require(_read(store, event)[0] == ref)
+    return ref
+
+
+def _children(task: Task, parent: Ref, e5: bool) -> list[Task]:
+    return [dict(task, stage=s, parent=parent) for s in (("signals", "e5") if e5 else ("signals",))]
+
+
+def work(store: Objects, run: str, workers: int) -> list[Ref]:
+    require(type(workers) is int and workers in (1, 2, 4))
+    pin = planned(store, run)
+    enabled = _open(store, pin)["e5"] is not None
+    pages = tasks(store, pin)
+    results = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        jobs = {pool.submit(worker, t, None, store=store): i for i, t in enumerate(pages)}
+        tail = []
+        for job in as_completed(jobs):
+            i = jobs[job]
+            parent = job.result()
+            results[i, 0] = parent
+            for j, t in enumerate(_children(pages[i], parent, enabled), 1):
+                tail.append((i, j, pool.submit(worker, t, None, store=store)))
+        for i, j, job in tail:
+            results[i, j] = job.result()
+    return [results[key] for key in sorted(results)]
+
+
+def _collect(store: Objects, pin: Ref, doc: dict, e5: bool, replay: bool) -> tuple[dict, list[Ref], dict]:
+    refs, parts = [], {}
+    links = vectors = 0
+    for task in tasks(store, pin):
+        ref, part = _read(store, task)
+        refs.append(ref)
+        parts.setdefault(task["document"], []).append(part)
+        lines = _lines(part["pages"][0])
+        for child in _children(task, ref, e5):
+            child_ref, data = _read(store, child)
+            refs.append(child_ref)
+            if child["stage"] == "signals":
+                require(canonical(data) == canonical(_signals(lines, doc)))
+                links += len(data["links"])
+            else:
+                embeddings.validate(lines, data)
+                if replay:
+                    require(canonical(data) == canonical(embeddings.encode(lines)))
+                vectors += len(data["rows"])
+    return parts, refs, dict(shards=len(refs), links=links, vectors=vectors, quarantined=0)
+
+
+def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: bool = False) -> tuple[Ref, dict]:
+    """On review reopen every version without writing objects, state or graph."""
+    write = submitted is not None
+    pin = planned(store, run)
+    info = _open(store, pin)
+    doc = core._manifest(store, SCOPE, info["manifest"])
+    parts, refs, counts = _collect(store, pin, doc, info["e5"] is not None, replay)
+    require(not write or canonical(refs) == canonical(submitted))
+    previous = {} if write else portable._json(store, sealed(store, run), portable.ROOT_LIMIT)["registry"]
+    packages, pages = {}, {}
+    boxes = ocr = 0
+    for name, item in sorted(doc["documents"].items()):
+        source = item["source"]
+        joined = registry.join(parts[name])
+        require(joined["document"] == name and joined["edition"] == doc["edition"]
+                and joined["scope"] == SCOPE and joined["sha256"] == source["sha256"]
+                and joined["version"] == source["version"])
+        require([p["label"] for p in joined["pages"]] == item["labels"])
+        if replay:
+            from tools.assets8a.inventory import inventory
+            direct = inventory(store.get(source), SCOPE, doc["edition"], name, source["version"])
+            direct.pop("layout")
+            require(canonical(direct) == canonical(joined))
+        pointer = portable.export(store, joined, source) if write else previous[name]["pointer"]
+        checked = portable.load(store, pointer, scope=SCOPE, original=source, plan=joined["plan"])
+        require(canonical(checked) == canonical(joined))
+        entry = catalog.project(checked, OWNER, lambda scope: scope == SCOPE)
+        require(entry)
+        packages[name] = dict(source=source, pointer=pointer, catalog=entry)
+        pages[name] = [dict(method=p["method"], lines=_lines(p)) for p in checked["pages"]]
+        ocr += sum(p["method"] == "ocr" for p in checked["pages"])
+        boxes += sum(a["status"] == "candidate" for a in checked["assets"])
+    index = core.project(doc, pages, info["manifest"], SCOPE)
+    build = index["build"]
+    assets = index["assets"]
+    counts.update(documents=len(pages), pages=len(info["pages"]), ocr=ocr, boxes=boxes,
+                  assets=len(assets), evidence=sum(len(a["parts"]) for a in assets))
+    artifact = _object(store, f"artifacts/{SCOPE}/{build}.json", canonical(index), write)
+    if write:
+        store.cas(f"BUILD#{SCOPE}#{build}", 0, dict(generation=1, artifact=artifact))
+    loaded, _ = core.load(store, SCOPE, build)
+    require(canonical(loaded) == canonical(index))
+    root = dict(schema=SCHEMA, plan=pin, build=build, artifact=artifact, shards=refs,
+                registry=packages, counts=counts)
+    raw = canonical(root)
+    require(len(raw) <= portable.ROOT_LIMIT)
+    seal = _object(store, f"etl/{run}/release.json", raw, write)
+    if write:
+        store.checkpoint("SEAL#" + run, seal)
+        store.checkpoint("REGISTRY#" + build, seal)
+    require(sealed(store, run) == seal and store.read("REGISTRY#" + build) == dict(generation=1, ref=seal))
+    return seal, root
+
+
+def sealed(store: Objects, run: str) -> Ref:
+    state = store.read("SEAL#" + run)
+    require(state)
+    return state["ref"]
+
+
+def assemble(store: Objects, run: str, submitted: list[Ref]) -> Ref:
+    require(type(submitted) is list)
+    return _build(store, run, submitted)[0]
