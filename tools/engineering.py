@@ -33,7 +33,7 @@ def require(ok, message):
 
 
 def git(*args):
-    env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1")
+    env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1", GIT_ALLOW_PROTOCOL="")
     return subprocess.check_output(["git", *args], cwd=ROOT, env=env).decode("utf-8")
 
 
@@ -210,6 +210,9 @@ def validate(data):
     check_history(data, REVIEWED)
     check_history(data, FIRST_CLOUD)
     check_cloud(results)
+    if cards["PR12"]["status"] == "implemented":
+        require(data["release"]["CorrectedCloud"]["status"] == "checked",
+                "PR12: missing corrected Cloud acceptance")
     for key, release in data["release"].items():
         outcomes = {r["status"] for r in results.values() if r["release"] == key}
         require(outcomes, f"{key}: no gate evidence")
