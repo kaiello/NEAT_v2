@@ -1,9 +1,15 @@
 """Independent synthetic capacity controls for R01–R04 and R61–R67."""
 from collections import Counter
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from neat.core import canonical, decode
+from tests.card8a_occurrences import sheets
 
 from tools.assets8a import contract
-from . import scale_fixture as fixture
+from . import capacity as cap, scale_fixture as fixture
+from .pipeline import Objects
 
 
 class Fixture(unittest.TestCase):
@@ -29,3 +35,76 @@ class Fixture(unittest.TestCase):
         self.assertEqual(fixture.terms(1), [])
         terms = [t for n in range(1, 191) for t in fixture.terms(n)]
         self.assertEqual((len(terms), len(set(terms))), (1588, 1588))
+
+
+class Windows(unittest.TestCase):
+    def setUp(self):
+        self.store = Objects(self.enterContext(TemporaryDirectory()))
+        titles = ["Figure A1: Front.", "Figure A1 (continued): Back.",
+                  "Table T1: Front.", "Table T1 (continued): Back."]
+        self.raw = sheets(*titles)
+        self.enterContext(patch.object(cap, "OCR", {}))
+        self.enterContext(patch.multiple(fixture, pdf=lambda: self.raw, labels=lambda: [None]*4,
+                                         terms=lambda n: [], captions=lambda: dict(enumerate(titles, 1))))
+
+    def dispatch(self):
+        self.pin = cap.plan(self.store, window=1)
+        self.jobs = cap.tasks(self.store, self.pin)
+        self.results = [cap.worker(task, None, store=self.store) for task in self.jobs]
+
+    def test_limits_and_offsets(self):
+        for opts in [dict(window=0), dict(window=17), dict(window=True), dict(max_mib=0),
+                     dict(max_mib=17), dict(max_pages=193), dict(max_pages=3)]:
+            with self.subTest(opts=opts), self.assertRaises(ValueError):
+                cap.plan(self.store, **opts)
+        with patch.object(fixture, "pdf", return_value=b"x" * (1024**2 + 1)), self.assertRaises(ValueError):
+            cap.plan(self.store, max_mib=1)
+        pin = cap.plan(self.store, window=3)
+        jobs = cap.tasks(self.store, pin)
+        self.assertEqual(jobs, [dict(plan=pin, offset=i) for i in (0, 3)])
+        for i in (-1, 1, 4, True):
+            with self.assertRaises(ValueError):
+                cap.worker(dict(plan=pin, offset=i), None, store=self.store)
+        with self.assertRaises(ValueError):
+            cap.plan(self.store, window=2)
+
+    def test_no_partial_or_foreign_seal(self):
+        self.dispatch()
+        a, b, c, d = self.results
+        other = Objects(self.enterContext(TemporaryDirectory()))
+        pin = cap.plan(other, window=2)
+        foreign = cap.worker(cap.tasks(other, pin)[0], None, store=other)
+        for refs in ([a, b, c], [a, b, c, d, d], [a, b, b, d], [b, a, c, d], [foreign, b, c, d]):
+            with self.subTest(refs=refs), self.assertRaises(ValueError):
+                cap.assemble(self.store, self.pin, refs)
+            self.assertIsNone(self.store.read(cap.SEAL))
+        with patch.object(fixture, "captions", return_value={}), self.assertRaises(ValueError):
+            cap.assemble(self.store, self.pin, self.results)
+        self.assertIsNone(self.store.read(cap.SEAL))
+
+    def test_join_retry_and_exact_original(self):
+        self.dispatch()
+        seal = cap.assemble(self.store, self.pin, self.results)
+        self.assertEqual(self.store.read(cap.SEAL), dict(generation=1, ref=seal))
+        root = decode(self.store.get(seal))
+        rows = decode(self.store.get(root["assets"]))["rows"]
+        self.assertEqual([r["page"] for r in rows], [1, 2, 3, 4])
+        self.assertEqual([r["previous"] for r in rows], [None, rows[0]["id"], None, rows[2]["id"]])
+        self.assertEqual(len({r["id"] for r in rows}), 4)
+        for task, ref in zip(self.jobs, self.results, strict=True):
+            self.assertLessEqual(max(len(canonical(task)), len(canonical(ref))), 2048)
+            self.assertEqual(cap.worker(task, None, store=self.store), ref)
+        link = dict(seal=seal, page=2, occurrence=rows[1]["id"])
+        with patch.object(self.store, "get") as get, self.assertRaises(ValueError):
+            cap.source(self.store, link, grants=set())
+        get.assert_not_called()
+        for wrong in (dict(page=1), dict(occurrence=rows[3]["id"]), dict(seal=self.pin)):
+            with self.assertRaises(ValueError):
+                cap.source(self.store, dict(link, **wrong), grants={cap.SCOPE})
+        self.assertEqual(cap.source(self.store, link, grants={cap.SCOPE}), (self.raw, "#page=2"))
+        with patch.object(self.store, "get", side_effect=ValueError), patch.object(self.store, "put") as put:
+            with self.assertRaises(ValueError):
+                cap.worker(self.jobs[0], None, store=self.store)
+            with self.assertRaises(ValueError):
+                cap.plan(self.store, window=1)
+            put.assert_not_called()
