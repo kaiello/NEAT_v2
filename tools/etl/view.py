@@ -34,6 +34,8 @@ class Registry:
     head: Head
     entries: dict[str, Entry]
     bundle: bridge.Bundle
+    index: dict
+    edges: list[dict]
 
 
 def _links(asset: dict) -> list[bridge.Link]:
@@ -100,4 +102,9 @@ def project(head: Head, index: dict, stored: dict) -> Registry:
         doc["assets"].append(bridge.Asset(key=asset["key"], kind=asset["kind"], parts=parts))
         bundle["links"].extend(_links(asset))
     require(entries.keys() == stored.keys())
-    return Registry(head, entries, bundle)
+    # Keep the reader's IDs on the activated graph. A separately imported
+    # canonical bundle has a different build domain and different IDs.
+    edges = bridge._edges({a["key"]: a for a in index["assets"]}, bundle["links"], bundle=True)
+    routes = {k: index[k] for k in ("scope", "edition", "build", "sources", "assets")}
+    routes["projection"] = core.identify("qualified-route", routes, edges)
+    return Registry(head, entries, bundle, routes, edges)

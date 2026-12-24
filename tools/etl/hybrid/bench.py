@@ -39,7 +39,7 @@ def prepare(rt, run: str, root: dict, head: dict, old: dict | None, encoder=None
 
 def _engine(rt, root: dict, head: dict, current, encoder, operator: str | None) -> Native:
     index, originals = query.snapshot(rt, head)
-    entries = view.project(head, index, core.decode(rt.store.get(root["entries"]))).entries
+    registry = view.project(head, index, core.decode(rt.store.get(root["entries"])))
     by_line = {}
     for ref in root["shards"]:
         shard = portable._json(rt.store, ref, portable.PAGE_LIMIT)
@@ -53,11 +53,11 @@ def _engine(rt, root: dict, head: dict, current, encoder, operator: str | None) 
             row = by_line[p["document"], p["page"], p["line"]]
             require(row["sha256"] == sha256(p["quote"].encode()).hexdigest())
             vectors[p["id"]] = row["vector"]
-    occurrences = {eid: entry["occurrence"] for eid, entry in entries.items()}
+    occurrences = {eid: entry["occurrence"] for eid, entry in registry.entries.items()}
     engine = Native(rt.graph, current, head, index, vectors, occurrences, encoder=encoder,
-                    originals=originals, operator=operator)
+                    originals=originals, operator=operator, edges=registry.edges)
     for row in engine.rows.values():
-        entry = entries[row["evidence"]]
+        entry = registry.entries[row["evidence"]]
         row.update({key: entry[key] for key in ("role", "header", "origin") if entry[key] is not None})
     return engine
 
