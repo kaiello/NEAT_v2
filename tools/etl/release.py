@@ -38,10 +38,15 @@ def _reopen(rt: handlers.Runtime, build: str) -> int:
 
 
 def review(rt: handlers.Runtime, run: str, active: bool = False) -> dict:
+    head = query.current(rt, "reader", source=True) if active else None
     seal, root = _build(rt.store, run, None, replay=True)
+    info = _open(rt.store, root["plan"])
     checked = _reopen(rt, root["build"]) if active else 0
-    require(not active or checked == root["counts"]["evidence"])
-    return dict(root["counts"], sha256=seal["sha256"], build=root["build"], reopened=checked)
+    require(not active or (checked == root["counts"]["evidence"]
+                           and query.current(rt, "reader", source=True) == head))
+    return dict(root["counts"], sha256=seal["sha256"], build=root["build"], reopened=checked,
+                scope=info["scope"], edition=info["edition"], run=run, expected=info["expected"],
+                plan=root["plan"]["sha256"], e5=info["e5"] is not None)
 
 
 def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False) -> dict:
