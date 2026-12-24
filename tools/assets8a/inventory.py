@@ -17,7 +17,7 @@ from neat import core
 from neat.core import require
 from .contract import PROFILE, SCHEMA, fold, identity, parse, predecessor
 from .geometry import Box, display_box, envelope, geometry, inside, observation_pixels, render
-from .layout import Support, competing, footer, ocr_lines, subordinate, visible_band
+from .layout import Support, competing, footer, graphic_ink, ocr_lines, subordinate, visible_band
 
 
 LABEL = re.compile(r"Page ([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)", re.I)
@@ -196,13 +196,15 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
         candidates.append(dict(page=number, label=folio, kind=kind, name=name, caption=text,
                                caption_ref=ref.self_ref, caption_box=line["box"], continued=continued,
                                occurrence=len(candidates), geometry=geo, options=options))
-    with Image.open(BytesIO(png), formats=("PNG",)) as image, image.convert("L") as grey:
-        support = Support(grey)
+    with (Image.open(BytesIO(png), formats=("PNG",)) as image,
+          image.convert("L") as grey, graphic_ink(page, grey) as ink):
+        support = Support(grey, ink)
         _resolve_bands(page, support, shapes, candidates, method)
         for item in candidates:
             options = item["options"]
             if len(options) == 1 and not item["competing"]:
-                if not support.located(shapes[options[0]]["pixels"]):
+                shape = shapes[options[0]]
+                if not support.located(shape["pixels"]) or not support.supported(shape, shapes):
                     item["options"] = []
     for item in candidates:
         options = item.pop("options")

@@ -11,6 +11,7 @@ from neat import core
 from neat.core import require
 from .geometry import envelope, geometry, pixels, render
 from .contract import PROFILE, SCHEMA, identity, parse, predecessor
+from .layout import Support, graphic_ink
 
 
 @dataclass(frozen=True)
@@ -112,13 +113,16 @@ def preview(raw: bytes, manifest: dict, pin: str, asset_id: str,
             mode = "page"
             if approved and asset_id in approved.ids:
                 bounds = pixels(page, item["box"])
-                require(list(bounds) == row["placements"][item["placement"]]["pixels"])
+                shape = row["placements"][item["placement"]]
+                require(list(bounds) == shape["pixels"])
                 # Crop only the exact page frame whose digest passed above.
                 with Image.open(BytesIO(data), formats=("PNG",)) as frame:
                     require(frame.mode == "RGB" and frame.size == tuple(geo["pixel_size"]))
-                    with frame.crop(bounds) as region, region.convert("L") as grey, BytesIO() as out:
-                        lo, hi = grey.getextrema()
-                        if lo < 248 and lo != hi:
-                            region.save(out, format="PNG")
-                            data, rect, mode = out.getvalue(), bounds, "region"
+                    with frame.convert("L") as grey, graphic_ink(page, grey) as ink:
+                        support = Support(grey, ink)
+                        lo, hi = support.extent(bounds)
+                        if lo < 248 and lo != hi and support.supported(shape, row["placements"]):
+                            with frame.crop(bounds) as region, BytesIO() as out:
+                                region.save(out, format="PNG")
+                                data, rect, mode = out.getvalue(), bounds, "region"
             return Preview(asset_id, n, mode, rect, sha256(data).hexdigest(), data)

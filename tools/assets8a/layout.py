@@ -11,7 +11,7 @@ import pypdfium2 as pdfium
 from neat import extract
 from neat.core import require
 from .contract import parse
-from .geometry import Box, inside, pixels, size
+from .geometry import Box, inside, pixels, point, size
 
 
 def _native(page, width, height, rect) -> Box:
@@ -174,13 +174,61 @@ def _spanning_outline(page, box: Box) -> bool:
     return False
 
 
+def graphic_ink(page, grey: Image.Image) -> Image.Image:
+    """Exclude native text and unexamined form contents from evidence of visible ink."""
+    w, h = grey.size
+    remaining = 4*w*h
+    api = pdfium.raw
+    if not 0 <= api.FPDFPage_CountObjects(page) <= 8192:
+        return Image.new("L", (w, h))
+    mask = grey.point(lambda v: int(v < 248))
+    for obj in page.get_objects(filter=[api.FPDF_PAGEOBJ_TEXT, api.FPDF_PAGEOBJ_FORM], max_depth=1):
+        left, bottom, right, top = obj.get_pos()
+        a, b = point(page, left, bottom)
+        c, d = point(page, right, top)
+        # Axis-aligned bounds stay axis-aligned through all four page rotations.
+        l, t = max(0, min(a, c)-1), max(0, min(b, d)-1)
+        r, end = min(w, max(a, c)+1), min(h, max(b, d)+1)
+        if l >= r or t >= end:
+            continue
+        remaining -= (r-l)*(end-t)
+        if remaining < 0:
+            mask.paste(0, (0, 0, w, h))
+            break
+        mask.paste(0, (l, t, r, end))
+    return mask
+
+
 class Support:
     """Bound work on overlapping placements in a single original display frame."""
 
-    def __init__(self, grey: Image.Image):
+    def __init__(self, grey: Image.Image, ink: Image.Image):
         self.grey = grey
+        self.ink = ink
         self.remaining = 4 * grey.width * grey.height
         self.ranges = {}
+        self.spans = {}
+
+    def continuous(self, rect) -> bool:
+        """Require ink in every interior row and column. Allow one pixel for stroke bounds."""
+        if not rect or not inside(rect, [0, 0, *self.ink.size]):
+            return False
+        key = tuple(rect)
+        if key not in self.spans:
+            l, t, r, b = key
+            self.remaining -= (r-l)*(b-t)
+            if self.remaining < 0 or min(r-l, b-t) <= 2:
+                return False
+            with self.ink.crop(key) as mask:
+                self.spans[key] = all(all(axis[1:-1]) for axis in mask.getprojection())
+        return self.spans[key]
+
+    def supported(self, shape: dict, placements: list[dict]) -> bool:
+        if shape["kind"] == "foreground" and "members" in shape:
+            # Existing split-band proposals already identify the separate bodies.
+            return all(self.continuous(placements[i]["pixels"])
+                       for i in [shape["carrier"], *shape["members"]])
+        return self.continuous(shape["pixels"])
 
     def extent(self, rect) -> tuple[int, int] | None:
         key = tuple(rect)
@@ -239,7 +287,12 @@ def competing(page, support: Support, shapes: list[dict], options: list[int]) ->
             parts.append(box)
     if len(parts) < 2:
         return False
-    largest = max(map(area, parts))
+    dominant = max(parts, key=area)
+    # A background can inherit ink from distant children. It cannot raise
+    # the size cutoff for its competitors without support across both axes.
+    if not support.continuous(pixels(page, dominant)):
+        return True
+    largest = area(dominant)
     # Multiple neighbors still need the separate band and subordinate tests.
     if (len(options) > 1 and largest <= .25*area(group["box"])
             and _spanning_outline(page, group["box"])):
