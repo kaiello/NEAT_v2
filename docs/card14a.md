@@ -55,3 +55,139 @@ Community 5.26.12 and pinned E5. Report failures as measured.
 This is a development gate. Preserve the [Card 6d miss](research-index.md#card-6d-results).
 Independent unseen NLQ, licensed corpus validation, registry reliability,
 deployment and owner adoption remain separate.
+
+## Local use
+
+Prepare the [offline ETL dependencies and pins](../tools/etl/hybrid/README.md#offline-reproduction).
+Use the verified E5 pair in `NEAT_MODEL_DIR`. The Linux examples use
+the verified Community archive in `NEAT_NEO4J_ARCHIVE`. Omit
+`--standalone` for the existing local Podman launcher. The command
+initializes E5 before the driver. No credentials, API or input files
+are supplied by the question.
+
+```sh
+python -B -m tools.indexed --standalone --reopen \
+  --question "How many foam pads are listed in T7?" \
+  --question "Show T7 lens caps 2%" --question "Which drawing has a latch?"
+python -B -m tools.indexed --standalone --qualified --reopen \
+  --question "Where does detent point?" --question "switch" \
+  --question "Which passage mentions the amber light before startup?"
+```
+
+Each invocation creates an isolated synthetic session. Repeat
+`--question` to reuse it. Each output line contains the Search response.
+`--reopen` fetches every returned link through Source before teardown
+and prints the byte count and SHA-256. The links need the active session.
+The command neither serves a persistent URL nor writes out a document.
+
+## How selection works
+
+Only trusted Python configuration can set `Runtime.indexed` on the
+[handlers](../neat/handlers.py). The [reader](../tools/indexed/reader.py)
+uses [Native.nominate](../tools/etl/hybrid/native.py) to combine full-text
+and E5 scores with the existing reciprocal ranks. Search runs without
+the comparison baseline, graph votes or image model. The driver checks
+the entire active ticket and graph projection before ranking.
+The [selector](../tools/indexed/selection.py) accepts keys only from the
+first eight nominations. A second pass checks other authorized owners
+for competing matches. Missing alternatives veto an apparent singleton.
+The 96-window limit covers the union of owners on delivered routes.
+The independent check and graph validation still scale with the full
+inventory. A larger inventory does not gain a latency guarantee.
+
+An exact key uses `verified`. A supported natural-language lookup uses
+`sources` with ordered hits. A printed redirect must precede its destination.
+An opening caption can accompany the matched continuation as `context`.
+The response identifies the original page, never a generated explanation.
+Ambiguity carries two or three keys without evidence. A partial request,
+unsupported attribute or missing witness abstains. English navigation
+supports a small set of directional and wording equivalents. Query
+similarity alone cannot supply a property, measurement or cell.
+
+* **Bundle.** Use an already activated, sealed E5 build with the existing
+  [ETL stage](../tools/etl/hybrid/bench.py) and `Reader(Bundle(engine, rt))`.
+  Retain the existing locator, path and original-byte checks. The example
+  table supports reviewed integer item counts. Percentages and conversions
+  are outside this grammar. The example image has a typed passage and
+  page. Its caption has no geometric occurrence in the asset catalog.
+* **Qualified.** Use [qualified.load](../tools/etl/hybrid/qualified.py)
+  and the [adapter](../tools/indexed/normalized.py) in a trusted process.
+  The authority supplies `current(subject)`, a fixed manifest digest,
+  `read()`, `verify(doc)` and `original(subject, ref)`. The last must
+  independently authorize the exact version and return the observed
+  reference and original bytes. Build the engine, wrap
+  `Reader(Adapter(engine, digest, read, verify, original))`, then inject
+  it into a runtime for the same scope. The adapter checks the manifest
+  again, verifies the printed graph and compares the observed version,
+  digest and exact evidence locator on every reopen. The upstream
+  verifier must establish the [anchor contract](../tools/etl/hybrid/README.md#original-source-contract).
+  Qualified tables support literal asset navigation. The v1 manifest
+  lacks reviewed cell annotations, so scalar requests abstain.
+
+The [qualified fixture](../tools/indexed/sample.py) uses a separate PDF
+parser, 27 pages, 105 segments, two distinct captions on the same page,
+a single redirect and a two-target See Also branch. The last passage
+comes after 100 unrelated entries. The mock authority covers one active
+whole-document cohort. A real registry must supply the active grant,
+trusted anchor validation, immutable version reader and delivery channel.
+No registry migration, fine-grained grant partition, concurrent publisher
+or large-document delivery service is implemented here.
+
+## Reproduction and scoring
+
+```sh
+python -B -S -m unittest discover -s tools/indexed -t .
+python -B -S -O -m unittest discover -s tools/indexed -t .
+python -B -m tools.indexed.check --standalone
+```
+
+The [public cases](../tools/indexed/cases.py) bind expected dispositions,
+ordered seeds, routes and original lines to individual questions.
+[Prior graders](../tools/evaluate6d.py) could credit related nominations,
+pair reordered cases with positional truth or combine surplus evidence
+with another counter. The [Card 14A scorer](../tools/indexed/grading.py)
+keeps prior measurements intact. It compares case-bound expectations,
+counts optional context at most once and reports surplus and missing
+links separately. The [handler check](../tools/indexed/check.py)
+reconstructs IDs and page URLs and compares full PDF bytes and a range
+against the original for every link. The public line map is independent
+of the projection. Ordered route checks distinguish missing evidence
+from a correctly located but merely related suggestion.
+
+## Public results
+
+Measured code `3b18c1d4614a770d07b790d9bd131e73c858c61e`, tree
+`2bb39af0ee529f8e56eee055ddcddb666d273038`, on Linux x86-64 with CPython
+3.12.14, local Neo4j Community 5.26.12, driver 6.0.3, ONNX Runtime 1.23.2
+and the existing pinned E5 pair. Both native indexes reached ONLINE.
+The development gate passed. No independent or production acceptance
+follows from visible questions.
+
+| Reader | All correct | Support | Clarify | Abstain | Related returns | Context links | Surplus links | Full and range pairs | Median Search ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default v3 | 19/29 | 6/13 | 1/2 | 12/14 | 8 | 5 | 5 | 31 | 12.32 |
+| v3 with E5 | 19/29 | 6/13 | 1/2 | 12/14 | 8 | 5 | 5 | 31 | 21.81 |
+| PR13 evidence-first selector | 21/29 | 6/13 | 2/2 | 13/14 | 3 | 4 | 3 | 24 | 2.65 |
+| Indexed | 29/29 | 13/13 | 2/2 | 14/14 | 0 | 1 | 0 | 22 | 63.68 |
+
+The 29 cases were fixed before implementation. Both v3 runs missed
+cases 5–7, 10–13, 15, 16 and 20. The evidence-first selector missed
+5–7, 10–13 and 16. Case 16 asks about a percentage on a table with
+counts. Case 20 reverses the caption relationship. Correct bytes alone
+do not establish that a returned passage supports a request.
+
+Two separate indexed checks passed. The normalized book scored 9/9
+(four supports, one clarification, four abstentions, five link pairs).
+Three additional document-role controls passed (one cross-document
+route, two refusals, three link pairs). These controls followed the
+initial rehearsal. All 30 indexed citations across the three checks
+reopened as full originals and exact ranges, including one context
+link. All 13 distinct bundle links were denied after revocation.
+Wrong pins and insufficient grants were withheld on both fixtures.
+
+Search timings include handler and graph validation, exclude staging
+and separate Source fetches and reflect a single fixed-order local run.
+The indexed route was slower. These tests compare complete policies,
+so they cannot isolate the incremental effect of E5. The earlier
+interrupted review, initial Windows failure and [prior acceptance
+boundaries](pr13.md#candidate-review) stay on their own revisions.
