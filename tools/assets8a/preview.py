@@ -113,15 +113,15 @@ def preview(raw: bytes, manifest: dict, pin: str, asset_id: str,
             mode = "page"
             if approved and asset_id in approved.ids:
                 bounds = pixels(page, item["box"])
-                shape = row["placements"][item["placement"]]
-                require(list(bounds) == shape["pixels"])
+                require(list(bounds) == row["placements"][item["placement"]]["pixels"])
                 # Crop only the exact page frame whose digest passed above.
                 with Image.open(BytesIO(data), formats=("PNG",)) as frame:
                     require(frame.mode == "RGB" and frame.size == tuple(geo["pixel_size"]))
                     with frame.convert("L") as grey, graphic_ink(page, grey) as ink:
                         support = Support(grey, ink)
-                        lo, hi = support.extent(bounds)
-                        if lo < 248 and lo != hi and support.supported(shape, row["placements"]):
+                        # Only the requested rectangle can support its own crop.
+                        levels = support.extent(bounds)
+                        if levels and levels[0] < 248 and levels[0] != levels[1] and support.continuous(bounds):
                             with frame.crop(bounds) as region, BytesIO() as out:
                                 region.save(out, format="PNG")
                                 data, rect, mode = out.getvalue(), bounds, "region"
