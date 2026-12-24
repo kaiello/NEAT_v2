@@ -2,6 +2,7 @@
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import closing
 from hashlib import sha256
+from pathlib import Path
 import sqlite3
 from typing import TypedDict
 
@@ -20,6 +21,14 @@ OWNER = "de000000-0000-4000-8000-000000000001"  # Fictional local catalog team.
 
 class Objects(LocalStore):
     """Content versions in the local simulator. Keep the existing verified get and CAS."""
+
+    @classmethod
+    def existing(cls, folder: Path):
+        # Skip LocalStore's directory and table creation on inspection.
+        store = cls.__new__(cls)
+        store.path = folder / "neat.sqlite3"
+        require(store.path.is_file() and not store.path.is_symlink())
+        return store
 
     def put(self, key: str, raw: bytes, *, version: str | None = None) -> Ref:
         _key(key)
@@ -216,8 +225,51 @@ def work(store: Objects, run: str, workers: int) -> list[Ref]:
     return [results[key] for key in sorted(results)]
 
 
-def _collect(store: Objects, pin: Ref, doc: dict, e5: bool, replay: bool) -> tuple[dict, list[Ref], dict]:
-    refs, parts = [], {}
+def incomplete(store: Objects, run: str) -> dict:
+    pin = planned(store, run)
+    enabled = _open(store, pin)["e5"] is not None
+    missing = quarantined = 0
+    for page in tasks(store, pin):
+        queue = [page]
+        for task in queue:
+            state = store.read(_slot(task))
+            try:
+                ref, _ = _read(store, task)
+            except (ValueError, KeyError, TypeError):
+                quarantined += int(bool(state))
+                missing += int(not state)
+                if task is page:
+                    missing += 1 + int(enabled)
+            else:
+                if task is page:
+                    queue.extend(_children(task, ref, enabled))
+    return dict(missing=missing, quarantined=quarantined)
+
+
+def _entries(index: dict, parts: dict, vectors: dict) -> dict:
+    """Crosswalk every trusted evidence part to zero or one physical occurrence."""
+    entries, passages = {}, {}
+    for asset in index["assets"]:
+        for part in asset["parts"]:
+            name, n, eid = part["document"], part["page"], part["id"]
+            candidates = [a for a in parts[name][n-1]["assets"]
+                          if a["kind"] == asset["kind"] and a["name"] == asset["key"]
+                          and a["caption"] == part["quote"]]
+            require(eid not in entries and len(candidates) <= 1)
+            obj = candidates[0] if candidates else None
+            entries[eid] = dict(asset=asset["id"], kind=asset["kind"], document=name,
+                                page=n, label=part["label"], line=part["line"],
+                                occurrence=obj["id"] if obj else None,
+                                box_candidate=bool(obj and obj["status"] == "candidate"))
+            if vectors:
+                passages[eid] = vectors[name, n][part["line"]-1]["vector"]
+    if passages:
+        embeddings.suggest(entries, passages)
+    return entries
+
+
+def _collect(store: Objects, pin: Ref, doc: dict, e5: bool, replay: bool) -> tuple[dict, list[Ref], dict, dict]:
+    refs, parts, passages = [], {}, {}
     links = vectors = 0
     for task in tasks(store, pin):
         ref, part = _read(store, task)
@@ -235,7 +287,8 @@ def _collect(store: Objects, pin: Ref, doc: dict, e5: bool, replay: bool) -> tup
                 if replay:
                     require(canonical(data) == canonical(embeddings.encode(lines)))
                 vectors += len(data["rows"])
-    return parts, refs, dict(shards=len(refs), links=links, vectors=vectors, quarantined=0)
+                passages[task["document"], task["page"]] = data["rows"]
+    return parts, refs, dict(shards=len(refs), links=links, vectors=vectors, quarantined=0), passages
 
 
 def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: bool = False) -> tuple[Ref, dict]:
@@ -244,7 +297,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     pin = planned(store, run)
     info = _open(store, pin)
     doc = core._manifest(store, SCOPE, info["manifest"])
-    parts, refs, counts = _collect(store, pin, doc, info["e5"] is not None, replay)
+    parts, refs, counts, passages = _collect(store, pin, doc, info["e5"] is not None, replay)
     require(not write or canonical(refs) == canonical(submitted))
     previous = {} if write else portable._json(store, sealed(store, run), portable.ROOT_LIMIT)["registry"]
     packages, pages = {}, {}
@@ -268,6 +321,8 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
         require(entry)
         packages[name] = dict(source=source, pointer=pointer, catalog=entry)
         pages[name] = [dict(method=p["method"], lines=_lines(p)) for p in checked["pages"]]
+        parts[name] = [dict(assets=[a for a in checked["assets"] if a["page"] == p["page"]])
+                       for p in checked["pages"]]
         ocr += sum(p["method"] == "ocr" for p in checked["pages"])
         boxes += sum(a["status"] == "candidate" for a in checked["assets"])
     index = core.project(doc, pages, info["manifest"], SCOPE)
@@ -275,13 +330,16 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     assets = index["assets"]
     counts.update(documents=len(pages), pages=len(info["pages"]), ocr=ocr, boxes=boxes,
                   assets=len(assets), evidence=sum(len(a["parts"]) for a in assets))
+    entries = _entries(index, parts, passages)
+    counts.update(entries=len(entries), neighbors=sum("candidate" in e for e in entries.values()))
+    entry_ref = _object(store, f"etl/{run}/entries.json", canonical(entries), write)
     artifact = _object(store, f"artifacts/{SCOPE}/{build}.json", canonical(index), write)
     if write:
         store.cas(f"BUILD#{SCOPE}#{build}", 0, dict(generation=1, artifact=artifact))
     loaded, _ = core.load(store, SCOPE, build)
     require(canonical(loaded) == canonical(index))
     root = dict(schema=SCHEMA, plan=pin, build=build, artifact=artifact, shards=refs,
-                registry=packages, counts=counts)
+                registry=packages, counts=counts, entries=entry_ref)
     raw = canonical(root)
     require(len(raw) <= portable.ROOT_LIMIT)
     seal = _object(store, f"etl/{run}/release.json", raw, write)

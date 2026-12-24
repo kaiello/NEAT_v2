@@ -45,7 +45,7 @@ def review(rt: handlers.Runtime, run: str, active: bool = False) -> dict:
 
 
 def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False) -> dict:
-    seal, root = _build(rt.store, run, None)
+    seal, root = _build(rt.store, run, None, replay=True)
     require(approved == seal["sha256"] and type(expected) is int)
     info = _open(rt.store, root["plan"])
     old = rt.store.read("HEAD#" + SCOPE)

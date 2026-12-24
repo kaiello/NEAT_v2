@@ -74,3 +74,18 @@ def encode(lines: list[str]) -> dict:
     result = dict(profile=config, rows=rows)
     validate(lines, result)
     return result
+
+
+def suggest(entries: dict, passages: dict) -> None:
+    """One other-asset neighbor per eligible evidence line, for review only."""
+    import numpy as np
+
+    ids = sorted(passages)
+    vectors = np.asarray([passages[key] for key in ids], dtype=np.float64)
+    for key, vector in zip(ids, vectors, strict=True):
+        scores = vectors @ vector
+        options = [(round(float(score), 6), target) for target, score in zip(ids, scores, strict=True)
+                   if score >= .8 and entries[key]["asset"] != entries[target]["asset"]]
+        if options:
+            score, target = max(options)
+            entries[key]["candidate"] = dict(evidence=target, cosine=score)
