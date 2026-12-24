@@ -11,6 +11,7 @@ _HEADER = re.compile(r"(Figure|Fig\.|Table) ([a-z]*[0-9]+(?:[.-][0-9]+)*[a-z]?"
                      r"(?:-[a-z])?(?:\([a-z]\))?)", re.I | re.ASCII)
 _MARKER = re.compile(r"(?: ?\(\s*continued\.?\s*\)|(?: -)? continued(?=$|[.:]))", re.I)
 _TITLE = re.compile(r"(?::.*|\.(?: .+)?|(?: -)? \w.*)")
+_UNCERTAIN = re.compile(r"^(?: -)? continued\b|\(\s*continued\.?\s*\)", re.I)
 
 
 def fold(text: str) -> str:
@@ -30,7 +31,9 @@ def parse(text: str) -> tuple[str, str, bool] | None:
     marker = _MARKER.match(rest)
     if marker:
         rest = rest[marker.end():]
-    if rest and not _TITLE.fullmatch(rest):
+    # Withhold malformed, misplaced or repeated markers instead of
+    # silently reinterpreting the whole suffix as an ordinary title.
+    if rest and (not _TITLE.fullmatch(rest) or _UNCERTAIN.search(rest)):
         return None
     return kind, header[2], marker is not None
 
