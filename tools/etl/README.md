@@ -380,3 +380,11 @@ The broader [project roadmap](../../docs/build-plan.md#roadmap) remains
 subject to its own review. Require an approved environment, explicit
 corpus permission and independent validation of these missing gates
 before any real ingest or release.
+
+## PR13 roadmap · indexed retrieval
+
+The [hybrid retrieval experiment](hybrid/README.md) consumes the small
+synthetic release after local activation. It tests ticket-isolated native
+indexes, evidence discovery, original-page verification and an optional
+visual comparison. The capacity seal has no retrieval authority. Keep the
+existing ingest and read-only review skills unchanged.
