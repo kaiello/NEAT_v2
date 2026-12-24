@@ -65,6 +65,19 @@ class Handler(unittest.TestCase):
         self.assertEqual(ask(self.rt, "A2"), dict(status="withheld"))
         self.adapter.path.assert_not_called()
 
+    def test_qualified_occurrence_must_match_the_segment(self):
+        row, = self.engine.rows.values()
+        row["occurrence"] = "e"*64
+        self.assertEqual(ask(self.rt, "A2"), dict(status="withheld"))
+
+    def test_normalized_table_without_reviewed_cells(self):
+        item = dict(key="T2", kind="table", document="book", id="s"*64, parts=[
+            dict(page=1, id="header", quote="Table T2: Tool kit."),
+            dict(page=1, id="row", quote="Pins 3")])
+        self.engine.inventory.assets.append(item)
+        self.engine.nominate.return_value = ["T2"]
+        self.assertEqual(ask(self.rt, "How many pins in T2?"), dict(status="abstained"))
+
     def test_wrong_graph_or_row(self):
         row, = self.engine.rows.values()
         row["page"] = 2

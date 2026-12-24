@@ -73,3 +73,11 @@ class Nomination(unittest.TestCase):
         self.assertEqual(select("D1.", items, ["D1.", "D1"])[1][0].key, "D1.")
         long = asset("C1", *["Figure C1: Card."] * 97)
         self.assertEqual(select("C1", [long], ["C1"]), ("abstained", []))
+
+    def test_only_context_preserving_vocabulary_and_typed_prefix(self):
+        items = [asset("D1A", "Figure D1A: Closed latch."), asset("D1B", "Figure D1B: Open latch.")]
+        self.assertEqual(select("Find the bolted latch drawing", items, ["D1A"]), ("abstained", []))
+        self.assertEqual(select("Show figure D1", items, ["D1A", "D1B"]), ("ambiguous", ["D1A", "D1B"]))
+        self.assertEqual(select("Show table D1", items, ["D1A", "D1B"]), ("abstained", []))
+        kit = asset("T1", "Table T1: Kit.", "Pins 2", kind="table")
+        self.assertEqual(select("Show T1 row 2 pins", [kit], ["T1"]), ("abstained", []))

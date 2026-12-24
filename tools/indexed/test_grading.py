@@ -91,3 +91,11 @@ class Grading(unittest.TestCase):
             self.assertFalse(grade(case, bad)["matched"])
             self.assertFalse(grade(case, dict(good, evidence=[row(FIG, "f")]))["matched"])
         self.assertFalse(grade(tie, dict(choices, candidates=["F2", "F1"]))["matched"])
+
+    def test_legacy_rows_cannot_stand_in_for_indexed_metadata(self):
+        for item in self.result["evidence"]:
+            del item["role"], item["asset_id"]
+        self.assertTrue(grade(LOCK, self.result)["matched"])
+        outcome = grade(LOCK, self.result, indexed=True)
+        self.assertFalse(outcome["typed"])
+        self.assertFalse(outcome["matched"])
