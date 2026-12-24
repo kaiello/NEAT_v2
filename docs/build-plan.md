@@ -81,6 +81,14 @@ stands. Keep prior evaluations closed.
 owner decision. Require [console review](aws-console-checklist.md) and
 explicit owner approval of the exact artifact and target before deployment.
 
+## Card 14A · opt-in indexed Search
+
+[R71](card14a.md#r71-contract) connects scoped native nominations to
+witness selection and independently authorized Source delivery. Keep
+the default reader, R70 measurements and deferred gates unchanged.
+Use the [public development gate](card14a.md#public-engineering-gate)
+before an independent review.
+
 ## Original sequence
 
 | Card | Work | Exit gate |
