@@ -49,7 +49,7 @@ def _load(folder: Path):
     return tokenizer, session
 
 
-def encode(lines: list[str]) -> dict:
+def _encode(lines: list[str], prefix: str) -> list[dict]:
     rows = _anchors(lines)
     tokenizer, session = _load(rank.model_dir())
     import numpy as np
@@ -58,7 +58,7 @@ def encode(lines: list[str]) -> dict:
     # here for vector export and reject a truncated passage.
     config = profile()
     for batch in batched(rows, 8):
-        tokens = tokenizer.encode_batch([config["prefix"] + lines[r["line"] - 1] for r in batch])
+        tokens = tokenizer.encode_batch([prefix + lines[r["line"] - 1] for r in batch])
         require(all(0 < len(t.ids) <= config["max_tokens"] for t in tokens))
         mask = np.asarray([t.attention_mask for t in tokens], dtype=np.int64)
         feeds = dict(input_ids=np.asarray([t.ids for t in tokens], dtype=np.int64),
@@ -71,7 +71,17 @@ def encode(lines: list[str]) -> dict:
         require(np.isfinite(norms).all() and (norms > 0).all())
         for row, vector in zip(batch, pooled / norms, strict=True):
             row["vector"] = vector.tolist()
-    result = dict(profile=config, rows=rows)
+    return rows
+
+
+def query_vector(question: str) -> list[float]:
+    """Use the same verified E5 session and pooling, with the query prefix."""
+    return _encode([question], "query: ")[0]["vector"]
+
+
+def encode(lines: list[str]) -> dict:
+    config = profile()
+    result = dict(profile=config, rows=_encode(lines, config["prefix"]))
     validate(lines, result)
     return result
 
