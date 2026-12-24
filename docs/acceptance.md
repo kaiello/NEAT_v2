@@ -1614,3 +1614,27 @@ verified source reads, denied access, revocation, cold and warm latency,
 and provider usage separately. A model suggestion must never count as
 a verified hit. Preserve incomplete and failed measurements. Stop at
 the public checkpoint before authoring independent questions.
+
+## Documentation checks at Card 6d
+
+R10 and R54 · 2026-12-24 UTC · [Research results](research-index.md) ·
+[Test commands](test-index.md#local-checks). This local check of the public
+source at `c6c59cd9625159cec491b80b9c715cda3aaa6935` used Linux x86-64,
+CPython 3.12.14, Tesseract 5.5.0 and the [host pins](../requirements.txt)
+for Docling, PDFium, Pillow, ReportLab, PyYAML and the Neo4j driver.
+
+Default discovery passed 260 tests and skipped 34 graph or E5 checks.
+The 60 Card 6d tests all passed, including the mocked comparison.
+All 12 manifest tests passed, including CLI round trips on four corpora.
+These subsets overlap discovery. An initial extraction error cleared after
+installing the pinned dependencies. Two entry points remained blocked.
+
+```sh
+python -B -m neat.demo smoke
+python -B tools/check_card6d.py --commit c6c59cd9625159cec491b80b9c715cda3aaa6935
+```
+
+Smoke exited 1 with Podman unavailable after the driver was installed.
+The Windows runner exited 2 at checkout on Linux. No real graph, E5,
+package build, hosted comparison, independent evaluation, CI or deployment
+ran in this documentation check. The original receipts remain unchanged.

@@ -4,6 +4,9 @@ The [goal](../GOAL.md) and [requirements](spec.md) govern these cards.
 Require a separate commit for the intent and acceptance boundary before the
 first implementation. Keep fixture truth independent of returned answers.
 
+For measured outcomes through Card 6d, see the [research index](research-index.md)
+and [test index](test-index.md). The exit gates below describe requirements.
+
 | Card | Work | Exit gate |
 | --- | --- | --- |
 | 0 | Pin the contract, commands, scope and approval boundaries. | Internal links resolve, private origin verified, source inventory reviewed. |
