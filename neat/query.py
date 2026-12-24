@@ -72,6 +72,34 @@ def _candidate_keys(ranker, term, assets):
     return ("candidates", keys) if keys else ("abstained", [])
 
 
+def _local_selection(rt, question, assets, ranker):
+    """R51. Accept only bounded projected choices from a trusted local test harness."""
+    from copy import deepcopy
+    from .store import LocalStore
+
+    require(isinstance(rt.store, LocalStore) and rt.proposal is None)
+    pool, (status, hits) = rt.test_selector(question, deepcopy(assets), ranker)
+    require(isinstance(pool, selection.Pool) and pool.inventory.assets == assets)
+    require(len(pool.choices) <= selection.LIMIT and len(pool.targets) <= 3)
+    allowed = {c.key for c in pool.choices}
+    require(len(allowed) == len(pool.choices))
+    windows = set(selection.passages(assets))
+    require(all(type(c.part) is int and (c.key, c.part, c.passage) in windows for c in pool.choices))
+    require(type(hits) is list)
+    if status == "abstained":
+        require(not hits)
+    else:
+        require(pool.targets and not pool.overflow and 1 <= len(hits) <= 3)
+        if status == "ambiguous":
+            require(len(hits) >= 2 and len(set(hits)) == len(hits) and set(hits) <= allowed)
+        else:
+            require(all(type(h) is tuple and len(h) == 2 and h[0] in allowed
+                        and h[1] in ("reference", "lexical", "semantic", "hybrid") for h in hits))
+            require(len({k for k, _ in hits}) == len(hits))
+            require(status == ("sources" if all(b == "reference" for _, b in hits) else "candidates"))
+    return status, hits
+
+
 def lookup(rt, subject, body, *, trace=None):
     """Optional local diagnostics contain only counts and fixed status words."""
     if trace is not None:
@@ -122,7 +150,10 @@ def lookup(rt, subject, body, *, trace=None):
         # the original normalization and unchanged tokenization.
         text = body["question"] if mode == "v3" else question
         options = {"trace": trace} if mode == "v3" and trace is not None else {}
-        status, seeds = selectors[mode].select(text, assets, ranker, **options)
+        if mode == "v3" and rt.test_selector is not None:
+            status, seeds = _local_selection(rt, text, assets, ranker)
+        else:
+            status, seeds = selectors[mode].select(text, assets, ranker, **options)
     else:
         # R16 comparator retains the original key-only result for non-exact hits.
         if prefix:
