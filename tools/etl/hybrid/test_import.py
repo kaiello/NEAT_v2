@@ -76,3 +76,16 @@ class Import(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             qualified.load(None, deny, "reader", "0"*64, lambda: self.fail("manifest"), lambda m: False)
+
+    def test_same_pair_has_two_distinct_anchors(self):
+        doc = fixture()
+        source = doc["assets"][0]["parts"][0]
+        source["quote"] += " Refer to A1."
+        doc["links"].append(dict(source="switch", part=0, relation="reference",
+                                 start=source["quote"].rindex("A1"), target="A1"))
+        raw = core.canonical(doc)
+        index, _, edges = bridge.project(raw, sha256(raw).hexdigest(), lambda m: m == doc)
+        self.assertEqual(len(edges), 4)
+        self.assertEqual(bridge.route(index, edges, "switch"), ("ambiguous", ["A1", "A2"]))
+        self.assertEqual([e["relation"] for e in edges if e["source"] == "switch"],
+                         ["see_also", "see_also", "reference"])
