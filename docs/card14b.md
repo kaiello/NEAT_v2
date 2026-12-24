@@ -52,3 +52,9 @@ and retain unnumbered captions as printed anchors without geometry.
 For v2 references only, allow the reader's ASCII case variant of a
 reviewed target while preserving its exact printed span. Redirects and
 qualified/v1 retain literal matching.
+
+For an ordinary release, feed the registry's route projection and the
+active engine directly to the qualified resolver. Preserve the reader's
+original build, evidence IDs and ticket when checking printed edges in
+Neo4j. The separate import of a canonical bundle creates distinct IDs.
+Do not issue a reader link with a normalized import ID.

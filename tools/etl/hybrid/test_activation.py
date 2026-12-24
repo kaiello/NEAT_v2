@@ -72,6 +72,11 @@ class Activation(unittest.TestCase):
             with patch.object(native.Native, "_write", side_effect=AssertionError("active index write")):
                 self.assertEqual(engine.build(), engine.verify())
             result = bench.retrieve(rt, engine, "reader", "latch service", **pins)
+            view = release.registry(rt, "a", "reader", **pins)
+            self.assertEqual(qualified.resolve(engine, view.index, "reader", "latch service", **pins),
+                             ("redirect", ["latch service", "F21A"]))
+            self.assertEqual(view.index["build"], engine.head["build"])
+            self.assertIn(result["evidence"][0]["id"], {e["eid"] for e in engine.edges})
             link = result["evidence"][-1]["link"]
             self.assertEqual(b64decode(open_source(rt, link)["body"]), etl._fixture("r1")["atlas"][0])
             events.clear()
