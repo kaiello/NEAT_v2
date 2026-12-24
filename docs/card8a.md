@@ -337,3 +337,8 @@ support again before an approved crop. Keep a detailed positive pair
 and record the separate cost of withholding a real disconnected path.
 Preserve all prior gold, thresholds and results. Re-extract and review
 from the original under v6. Earlier roots and decisions remain historical.
+
+For delivery, require the whole requested rectangle to pass the pixel
+check. Separate members may support a page location, but cannot authorize
+a crop with a blank row or column through its interior. A re-pinned
+manifest pointing at unrelated marks must still return only the page.

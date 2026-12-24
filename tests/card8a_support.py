@@ -161,3 +161,47 @@ class Support(unittest.TestCase):
         doc = self.round_trip(raw, 1)
         item, = doc["assets"]
         self.page_only(raw, doc, item)
+
+    def test_members_outside_a_repinned_region_cannot_supply_ink(self):
+        from tests.card8a_registry_review import reidentify
+
+        out = BytesIO()
+        pdf = Canvas(out, pagesize=(500, 500), invariant=1)
+        for x in (20, 90, 160):
+            pdf.rect(x, 410, 40, 40, fill=1, stroke=0)
+        pdf.setFillColor("white")
+        pdf.rect(100, 110, 220, 100, fill=1, stroke=0)
+        pdf.setFillColor("black")
+        pdf.drawString(110, 160, "Text only")
+        pdf.drawString(100, 85, "Figure A1: Main.")
+        pdf.showPage()
+        pdf.save()
+        raw = out.getvalue()
+        doc = observe(raw)
+        item, = doc["assets"]
+        self.assertEqual(item["status"], "unresolved")
+        shape = doc["pages"][0]["placements"][3]
+        shape.pop("components")
+        shape.update(kind="foreground", carrier=0, members=[1, 2])
+        item.update(reason="unique", status="candidate", placement=3, box=shape["box"])
+        reidentify(doc, item)
+        digest = pin(doc)
+        decision = review(doc, digest, [item["id"]])
+        view = preview(raw, doc, digest, item["id"], decision)
+        self.assertEqual((view.mode, view.sha256), ("page", doc["pages"][0]["png_sha256"]))
+
+    def test_reviewed_split_band_with_an_interior_gap_stays_on_page(self):
+        out = BytesIO()
+        pdf = Canvas(out, pagesize=(400, 500), invariant=1)
+        for rect in ((35, 196, 330, 230), (120, 187, 160, 6), (64, 123, 105, 60), (221, 123, 105, 60)):
+            pdf.rect(*rect, fill=1, stroke=0)
+        pdf.drawCentredString(200, 84, "Figure M45: Diptych.")
+        pdf.showPage()
+        pdf.save()
+        raw = out.getvalue()
+        doc = self.round_trip(raw, 1)
+        item, = doc["assets"]
+        digest = pin(doc)
+        decision = review(doc, digest, [item["id"]])
+        view = preview(raw, doc, digest, item["id"], decision)
+        self.assertEqual((view.mode, view.sha256), ("page", doc["pages"][0]["png_sha256"]))
