@@ -12,7 +12,7 @@ from time import perf_counter
 from neat import connection, core, evidence, handlers
 from neat.core import require
 from neat.local_client import open_source
-from tools.etl import pipeline as etl, release
+from tools.etl import embeddings, pipeline as etl, release
 from tools.etl.__main__ import _ingest
 from . import bench, visual
 from .test_search import AMBIGUOUS, PROBES, REFUSE, SUPPORT, truth
@@ -197,6 +197,8 @@ def main():
         parser.error("--graph-vote requires the small bench")
     logging.getLogger("neo4j").setLevel(logging.ERROR)
     try:
+        # Both local launchers import the driver, which may load PyArrow.
+        embeddings.initialize()
         launcher = connection.local_graph
         if args.standalone:
             from .standalone import sandbox

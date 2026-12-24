@@ -8,7 +8,7 @@ from time import perf_counter
 from neat import connection, core, handlers
 from neat.core import require
 from neat.local_client import ask, open_source
-from . import pipeline as etl, release
+from . import embeddings, pipeline as etl, release
 
 
 FOLDER = Path("out/parallel-ingest")
@@ -57,6 +57,8 @@ def _ingest(store, run, edition, expected, workers, e5, plan_only=False, pool=No
 def benchmark(e5: bool) -> dict:
     results, baseline = [], None
     # Keep shared import and fixture initialization out of the first timing.
+    if e5:
+        embeddings.runtime()
     etl._fixture("r1")
     for workers in (1, 2, 4):
         with etl.processes(workers) as pool:
@@ -72,6 +74,8 @@ def benchmark(e5: bool) -> dict:
 
 
 def smoke(e5: bool, neo4j: bool) -> dict:
+    if e5:
+        embeddings.initialize()
     with TemporaryDirectory() as folder:
         store = etl.Objects(folder)
         first = _ingest(store, "first", "r1", 0, 2, e5)

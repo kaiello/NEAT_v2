@@ -72,6 +72,10 @@ def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, wri
     require(type(expected) is int and 0 <= expected < 2**63-1)
     meta = dict(schema=SCHEMA, profile=contract.PROFILE, scope=SCOPE, edition=edition, run=run,
                 expected=expected, e5=embeddings.profile() if e5 else None)
+    # The fixture imports Docling. Review and publish recover E5 from
+    # the stored plan even though their CLI has no model flag.
+    if e5:
+        embeddings.runtime()
     docs, pages = {}, []
     for name, (raw, labels, assets) in sorted(_fixture(edition).items()):
         key = f"sources/{SCOPE}/{edition}/{name}.pdf"
@@ -198,6 +202,9 @@ def worker(event: Task, context, *, store: Objects) -> Ref:
         doc = core._manifest(store, SCOPE, info["manifest"])
         name = event["document"]
         if stage == "page":
+            # A spawned page worker can later receive a vector task.
+            if info["e5"] is not None:
+                embeddings.runtime()
             from tools.assets8a.inventory import inventory
             source = doc["documents"][name]["source"]
             result = inventory(store.get(source), SCOPE, info["edition"], name, source["version"], [event["page"]])

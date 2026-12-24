@@ -106,7 +106,10 @@ process may exit after the private handoff. The following Python interface
 has no built-in file or network transport.
 
 ```python
+from tools.etl import embeddings
 from tools.etl.hybrid import qualified
+
+embeddings.initialize()  # Before the caller imports Neo4j and opens graph.
 
 engine, index = qualified.load(graph, current, subject, manifest_sha256, read, verify)
 counts = engine.build()
@@ -114,6 +117,13 @@ ranking = engine.compare(subject, query, edition=edition, generation=generation)
 decision, keys = qualified.resolve(engine, index, subject, key,
                                    edition=edition, generation=generation)
 ```
+
+The [Windows replay](../../../docs/pr13.md#native-replay) uses the ordinary
+CLI. It verifies and initializes E5 before either graph launcher imports
+the driver. For the Python interface, keep PDF parsing separate and call
+`embeddings.initialize()` in a fresh process before importing Neo4j,
+pandas or PyArrow. Initialization opens only the pinned local session.
+Authorization and source verification still precede any passage encoding.
 
 The caller supplies an isolated local NeoGraph and an independently
 approved manifest hash. `current(subject)` must reauthorize a trusted

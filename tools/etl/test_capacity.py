@@ -1,8 +1,14 @@
 """Independent synthetic capacity controls for R01–R04 and R61–R67."""
 from collections import Counter
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from .check import prepare_collection
+
+prepare_collection()
 
 from neat.core import canonical, decode
 from tests.card8a_occurrences import sheets
@@ -13,6 +19,22 @@ from .pipeline import Objects
 
 
 class Fixture(unittest.TestCase):
+    def test_optional_peak_memory(self):
+        code = """import sys
+sys.modules["resource"] = None
+from tools.etl.hybrid import atlas
+if atlas.cap._peaks() != (None, None):
+    raise ValueError("unavailable process metrics")
+"""
+        subprocess.run([sys.executable, "-B", *(["-O"] if not __debug__ else []), "-c", code],
+                       check=True, timeout=30)
+        with patch("sys.platform", "win32"):
+            self.assertEqual(cap._peaks(), (None, None))
+        resource = Mock(RUSAGE_SELF=0, RUSAGE_CHILDREN=1)
+        resource.getrusage.side_effect = [Mock(ru_maxrss=187), Mock(ru_maxrss=314)]
+        with patch.dict("sys.modules", resource=resource), patch("sys.platform", "linux"):
+            self.assertEqual(cap._peaks(), (187, 314))
+
     def test_scale(self):
         raw = fixture.pdf()
         self.assertGreater(len(raw), 3 * 1024**2)
@@ -149,9 +171,6 @@ class Windows(unittest.TestCase):
 
 class AtlasCLI(unittest.TestCase):
     def test_serial_parallel_complete_and_identical(self):
-        import subprocess
-        import sys
-
         baseline = None
         for workers in (1, 4):
             command = [sys.executable, "-B", *(["-O"] if not __debug__ else []),

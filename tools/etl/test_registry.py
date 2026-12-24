@@ -2,6 +2,10 @@
 from copy import deepcopy
 import unittest
 
+from .check import prepare_collection
+
+prepare_collection()
+
 from neat.core import canonical
 from tests.card8a_occurrences import edges, observe, sheets
 from tests.card8a_portable import BytesStore

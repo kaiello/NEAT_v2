@@ -34,11 +34,22 @@ def validate(lines: list[str], result: dict) -> None:
         require(abs(math.hypot(*v) - 1) < 1e-5)
 
 
+def runtime():
+    """Load the native runtime before PyArrow in a mixed E5/PDF process."""
+    import onnxruntime
+    return onnxruntime
+
+
+def initialize() -> None:
+    """Open the pinned, reusable CPU session before importing a graph driver."""
+    _load(rank.model_dir())
+
+
 @lru_cache(maxsize=1)
 def _load(folder: Path):
     config = rank._read(folder / "tokenizer.json")
     model = rank._read(folder / "model.onnx")
-    import onnxruntime as ort
+    ort = runtime()
     from tokenizers import Tokenizer
 
     tokenizer = Tokenizer.from_str(config.decode())

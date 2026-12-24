@@ -140,6 +140,11 @@ English Tesseract and a fresh private working directory at repository
 root. Enable `--e5` only with `requirements-rank.txt` and the approved
 offline `NEAT_MODEL_DIR` pair from `neat.rank.FILES`. It is required for
 both E5 review and publication. Never download a replacement on failure.
+For the [Windows checks](../../docs/pr13.md#native-replay) start a fresh
+process per command. On E5 plans the coordinator and mixed page workers
+import ONNX Runtime before Docling. They load the verified session when
+encoding. Reuse a worker pool only within the same plan mode. Disabled
+plans require neither ONNX Runtime nor model files.
 The application writes only generated fixtures and private state under
 ignored `out/parallel-ingest`, or a temporary directory for benchmarks,
 tests and smoke checks. Never share the database with a live reader.
@@ -360,6 +365,8 @@ shutdown, verified storage and assembly. `total_s` adds the second fixture
 generation and 190 full-original comparisons with exact viewer fragments.
 Linux peak RSS values describe the coordinator and largest child
 separately in KiB. They do not measure concurrent aggregate memory.
+When Linux resource accounting is unavailable, including on Windows,
+`parent_peak_kib` and `child_peak_kib` are JSON null.
 
 ### Remaining deployment gates
 

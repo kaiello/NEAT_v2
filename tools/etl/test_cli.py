@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from neat import core
+from neat import core, rank
 from . import __main__ as cli
 from .pipeline import Objects
 
@@ -23,9 +23,12 @@ class Commands(unittest.TestCase):
     def cli(self, *args, code=0):
         # Import from the checkout without exposing a path parameter on the CLI.
         root = Path(__file__).resolve().parents[2]
+        env = dict(os.environ, PYTHONPATH=str(root))
+        if os.getenv("NEAT_RANK_TEST") == "1":
+            env["NEAT_MODEL_DIR"] = str(rank.model_dir().absolute())
         result = subprocess.run([sys.executable, "-B", *(["-O"] if not __debug__ else []),
                                  "-m", "tools.etl", *args], cwd=self.cwd, capture_output=True,
-                                env=dict(os.environ, PYTHONPATH=str(root)), timeout=90)
+                                env=env, timeout=90)
         self.assertEqual(result.returncode, code, result.stderr[-400:])
         return json.loads(result.stdout)
 
@@ -54,6 +57,21 @@ class Commands(unittest.TestCase):
               redirect_stdout(StringIO()) as output):
             self.assertEqual(cli.main(), 1)
         self.assertEqual(json.loads(output.getvalue()), dict(status="blocked", command="ingest"))
+
+    @unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "local pinned E5 required")
+    def test_two_worker_e5_then_fresh_read_only_review(self):
+        result = self.cli("ingest", "--run", "first", "--edition", "r1",
+                          "--expected", "0", "--workers", "2", "--e5")
+        self.assertEqual((result["pages"], result["shards"]), (10, 30))
+        store = Objects.existing(self.folder)
+        before = store.path.read_bytes()
+        report = self.cli("review", "--run", "first")
+        self.assertEqual(before, store.path.read_bytes())
+        self.assertEqual(report["sha256"], result["sha256"])
+        self.assertEqual((report["shards"], report["quarantined"], report["reopened"]), (30, 0, 0))
+        self.assertTrue(report["e5"])
+        self.assertGreater(report["vectors"], 10)
+        self.assertIsNone(store.read("HEAD#bench"))
 
     def test_cli_requires_explicit_review_and_publication(self):
         review = ("review", "--run", "first")

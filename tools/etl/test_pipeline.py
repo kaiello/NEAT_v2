@@ -7,6 +7,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from .check import prepare_collection
+
+prepare_collection()
+
 from neat import core, handlers
 from neat.local_client import ask, open_source
 from tools.assets8a import portable

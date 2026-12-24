@@ -3,7 +3,7 @@ import argparse
 from functools import partial
 from hashlib import sha256
 from io import BytesIO
-import resource
+import sys
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import TypedDict
@@ -226,6 +226,18 @@ def source(store: Objects, link: Link, *, grants: set[str]) -> tuple[bytes, str]
     return original.raw, f"#page={n}"
 
 
+def _peaks() -> tuple[int | None, int | None]:
+    """Linux ru_maxrss reports KiB. Do not assume other platforms use those units."""
+    if sys.platform == "linux":
+        try:
+            import resource
+            return (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                    resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+        except (ImportError, OSError):
+            pass
+    return None, None
+
+
 def trial(workers: int, window: int, max_pages: int, max_mib: int) -> dict:
     with TemporaryDirectory() as directory:
         store = Objects(directory)
@@ -247,6 +259,7 @@ def trial(workers: int, window: int, max_pages: int, max_mib: int) -> dict:
             link = Link(seal=seal, page=n, occurrence=by_page.get(n))
             require(source(store, link, grants={SCOPE}) == (expected, f"#page={n}"))
         end = perf_counter()
+        parent, child = _peaks()
         return dict(root["counts"], workers=workers, window=window, windows=len(jobs),
                     source_bytes=info["size"], source_sha256=info["source"]["sha256"],
                     occurrences_sha256=sha256(canonical(rows)).hexdigest(),
@@ -256,8 +269,7 @@ def trial(workers: int, window: int, max_pages: int, max_mib: int) -> dict:
                     cross_window=sum(bool(r["previous"]) and (r["page"]-1) % window == 0 for r in rows),
                     plan_s=round(ready-start, 3), work_s=round(done-ready, 3), join_s=round(sealed-done, 3),
                     pages_per_s=round(len(info["labels"])/(sealed-start), 3), readback_s=round(end-sealed, 3),
-                    total_s=round(end-start, 3), parent_peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-                    child_peak_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+                    total_s=round(end-start, 3), parent_peak_kib=parent, child_peak_kib=child)
 
 
 def main() -> int:
