@@ -43,9 +43,14 @@ class Audit(unittest.TestCase):
     def test_binding_and_disposition(self):
         result = self.result()
         self.assertTrue(grade(self.case, result, indexed=True)["matched"])
-        for field, bad in (("generation", 7), ("edition", "r3"), ("scope", "other"),
+        for field, bad in (("generation", 7), ("generation", 8.0), ("edition", "r3"), ("scope", "other"),
                            ("build", "f"*64), ("sources", dict(folio=dict(version="v8", sha256="b"*64)))):
             self.assertFalse(grade(self.case, dict(result, **{field: bad}), indexed=True)["matched"])
+        self.assertFalse(grade(self.case, dict(result, status="verified"), indexed=True)["matched"])
+        self.assertFalse(grade(self.case, dict(result, path=[]), indexed=True)["matched"])
+        wrong = deepcopy(result)
+        wrong["evidence"][0]["index"] = False
+        self.assertFalse(grade(self.case, wrong, indexed=True)["matched"])
         wrong = deepcopy(result)
         wrong.update(status="verified", path=wrong.pop("hits")[0]["path"])
         self.assertFalse(grade(self.case, wrong, indexed=True)["matched"])
@@ -67,14 +72,39 @@ class Audit(unittest.TestCase):
         self.assertFalse(result["ordered"])
         self.assertFalse(result["matched"])
 
-    def test_wrong_same_page_occurrence_with_consistently_rekeyed_segment(self):
+    def test_page_fragment_and_release_query_are_independent(self):
+        result = self.result()
+        link = self.rows[2]["link"]
+        for before, after in (("#page=2", "#page=1"), ("generation=8", "generation=9"),
+                              ("edition=r4", "edition=r3"), ("page=2#", "page=3#")):
+            self.rows[2]["link"] = link.replace(before, after)
+            self.assertFalse(grade(self.case, result, indexed=True)["matched"])
+
+    def test_wrong_same_page_occurrence_with_consistently_rekeyed_segments(self):
         from .cases import BLUE, RED, BOOK_REVIEW
+        from .grading import check_identity
+
         case = next(c for c in BOOK_REVIEW if c.expected == ("A2", "A1"))
         rev = case.release
         self.assertEqual(RED.page, BLUE.page)
         self.assertNotEqual(rev.occurrences[RED], rev.occurrences[BLUE])
-        self.rows[1]["occurrence"] = rev.occurrences[BLUE]
-        self.assertFalse(grade(self.case, self.result(), indexed=True)["matched"])
-        result = self.result()
-        result["evidence"][2]["link"] = result["evidence"][2]["link"].replace("#page=2", "#page=1")
-        self.assertFalse(grade(self.case, result, indexed=True)["matched"])
+        for swap in (False, True):
+            rows, hits = [], []
+            for line, other in ((BLUE, RED), (RED, BLUE)):
+                aid = core.identify("asset", rev.build, line.document, line.asset, line.kind)
+                occ = rev.occurrences[other if swap else line]
+                anchor = dict(page=line.page, label=line.label, line=line.line, quote=line.quote,
+                              method=line.method, occurrence=occ)
+                eid = core.identify("qualified-segment", aid, anchor)
+                link = (f"/pilot/v1/source/{eid}?edition={rev.edition}&generation={rev.generation}"
+                        f"&build={rev.build}&document={line.document}&page=1#page=1")
+                rows.append(dict(line._asdict(), id=eid, asset_id=aid, index=0, occurrence=occ,
+                                 link=link, role="support"))
+                check_identity(rev.build, rows[-1], True)
+                hits.append(dict(seed=line.asset, basis="hybrid", relevance="lookup",
+                                 path=[dict(id=aid, via="DIRECT", evidence=[eid])]))
+            version, digest = rev.sources["book"]
+            result = dict(status="sources", scope=rev.scope, edition=rev.edition, generation=rev.generation,
+                          build=rev.build, candidates=list(case.expected), evidence=rows, hits=hits,
+                          sources=dict(book=dict(version=version, sha256=digest)))
+            self.assertEqual(grade(case, result, indexed=True)["matched"], not swap)

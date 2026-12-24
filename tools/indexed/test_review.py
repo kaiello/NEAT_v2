@@ -39,6 +39,7 @@ class Review(unittest.TestCase):
         status, picks = select("Show all pages for the violet rotor photo", [item, other], ["K9", "K8"])
         self.assertEqual(status, "sources")
         self.assertEqual(picks[0].support, ("K8-0", "K8-1", "K8-2"))
+        self.assertEqual(select("Open all pages of the violet rotor photo", [item], ["K8"])[1], picks)
         self.assertEqual(select("Open both pages of K8", [item], ["K8"]), ("abstained", []))
         self.assertEqual(select("Show all pages for the rotor photo", [item, other], ["K8"]),
                          ("abstained", []))
@@ -75,6 +76,11 @@ class Review(unittest.TestCase):
             status, picks = select(q, items, ["J8", "X7", "Y8"])
             self.assertEqual(status, "sources")
             self.assertEqual([p.key for p in picks], expected)
+        note = asset("drive gear", "drive gear: A pinion.", kind="definition")
+        self.assertEqual(select("Show images X7 and the drive gear", items + [note],
+                                ["X7", "drive gear"]), ("abstained", []))
+        status, picks = select("Open both photos Y8 and X7", items, ["X7", "Y8"])
+        self.assertEqual((status, [p.key for p in picks]), ("sources", ["Y8", "X7"]))
         for q in ("Find images X7 and J8", "Find table J8 and image X7 and J9",
                   "Show image X7 and image J8", "Show image Y8 and table J8 on page 2"):
             self.assertEqual(select(q, items, ["X7", "Y8", "J8"]), ("abstained", []))
@@ -84,5 +90,6 @@ class Review(unittest.TestCase):
         items = [asset(k, k + ": A fitting.", kind="definition") for k in keys]
         q = "Locate the bypass valve"
         self.assertEqual(select(q, items[:3], keys[:3]), ("ambiguous", keys[:3]))
+        self.assertEqual(select("Find the bypass valves", items[:3], keys[:3]), ("ambiguous", keys[:3]))
         for bad, pool in ((q, keys[:2]), (q, keys), ("Find the bent bypass valve", keys[:3])):
             self.assertEqual(select(bad, items[:max(3, len(pool))], pool), ("abstained", []))
