@@ -20,6 +20,14 @@ def _words(text: str) -> tuple[str, ...]:
     return tuple(nlp.STATES.get(w, nlp.singular(w)) for w in re.findall("[a-z0-9]+", text.lower()))
 
 
+def within_budget(assets: list[dict]) -> bool:
+    return next(islice(evidence.passages(assets), evidence.RERANK, None), None) is None
+
+
+class _ConflictingRows(Exception):
+    """One table alone has more matching rows than the scalar request can bind."""
+
+
 def _row(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     """The supported scalar grammar is a named item and one bare integer."""
     t = d.target
@@ -42,7 +50,9 @@ def _row(asset: dict, d: plan.Demand) -> tuple[str, ...]:
         if not match or _words(match[1]) != wanted or (t.values and t.values != (match[2],)):
             continue
         matches.append((header["id"], p["id"]))
-    return matches[0] if len(matches) == 1 else ()
+    if len(matches) > 1:
+        raise _ConflictingRows
+    return matches[0] if matches else ()
 
 
 def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
@@ -54,9 +64,10 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     visual = asset["kind"] in ("figure", "image")
     if visual and not (intent.NAV_VERB.match(t.text) or t.text.startswith(("which ", "where "))):
         return ()
-    # plan.demand removes some prepositions used for document framing. Refuse
-    # an unbound spatial relation instead of silently dropping it from a caption.
-    if visual and re.search(r"\b(?:in|at|by|to|from|of|within|into)\b", t.text):
+    # Reject relations the demand parser would remove as framing.
+    request = re.sub(r"\b(upstream|downstream) of\b", r"\1", t.text)
+    if (re.search(r"\b(?:in|at|by|from|of|within|into)\b", request)
+            or visual and re.search(r"\bto\b", request)):
         return ()
     wanted = tuple(nlp.STATES.get(w, w) for w in d.caption)
     if wanted[:1] == ("about",):
@@ -65,8 +76,28 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
         return ()
     for p in asset["parts"]:
         line = p["quote"].partition(":")[2] if visual else p["quote"]
-        words = iter(_words(line))
-        if all(w in words for w in wanted):
+        if not visual and asset["kind"] == "definition":
+            line = line.partition(":")[2]
+        if nlp.NEGATION.search(line.lower()) or nlp.words(line) & {"no", "nor", "never"}:
+            continue
+        # Do not skip an intervening object or bind its modifiers to another
+        # noun. Prose may use the full printed compound name for its head noun.
+        words = [w for w in _words(line) if w not in {"a", "an", "the"}]
+        if not visual:
+            name = _words(asset["key"])
+            if len(name) > 1 and name[-1] in wanted and not set(name[:-1]) & set(wanted):
+                for i in range(len(words)):
+                    if tuple(words[i:i+len(name)]) == name:
+                        words[i:i+len(name)] = [name[-1]]
+                        break
+            words = [w for w in words if w != "to"]
+            # A state clause may intervene before an explicit time relation.
+            for i in range(len(words)-2):
+                if (words[i] in ("stay", "remain", "turn") and words[i+1] in ("on", "off")
+                        and words[i+2] in ("before", "after") and words[i+2] in wanted):
+                    del words[i:i+2]
+                    break
+        if any(tuple(words[i:i+len(wanted)]) == wanted for i in range(len(words))):
             return (p["id"],)
     return ()
 
@@ -88,7 +119,7 @@ def _witness(asset: dict, d: plan.Demand) -> Pick | None:
     return Pick(key, tuple(p["id"] for p in asset["parts"]), d.redirect)
 
 
-def _matches(target: plan.Target, inv: nlp.Inventory) -> list[Pick]:
+def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list[Pick]:
     demand = plan.demand(target, inv)
     if not demand or target.excluded_text:
         return []
@@ -96,9 +127,18 @@ def _matches(target: plan.Target, inv: nlp.Inventory) -> list[Pick]:
         return []
     if not target.keys and not target.modalities:
         return []
-    # Cheap independent competition check. A rank cutoff cannot decide
-    # uniqueness. Omitted matches veto delivery even below the ANN depth.
-    return [p for key in target.keys or inv.by_key if (p := _witness(inv.by_key[key], demand))]
+    if target.keys and not set(target.keys) <= set(owners):
+        return []
+    # Select from native nominations. Independently veto an omitted
+    # competitor anywhere in the eligible inventory, even below ANN depth.
+    try:
+        picks = [p for k in target.keys or owners if (p := _witness(inv.by_key[k], demand))]
+        if picks and not target.keys and any(_witness(a, demand) for k, a in inv.by_key.items()
+                                             if k not in owners):
+            return []
+        return picks
+    except _ConflictingRows:
+        return []
 
 
 def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, list]:
@@ -107,12 +147,14 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
     allowed = set(owners)
     if not owners or not allowed <= inv.by_key.keys():
         return nlp.EMPTY
-    text = " ".join(question.lower().split()).rstrip("?.!")
+    raw = question.lower().strip()
+    text = " ".join(raw.split()).rstrip("?.!")
     term = re.sub(r"^(?:what is |show |find |open |look up )", "", text)
-    literal = inv.by_lower.get(text) or inv.by_lower.get(term)
+    payload = re.sub(r"^(?:what is |show |find |open |look up )", "", raw)
+    literal = next((inv.by_lower[v] for v in (raw, payload, text, term) if v in inv.by_lower), None)
     if literal:
         key = literal["key"]
-        if key not in allowed:
+        if key not in allowed or not within_budget([literal]):
             return nlp.EMPTY
         return "verified", [Pick(key, tuple(p["id"] for p in literal["parts"]))]
     if term in inv.prefix:
@@ -121,13 +163,15 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
     # Reject unsupported punctuation before tokenization could erase units.
     if not re.fullmatch(r"[a-z0-9 ,'-]+", text):
         return nlp.EMPTY
+    if intent.PAGE.search(text) and plan.NUMBER.search(text):
+        return nlp.EMPTY
     targets = plan.parse(question, inv)
     if not targets or (len(targets) > 1 and (any(not t.keys for t in targets) or
             len({(t.frames, t.sources, t.destinations, t.modalities) for t in targets}) != 1)):
         return nlp.EMPTY
     picks = []
     for t in targets:
-        matches = _matches(t, inv)
+        matches = _matches(t, inv, owners)
         if not 1 <= len(matches) <= nlp.LIMIT or any(p.key not in allowed for p in matches):
             return nlp.EMPTY
         if len(matches) > 1:
@@ -138,7 +182,6 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
     if len(set(p.key for p in picks)) != len(picks):
         return nlp.EMPTY
     # Count only the owners needing proof, after discovery and competition.
-    windows = evidence.passages([inv.by_key[p.key] for p in picks])
-    if next(islice(windows, evidence.RERANK, None), None) is not None:
+    if not within_budget([inv.by_key[p.key] for p in picks]):
         return nlp.EMPTY
     return "sources", picks

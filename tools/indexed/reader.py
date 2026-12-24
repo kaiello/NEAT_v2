@@ -76,7 +76,7 @@ class Reader:
 
     def _deliver(self, who: str, head: dict, index: dict, status: str, picks: list) -> dict:
         by_key = {a["key"]: a for a in index["assets"]}
-        rows, hits = {}, []
+        rows, hits, routed = {}, [], []
         for pick in picks:
             route, keys, path = self.adapter.path(who, index, pick.key)
             if route == "ambiguous" and len(picks) == 1 and not pick.detail:
@@ -85,6 +85,9 @@ class Reader:
                     or route == "redirect" and pick.detail):
                 return dict(status="abstained")
             require(keys[0] == pick.key and 1 <= len(keys) == len(path) <= 3)
+            routed.extend(by_key[k] for k in keys)
+            if not selection.within_budget(routed):
+                return dict(status="abstained")
             delivered = []
             for i, (key, node) in enumerate(zip(keys, path, strict=True)):
                 asset = by_key[key]
