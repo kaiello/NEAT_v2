@@ -283,3 +283,34 @@ one quarter of those bounds each. Require a continuous visible band,
 small subordinate neighbors and independent review as before. An
 enclosing rectangular carrier, two large panels or missing visible
 support must still withhold the crop.
+
+### PR #10 re-review · R61, R62 and R67
+
+Pin the following controls before changing the implementation. Keep
+the v3 and v4 receipts and benchmark gold. Profile
+`docling47-pdfium430-en240-v5` changes extraction and therefore all
+profile-bound asset IDs. Preserve earlier packages separately. Reopen
+the original, extract the selected pages again, validate the complete
+registry against the independent plan and require fresh review. Do not
+retag manifests or reuse approvals. Keep the v1 transport envelopes
+and the v2 occurrence identity construction.
+
+* Consume a complete identifier before an explicit marker or a title.
+  Keep `B23(J)` distinct from `B23` and `2.1-A` distinct from `2.1`.
+  A colon starts a title. An ordinary title beginning with “Continued”
+  supplies no continuation evidence. Withhold recognition on uncertain
+  suffixes. Check the exact edge in both directions and isolate page 2.
+* Apply the same competing-body veto to tables and figures. Establish
+  visible components before comparing their size and separation. A
+  white decoration that leaves the rendered page unchanged must never
+  turn competing grids or panels into a reviewable region. Retain
+  dominant-body and spanning-outline positive controls.
+* Check the final original frame, including overpaint. Retain blank
+  vector and raster objects as placements only. They cannot establish
+  a location or predecessor, even with a pinned decision. A solid
+  swatch needs visible contrast with its surroundings to localize it.
+  Never emit a uniform crop, even when the shape boundary is visible
+  on the whole page. Recheck the verified pixels at preview time.
+
+Exercise both Python modes and the actual inventory and preview CLI.
+Keep the original reader, corpus limits and pending coverage gates.
