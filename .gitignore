@@ -72,3 +72,11 @@
 
 # R69. Only the approved four-sheet synthetic raster stream.
 !/tests/fixtures/scan-sheets.bin
+
+# R70. Only the two synthetic operator procedures.
+!/.agents/skills/ingest/
+/.agents/skills/ingest/*
+!/.agents/skills/ingest/SKILL.md
+!/.agents/skills/review-ingest/
+/.agents/skills/review-ingest/*
+!/.agents/skills/review-ingest/SKILL.md

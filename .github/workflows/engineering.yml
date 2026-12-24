@@ -14,3 +14,5 @@ jobs:
           persist-credentials: false
       - name: Check traceability, verifier controls and offline reader subset
         run: python3.12 -I -B -S tools/verify.py --offline --expect "$GITHUB_SHA"
+      - name: Check R70 skills and offline index contracts
+        run: python3.12 -I -B -S tools/etl/check.py
