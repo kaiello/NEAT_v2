@@ -347,3 +347,38 @@ Never recompute the expected answer from the extraction under test.
   to the existing independent truth. Report Windows separately after
   an independent native run. Keep prior release-specific extraction
   identities immutable. No portability claim for arbitrary PDFs.
+
+#### Calibration and Linux receipt
+
+Run `python -B -m tools.indexed.check --standalone` as a fresh process
+on the verified Linux archive. The ordinary local launcher omits
+`--standalone`. Repeat with `-O` and run the two Search CLI examples
+above. The [synthetic launcher](../tools/indexed/__main__.py) installs
+the [profile](../tools/indexed/rendition.py) before starting the graph.
+Its spawned workers repeat the check. Importing the reader or running
+the shared ETL does not install the profile. Do not use the disposable
+launcher inside a long-lived PDF application. PDFium initialization
+before calibration is an error.
+
+For an isolated preflight in a separate interpreter, run
+
+```sh
+python -B -c "from tools.indexed import rendition as r; observed=r._probe(); print(observed); r.verify(observed)"
+```
+
+The Linux calibration yielded an unembedded 15,025-byte Chrom Sans OTF
+face with SHA-256 `a02339e95d20db14cbdfc1c6baf359cd36a091d5434925c3a4040f60e1a1af9e`.
+The canonical list of all 25 character boxes for the separate calibration
+line hashed to `3841f25fae9d7d5ed27ebf4246e7a1121dafa14c0aefb0d984214a8d14a3859f`.
+Only hashes and the calibration text are retained.
+
+At `81c9a550dea45781ce1090cf1f7365dd466748ab`, tree
+`fb2ef11d4a4932a5efc7e0c9e394868c1f8ff569`, the normal local Linux
+handler run retained all 99 public results and 90 full/range citation
+pairs. All non-timing fields agreed with the earlier Linux report.
+Five separate CLI requests reopened 13 originals across all eight
+caption occurrences. The eight complete identity inputs, including
+the caption boxes, and the qualified manifest digest matched the
+`4e72e30` Linux fingerprints exactly. Both Python modes passed 53 indexed
+and 13 related controls. The previous Windows failure remains recorded
+pending independent verification of this candidate on Windows.
