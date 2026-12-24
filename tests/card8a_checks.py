@@ -110,3 +110,13 @@ class LocalPreview(unittest.TestCase):
             valid = subprocess.run(command+args+["--pin", self.pin], check=True, capture_output=True)
             self.assertEqual(json.loads(valid.stdout)["sha256"], digest(target.read_bytes()))
             self.assertEqual(json.loads(valid.stdout)["mode"], "page")
+
+    def test_window_does_not_renumber_or_change_asset_identity(self):
+        narrow = inventory(self.raw, "atelier", "r1", "manual", "one", [3, 7])
+        self.assertEqual([p["page"] for p in narrow["pages"]], [3, 7])
+        self.assertEqual([a["id"] for a in narrow["assets"]],
+                         [a["id"] for a in self.m["assets"] if a["page"] in (3, 7)])
+        self.assertEqual(len({tuple(p["box"]) for p in narrow["pages"][0]["placements"]
+                              if p["kind"] == "raster"}), 2)
+        rotated = narrow["pages"][1]["geometry"]
+        self.assertEqual((rotated["rotation"], rotated["crop"]), (90, [20, 30, 420, 510]))
