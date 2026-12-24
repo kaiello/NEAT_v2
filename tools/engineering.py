@@ -1,0 +1,270 @@
+"""R68. Check the repository engineering index and render its human views offline."""
+import argparse
+from functools import cache
+from graphlib import TopologicalSorter
+from pathlib import Path
+import posixpath
+import re
+import subprocess
+import sys
+import tomllib
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "docs/engineering.toml"
+BOARD = ROOT / "docs/board.md"
+# Each record has a path. Singular relations point to the named table.
+FIELDS = {
+    "goal": "", "requirement": "goal", "card": "requirements title status needs gates",
+    "component": "card", "test": "component", "result": "test release status",
+    "release": "status", "experiment": "result status", "decision": "result status",
+}
+MANY = {"requirements": "requirement", "needs": "card", "gates": "release"}
+BUILT = ("implemented", "experimental")
+COLUMNS = ("review", "proposed", "deferred", *BUILT)
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+@cache
+def git_files(*args):
+    return set(subprocess.check_output(["git", *args], cwd=ROOT).decode().splitlines())
+
+
+@cache
+def document(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def reference(target, source=""):
+    """Only canonical tracked files. Resolve relative Markdown links inside the checkout."""
+    name, sep, fragment = target.partition("#")
+    if source:
+        name = posixpath.normpath(posixpath.join(posixpath.dirname(source), name)) if name else source
+    path = ROOT / name
+    require(name in git_files("ls-files") and path.resolve() == path and path.is_file(),
+            f"{source or 'manifest'}: invalid repository file {target}")
+    if sep:
+        headings = re.findall(r"^#{1,6} (.+)$", document(name), re.M) if name.endswith(".md") else []
+        require(fragment and any(re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") == fragment
+                                 for h in headings), f"{source or 'manifest'}: missing heading {target}")
+    return name
+
+
+def check_docs():
+    for name in sorted(git_files("ls-files", "*.md")):
+        reference(name)
+        # Repository convention: inline links outside fenced examples.
+        for block in document(name).split("```")[::2]:
+            for target in re.findall(r"\]\(([^)\n]*)\)", block):
+                if not target.startswith(("https://", "http://")):
+                    reference(target, name)
+
+
+def rows(data):
+    require(set(data) == {"version", *FIELDS} and type(data["version"]) is int
+            and data["version"] == 1, "expected engineering manifest v1")
+    used = set()
+    for kind, fields in FIELDS.items():
+        table = data[kind]
+        require(isinstance(table, dict) and table, f"empty or malformed {kind}")
+        for key, row in table.items():
+            require(re.fullmatch("[A-Za-z][A-Za-z0-9-]*", key) and key not in used, f"invalid or duplicate ID {key}")
+            used.add(key)
+            expected = {"path", *fields.split()}
+            require(isinstance(row, dict), f"{key}: expected a record")
+            if kind == "result" and row.get("status") != "pending":
+                expected.add("commit")
+            require(set(row) == expected, f"{key}: expected fields {sorted(expected)}")
+            for field, value in row.items():
+                if field in MANY:
+                    require(isinstance(value, list) and all(isinstance(v, str) for v in value)
+                            and len(set(value)) == len(value), f"{key}: invalid {field}")
+                else:
+                    require(isinstance(value, str) and value.strip(), f"{key}: invalid {field}")
+            yield kind, key, row
+
+
+def check_result(data, key, result):
+    require(result["status"] in ("pass", "missed", "error", "pending"), f"{key}: invalid outcome")
+    if result["status"] == "pending":
+        return
+    sha = result["commit"]
+    require(sha in git_files("rev-list", "HEAD"), f"{key}: unknown revision, use a full checkout")
+    test = data["test"][result["test"]]
+    files = git_files("ls-tree", "-r", "--name-only", sha)
+    for item in (test, data["component"][test["component"]]):
+        require(item["path"] in files, f"{key}: {item['path']} absent at {sha}")
+
+
+def validate(data):
+    records = list(rows(data))
+    linked = set()
+    numbers = set()
+    for kind, key, row in records:
+        name = reference(row["path"])
+        if kind in ("test", "component"):
+            roots = ("tests/", "tools/") if kind == "test" else ("neat/", "tools/")
+            require(name.startswith(roots) and row["path"].endswith(".py"), f"{key}: expected {kind} source")
+        else:
+            require(name.endswith(".md"), f"{key}: expected documentation")
+        for field, value in row.items():
+            if field in MANY or field in FIELDS:
+                target = MANY.get(field, field)
+                for ref in value if field in MANY else [value]:
+                    require(ref in data[target], f"{key}: {ref} is not a {target}")
+                    linked.add(ref)
+        if kind == "requirement":
+            match = re.fullmatch(r"R(\d{2})(?:-R(\d{2}))?", key)
+            require(match, f"{key}: invalid range")
+            start, end = int(match[1]), int(match[2] or match[1])
+            require(start <= end, f"{key}: reversed range")
+            for n in range(start, end + 1):
+                require(n not in numbers and re.search(rf"\bR{n:02}\b", document(name)),
+                        f"{key}: duplicate or undocumented R{n:02}")
+                numbers.add(n)
+        if kind == "card":
+            require(row["requirements"] and row["status"] in COLUMNS
+                    and re.fullmatch(r"[A-Za-z0-9 .-]+", row["title"]), f"{key}: invalid card")
+        if kind in ("experiment", "decision"):
+            require(row["status"] in COLUMNS and row["status"] != "review", f"{key}: invalid status")
+            if row["status"] == "implemented":
+                require(data["result"][row["result"]]["status"] == "pass", f"{key}: missing evidence")
+    require(numbers == set(range(1, 69)), "expected R01 through R68")
+    cards = data["card"]
+    owners = {c["card"] for c in data["component"].values()}
+    for kind, key, row in records:
+        if kind == "card":
+            require((key in owners) == (row["status"] in (*BUILT, "review")), f"{key}: component mismatch")
+        elif kind == "result":
+            check_result(data, key, row)
+        elif kind not in ("experiment", "decision"):
+            require(key in linked, f"{key}: orphan {kind}")
+    results = data["result"]
+    # Regression constraints. A new run needs a new ID, even if the aggregate stays red.
+    for key, suffix, sha, section in (
+        ("Blind6C", "6C", "168275d8489e04bb3a1ae1f03e2abe89edcea460", "independent-retrieval"),
+        ("Blind6D", "6D", "c6c59cd9625159cec491b80b9c715cda3aaa6935", "card-6d-results"),
+    ):
+        require(results.get(key) == dict(test="Gate" + suffix, status="missed", release="Handoff",
+                                         commit=sha, path="docs/research-index.md#" + section),
+                f"preserve the {suffix} miss")
+    require(results.get("LinuxDiscovery") == dict(
+        test="Discovery", status="error", release="Linux", commit="df796f481806f66feda3a38fbc1d7b9393b92fed",
+        path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"),
+        "preserve the Linux discovery error")
+    for key, release in data["release"].items():
+        outcomes = {r["status"] for r in results.values() if r["release"] == key}
+        require(outcomes, f"{key}: no gate evidence")
+        state = ("blocked" if outcomes & {"missed", "error"} else
+                 "pending" if "pending" in outcomes else "checked")
+        require(release["status"] == state, f"{key}: expected {state}")
+
+    # Include dependencies through gates. A review cannot be its own prerequisite.
+    graph = TopologicalSorter()
+    for key, card in cards.items():
+        graph.add(key, *card["needs"], *card["gates"])
+        if card["status"] in BUILT:
+            require(not unmet(data, card), f"{key}: built with unmet prerequisites")
+    measured = set()
+    for r in results.values():
+        test = data["test"][r["test"]]
+        owner = data["component"][test["component"]]["card"]
+        graph.add(r["release"], owner)
+        if r["status"] != "pending":
+            measured.add(owner)
+        else:
+            require(cards[owner]["status"] != "implemented", f"{owner}: pending checks")
+    require(all(c in measured or cards[c]["status"] == "review" for c in owners), "missing measurements")
+    graph.prepare()
+
+
+def unmet(data, card):
+    return ([n for n in card["needs"] if data["card"][n]["status"] not in BUILT]
+            + [g for g in card["gates"] if data["release"][g]["status"] != "checked"])
+
+
+def ready(data):
+    lines = ["## Dry run", "", "Human review only. No actions or approvals.", ""]
+    for key, card in sorted(data["card"].items()):
+        if card["status"] in BUILT:
+            continue
+        blockers = unmet(data, card)
+        if card["status"] != "review":
+            blockers.append(card["status"])
+        label = f"Hold {key} ({', '.join(sorted(blockers))})" if blockers else f"Review {key}"
+        lines.append(f"- {label} · [{card['title']}](../{card['path']})")
+    return "\n".join(lines) + "\n"
+
+
+def render(data):
+    lines = ["# Engineering board", "", "Generated from [engineering.toml](engineering.toml). "
+             "[Rules](engineering.md) · [Test index](test-index.md) · [Research](research-index.md)",
+             "", "Implemented means present in the feature branch. Checked applies only to the listed "
+             "evidence. No state authorizes a release.", "", ready(data),
+             "## Kanban", "", "| Stage | Card | Requirements | Needs | Results |",
+             "| --- | --- | --- | --- | --- |"]
+    checks = {k: [] for k in data["card"]}
+    for key, result in sorted(data["result"].items()):
+        test = data["test"][result["test"]]
+        owner = data["component"][test["component"]]["card"]
+        checks[owner].append(f"[{key} ({result['status']})](../{result['path']})")
+    for stage in COLUMNS:
+        for key, card in sorted(data["card"].items()):
+            if card["status"] == stage:
+                req = ", ".join(f"[{r}](../{data['requirement'][r]['path']})" for r in card["requirements"])
+                needs = ", ".join(sorted(card["needs"] + card["gates"])) or "—"
+                results = ", ".join(checks[key]) or "—"
+                lines.append(f"| {stage} | [{key} · {card['title']}](../{card['path']}) | {req} | {needs} | {results} |")
+    lines += ["", "## Release gates", ""]
+    for key, gate in sorted(data["release"].items()):
+        evidence = ", ".join(sorted(k for k, r in data["result"].items() if r["release"] == key))
+        lines.append(f"- [{key}](../{gate['path']}) · **{gate['status']}** · {evidence}")
+    lines += ["", "## Experiments and decisions", "", "| Record | Status | Source | Check | Evidence |",
+              "| --- | --- | --- | --- | --- |"]
+    for kind in ("experiment", "decision"):
+        for key, item in sorted(data[kind].items()):
+            result = data["result"][item["result"]]
+            test = data["test"][result["test"]]
+            component = data["component"][test["component"]]
+            revision = result.get("commit", "pending")[:7]
+            lines.append(f"| [{key}](../{item['path']}) | {item['status']} | "
+                         f"[{test['component']}](../{component['path']}) | [{result['test']}](../{test['path']}) | "
+                         f"[{item['result']} ({revision})](../{result['path']}) |")
+    return "\n".join(lines) + "\n"
+
+
+def sync(path, text, *, write):
+    require(path.resolve() == path, "refuse a linked board")
+    raw = text.encode("utf-8")
+    if write:
+        path.write_bytes(raw)
+    else:
+        require(path.is_file() and path.read_bytes() == raw, "stale board, run tools/engineering.py --write")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check", action="store_true", help="validate the checkout (default)")
+    modes.add_argument("--write", action="store_true", help="refresh docs/board.md only")
+    modes.add_argument("--ready", action="store_true", help="print the human review queue only")
+    args = parser.parse_args()
+    data = tomllib.loads(document(reference(MANIFEST.relative_to(ROOT).as_posix())))
+    validate(data)
+    sync(BOARD, render(data), write=args.write)
+    check_docs()
+    if args.ready:
+        sys.stdout.buffer.write(ready(data).encode("utf-8"))
+        return
+    print(f"Engineering v1 OK · {len(data['card'])} cards · {len(data['result'])} results")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Engineering check failed: {exc}")
