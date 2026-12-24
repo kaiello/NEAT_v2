@@ -75,3 +75,56 @@ DOCUMENTS = (
     *_no("Where does latch service point in the guide?",
          "Where does latch service from the atlas point in the guide?"),
 )
+
+# New public pairs frozen after the independent NO-GO. Keep the earlier
+# measurements and their case numbering intact.
+LATCH = _bench("latch service", "definition") + CLOSED
+TILE = (Line("Q4", "figure", "plates", 1, None, 1, "Figure Q4: Square tile."),
+        Line("Q4", "figure", "plates", 2, None, 1, "Figure Q4 (continued): Square tile reverse."))
+
+
+def _redirect(question, lines):
+    start, end = lines[0].asset, lines[-1].asset
+    return Case(question, "support", (start,), ((start, end),), lines)
+
+
+def _ordered(question, *groups):
+    keys = tuple(g[0].asset for g in groups)
+    return Case(question, "support", keys, tuple((k,) for k in keys), sum(groups, ()))
+
+
+REVIEW = (
+    _redirect("Which figure does latch service point to?", LATCH),
+    _redirect("Which definition does purge lamp point to?", LAMP),
+    _redirect("Which drawing does the definition latch service point to?", LATCH),
+    *_no("Which definition does latch service point to?", "Which figure does purge lamp point to?",
+         "Which figure does the passage latch service point to?",
+         "Which figure does inlet filter point to?"),
+    _one("Show all pages for the closed latch drawing", CLOSED),
+    _one("Show both original pages of F21A", CLOSED),
+    _one("Show the continuation of F21A", CLOSED[1:], CLOSED[:1]),
+    _one("Show the continuation of Q4", TILE[1:], TILE[:1]),
+    _one("Find both captions for the square tile figure", TILE),
+    _one("Show the captions of F21A", CLOSED),
+    _one("Show the caption of I8", IMAGE),
+    _one("Show the caption of table T7", KIT[:1]),
+    *_no("Show both pages of T7", "Show both pages of F21B", "Show the continuation of F21B",
+         "Show the captions of lens cloth", "Show the caption of lens cloth",
+         "Show all pages for the red latch drawing", "Show both original pages of I8"),
+    _ordered("Show Figure F21A and F21B", CLOSED, OPEN),
+    _ordered("Open image I8 and table T7", IMAGE, KIT),
+    _ordered("Show table T7 and image I8", KIT, IMAGE),
+    _ordered("Open figures Q4 and F21B", TILE, OPEN),
+    Case("Find the filter", "ambiguous", ("inlet filter", "outlet filter")),
+    *_no("Show figure F21A and T7", "Show image I8 and figure T7",
+         "Open table T7 and image I99", "Find the copper filter"),
+)
+
+BOOK_REVIEW = (
+    _redirect("Which figure does detent point to?", (DETENT, RED)),
+    _ordered("Open figures A2 and A1", (BLUE,), (RED,)),
+    _one("Show the caption of A2", (BLUE,)),
+    *_no("Which definition does detent point to?", "Which figure does switch point to?",
+         "Show the captions of beacon note", "Show the continuation of A2",
+         "Open figure A1 and table A2"),
+)

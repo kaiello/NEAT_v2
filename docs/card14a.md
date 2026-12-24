@@ -191,3 +191,36 @@ The indexed route was slower. These tests compare complete policies,
 so they cannot isolate the incremental effect of E5. The earlier
 interrupted review, initial Windows failure and [prior acceptance
 boundaries](pr13.md#candidate-review) stay on their own revisions.
+
+## R71 independent review correction
+
+The independent review of `7e0535c` reproduced the earlier counts but
+returned **NO-GO** for the complete R71 contract. The visible cases missed
+destination-type errors, dropped page obligations, a plural caption
+mismatch and incomplete coordinated navigation. The earlier score remains
+a measurement of that revision. Keep the default reader unchanged.
+
+Freeze the following paired controls before correcting the opt-in reader.
+
+* Bind an origin type to the named entry and a requested destination
+  type to the final asset on a verified printed path. Require a true
+  redirect for a redirect request. Keep a See Also suggestion separate.
+* Return every caption page of the identified object in source order for
+  all pages. Require exactly two distinct caption pages for both pages.
+  A continuation needs a printed continuation on a later page. For
+  continuation-only requests the opener is context. Singular and plural
+  captions exclude ordinary prose. Rows cannot count as captions.
+* Interpret a leading type on a list of bare IDs as shared. An explicit
+  type on a later member governs that member. Check each request in order,
+  abstaining on any mismatch. Clarify a bare family only when its complete
+  set of two or three members is eligible, nominated and authorized.
+* Require independent public truth for disposition, ordered support and
+  optional context, asset occurrence, source revision, locator, cell and
+  typed edge. Count absent links separately from absent rows. Swapping
+  same-page occurrences or reclassifying sources as verified must fail.
+
+Require the earlier 29, three and nine indexed checks to remain correct.
+Report additional paired questions separately. Require all revised public
+expectations and every full and range read to pass, with no missing or
+surplus links. Include dependency-free indexed controls in CI. A fresh
+independent review is still needed before any sealed evaluation.
