@@ -55,7 +55,7 @@ class Reader:
         text = body["question"]
         if not native.literal(text):
             return dict(status="abstained")
-        ranked = engine.compare(who, text, **pins).ranks["hybrid"]
+        ranked = engine.nominate(who, text, **pins)
         require(self.current(who) == head)
         # Reconstruct witnesses on reopened source data, never on ranked quotes.
         index = self.adapter.snapshot(who)

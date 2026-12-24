@@ -1,7 +1,6 @@
 """R71. Handler-level controls. A trusted server configures indexed delivery."""
 from copy import deepcopy
 from dataclasses import replace
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
@@ -25,7 +24,7 @@ class Handler(unittest.TestCase):
         self.engine.head = self.head
         self.engine.edges = edges
         self.engine.inventory.assets = index["assets"]
-        self.engine.compare.return_value = SimpleNamespace(ranks={"hybrid": ["A2"]})
+        self.engine.nominate.return_value = ["A2"]
         blue = index["assets"][-1]
         part, = blue["parts"]
         self.engine.rows = {self.head["ticket"] + ":" + part["id"]: dict(
@@ -40,12 +39,12 @@ class Handler(unittest.TestCase):
         question = "Show the blue figure"
         result = ask(self.rt, question)
         self.assertEqual(result["status"], "sources")
-        self.engine.compare.assert_called_once_with("reader", question, edition="r1", generation=1)
+        self.engine.nominate.assert_called_once_with("reader", question, edition="r1", generation=1)
         self.assertEqual(result["candidates"], ["A2"])
         link = result["evidence"][0]["link"]
         self.adapter.reopen.return_value = (b"original", self.head)
         self.assertEqual(open_source(self.rt, link, "bytes=0-2")["statusCode"], 206)
-        self.engine.compare.return_value.ranks["hybrid"] = ["A1"]
+        self.engine.nominate.return_value = ["A1"]
         self.assertEqual(ask(self.rt, question), dict(status="abstained"))
         self.adapter.current.return_value["generation"] = 2
         self.assertEqual(open_source(self.rt, link)["statusCode"], 404)
@@ -55,14 +54,14 @@ class Handler(unittest.TestCase):
             self.assertEqual(ask(self.rt, "A2", **kw), dict(status="withheld"))
         self.assertEqual(ask(replace(self.rt, scope="other"), "A2"), dict(status="withheld"))
         self.assertEqual(ask(self.rt, "A2", indexed=True), dict(status="invalid"))
-        self.engine.compare.assert_not_called()
+        self.engine.nominate.assert_not_called()
 
     def test_mismatch_after_ranking(self):
         def switch(*args, **kwargs):
             self.adapter.current.return_value["generation"] = 2
-            return self.engine.compare.return_value
+            return self.engine.nominate.return_value
 
-        self.engine.compare.side_effect = switch
+        self.engine.nominate.side_effect = switch
         self.assertEqual(ask(self.rt, "A2"), dict(status="withheld"))
         self.adapter.path.assert_not_called()
 

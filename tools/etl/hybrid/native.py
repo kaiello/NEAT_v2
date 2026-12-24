@@ -268,6 +268,13 @@ class Native:
 
     def compare(self, who: str, text: str, *, edition: str, generation: int,
                 graph_vote: bool = False) -> Comparison:
+        return self._query(who, text, edition, generation, graph_vote, False)
+
+    def nominate(self, who: str, text: str, *, edition: str, generation: int) -> list[str]:
+        """R71. Search uses only the active text lanes. Return owner keys, never scores."""
+        return self._query(who, text, edition, generation, False, True).ranks["hybrid"]
+
+    def _query(self, who, text, edition, generation, graph_vote, text_only):
         require(embeddings.profile() == self.profile and (visual.MODEL, visual.REVISION) == self.clip)
         require(type(text) is str and text.isprintable() and 1 <= len(text) <= 240 and literal(text))
         require(edition == self.head["edition"] and type(generation) is int
@@ -275,12 +282,13 @@ class Native:
         check(self.head, self.current(who), who)
         with self.driver.session(default_access_mode="READ") as session:
             self._schema(session)
-            return session.execute_read(self._compare, who, text, graph_vote)
+            return session.execute_read(self._compare, who, text, graph_vote, text_only)
 
-    def _compare(self, tx, who: str, text: str, graph_vote: bool) -> Comparison:
+    def _compare(self, tx, who: str, text: str, graph_vote: bool, text_only: bool = False) -> Comparison:
         self._eligible(tx, who)
         ranks, times = {}, {}
-        for lane in ["baseline", *self.schemas]:
+        lanes = ["fulltext", "vector"] if text_only else ["baseline", *self.schemas]
+        for lane in lanes:
             check(self.head, self.current(who), who)
             start = perf_counter()
             if lane == "baseline":
