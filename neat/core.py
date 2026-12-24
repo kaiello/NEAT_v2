@@ -97,6 +97,15 @@ class Footer(TypedDict):
     rotation: int
 
 
+def outer_footer(box: list[float], visible: list[float]) -> bool:
+    """Match the unrotated outer margin used by the inventory's folio check."""
+    x, y, right, top = box
+    l, b, r, t = visible
+    return (0 < r-l < 2401 and 0 < t-b < 2401
+            and l <= x < right <= r and b <= y < top <= b + .10*(t-b)
+            and (right < l + .2*(r-l) or x > r - .2*(r-l)))
+
+
 def _check_footer(footer: Footer, lines: list[str], label: str) -> None:
     shape(footer, "line box visible rotation")
     require(type(footer["rotation"]) is int and footer["rotation"] == 0)
@@ -105,11 +114,7 @@ def _check_footer(footer: Footer, lines: list[str], label: str) -> None:
     for rect in (footer["box"], footer["visible"]):
         require(type(rect) is list and len(rect) == 4
                 and all(type(v) in (int, float) and abs(v) <= float_info.max for v in rect))
-    x, y, right, top = footer["box"]
-    l, b, r, t = footer["visible"]
-    require(0 < r-l < 2401 and 0 < t-b < 2401)
-    require(l <= x < right <= r and b <= y < top <= b + .10*(t-b))
-    require(right < l + .2*(r-l) or x > r - .2*(r-l))
+    require(outer_footer(footer["box"], footer["visible"]))
 
 
 def _check_pages(pages, labels, *, footers=False):
