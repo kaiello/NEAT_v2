@@ -14,13 +14,17 @@ flowchart TD
   I --> G[(Neo4j evidence graph)]
   Q[Question and local identity] --> A[Check grants and pin generation]
   S --> A
-  A --> R[Rank eligible passages and check support]
+  A --> K{Exact key?}
+  K -->|Matching kind| V
+  K -->|No| R[Rank eligible passages and check support]
   G --> V[Verify path and reopen original]
   R --> V
-  V --> L[Quoted evidence and physical page link]
+  V --> E[Quoted evidence]
+  E -->|Whole-source grant| L[Physical page link]
   L --> B[Reauthorize source request]
   S --> B
-  B --> P[Original PDF or requested byte range]
+  B --> P[Full original PDF]
+  B --> T[Authorized range]
   O -.-> M[Bounded v7 inventory and separate review]
   M -.-> X[Check selected IDs and render verified original]
   P -.-> X
@@ -28,7 +32,8 @@ flowchart TD
 ```
 
 The [synthetic preview harness](../tools/assets8a/guard.py) opts into
-[evidence-first selection](card7b.md) and verifies both source links.
+[evidence-first selection](card7b.md) and verifies both source links. Preview requires full HTTP 200 PDF responses
+with matching original digests. A byte range cannot supply a preview.
 The [local preview](../tools/assets8a/preview.py) favors the whole page
 when a crop is uncertain. If the harness expects two reviewed regions
 and either check fails, it withholds both. See the [v7 receipt](card8a-paper.md).

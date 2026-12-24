@@ -30,6 +30,12 @@ For a first check with Git, CPython 3.12 and a full checkout, run
 human attention, run `python -B -S tools/engineering.py --ready`.
 Neither command requires a graph, model or cloud account.
 
+For [Cloud verification](docs/cloud.md), start in a fresh full public clone.
+Run `python3 -I -B -S tools/verify.py --offline` for CI or
+`python3 -I -B -S tools/verify.py --expect "$(git rev-parse HEAD)"` after
+independently confirming the candidate and Linux prerequisites. The
+[original PDF blocker](docs/cloud.md#focused-checks) remains open.
+
 ## Local quickstart
 
 Use CPython 3.12, running Podman for Linux amd64 and Tesseract 5 on

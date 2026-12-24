@@ -1,4 +1,4 @@
-"""R68. Check the repository engineering index and render its human views offline."""
+"""R68–R69. Check the repository engineering index and render its human views offline."""
 import argparse
 from functools import cache
 from graphlib import TopologicalSorter
@@ -13,6 +13,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs/engineering.toml"
 BOARD = ROOT / "docs/board.md"
+REVIEWED = "a753baa77ce398439220dfde581f9cf37294eeae"
 # Each record has a path. Singular relations point to the named table.
 FIELDS = {
     "goal": "", "requirement": "goal", "card": "requirements title status needs gates",
@@ -39,6 +40,23 @@ def document(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 
+@cache
+def prose(text):
+    """Exclude fenced examples from both ends of local Markdown links."""
+    lines = []
+    fence = ""
+    for line in text.splitlines():
+        marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+        elif marker and (marker[1][0] == "~" or "`" not in marker[2]):
+            fence = marker[1]
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
 def reference(target, source=""):
     """Only canonical tracked files. Resolve relative Markdown links inside the checkout."""
     name, sep, fragment = target.partition("#")
@@ -48,7 +66,7 @@ def reference(target, source=""):
     require(name in git_files("ls-files") and path.resolve() == path and path.is_file(),
             f"{source or 'manifest'}: invalid repository file {target}")
     if sep:
-        headings = re.findall(r"^#{1,6} (.+)$", document(name), re.M) if name.endswith(".md") else []
+        headings = re.findall(r"^#{1,6} (.+)$", prose(document(name)), re.M) if name.endswith(".md") else []
         require(fragment and any(re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") == fragment
                                  for h in headings), f"{source or 'manifest'}: missing heading {target}")
     return name
@@ -58,10 +76,9 @@ def check_docs():
     for name in sorted(git_files("ls-files", "*.md")):
         reference(name)
         # Repository convention: inline links outside fenced examples.
-        for block in document(name).split("```")[::2]:
-            for target in re.findall(r"\]\(([^)\n]*)\)", block):
-                if not target.startswith(("https://", "http://")):
-                    reference(target, name)
+        for target in re.findall(r"\]\(([^)\n]*)\)", prose(document(name))):
+            if not target.startswith(("https://", "http://")):
+                reference(target, name)
 
 
 def rows(data):
@@ -100,6 +117,26 @@ def check_result(data, key, result):
         require(item["path"] in files, f"{key}: {item['path']} absent at {sha}")
 
 
+@cache
+def reviewed_manifest():
+    raw = subprocess.check_output(["git", "--no-replace-objects", "show",
+                                   f"{REVIEWED}:docs/engineering.toml"], cwd=ROOT)
+    return tomllib.loads(raw.decode("utf-8"))
+
+
+def check_history(data):
+    """Keep every PR #11 measurement and its source bindings. New runs need new IDs."""
+    reviewed = reviewed_manifest()
+    for key, result in reviewed["result"].items():
+        if result["status"] == "pending":
+            continue
+        test = result["test"]
+        component = reviewed["test"][test]["component"]
+        for table, name in (("result", key), ("test", test), ("component", component)):
+            require(data[table].get(name) == reviewed[table][name],
+                    f"{key}: preserve historical {table} {name}")
+
+
 def validate(data):
     records = list(rows(data))
     linked = set()
@@ -133,7 +170,7 @@ def validate(data):
             require(row["status"] in COLUMNS and row["status"] != "review", f"{key}: invalid status")
             if row["status"] == "implemented":
                 require(data["result"][row["result"]]["status"] == "pass", f"{key}: missing evidence")
-    require(numbers == set(range(1, 69)), "expected R01 through R68")
+    require(numbers == set(range(1, 70)), "expected R01 through R69")
     cards = data["card"]
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
@@ -144,18 +181,7 @@ def validate(data):
         elif kind not in ("experiment", "decision"):
             require(key in linked, f"{key}: orphan {kind}")
     results = data["result"]
-    # Regression constraints. A new run needs a new ID, even if the aggregate stays red.
-    for key, suffix, sha, section in (
-        ("Blind6C", "6C", "168275d8489e04bb3a1ae1f03e2abe89edcea460", "independent-retrieval"),
-        ("Blind6D", "6D", "c6c59cd9625159cec491b80b9c715cda3aaa6935", "card-6d-results"),
-    ):
-        require(results.get(key) == dict(test="Gate" + suffix, status="missed", release="Handoff",
-                                         commit=sha, path="docs/research-index.md#" + section),
-                f"preserve the {suffix} miss")
-    require(results.get("LinuxDiscovery") == dict(
-        test="Discovery", status="error", release="Linux", commit="df796f481806f66feda3a38fbc1d7b9393b92fed",
-        path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"),
-        "preserve the Linux discovery error")
+    check_history(data)
     for key, release in data["release"].items():
         outcomes = {r["status"] for r in results.values() if r["release"] == key}
         require(outcomes, f"{key}: no gate evidence")

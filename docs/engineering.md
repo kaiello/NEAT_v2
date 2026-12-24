@@ -33,9 +33,10 @@ later engineering check passes.
 ## Local checks
 
 Use a full checkout, including the measured revisions. Stage new paths
-explicitly so Git can verify them. From the root, run the same four
-commands as [CI](../.github/workflows/engineering.yml) with Python 3.12.
-Use `python` if that is the name of your 3.12 interpreter.
+explicitly so Git can verify them. For current [CI](../.github/workflows/engineering.yml)
+use `python3.12 -I -B -S tools/verify.py --offline` on a clean commit.
+It includes the verifier controls and both validator modes. These original
+PR #11 commands still isolate individual checks while editing.
 
 ```sh
 python3.12 -B -S tools/engineering.py --check
@@ -119,3 +120,27 @@ each failed validation. All eight negative invocations exited 1.
 The YAML command list matched the guide. Hosted CI, independent review
 and owner disposition remain pending. No product, graph, model, packaging,
 blind evaluation or deployment gate was rerun.
+
+## PR 11 merge
+
+The [PR #11](https://github.com/kaiello/NEAT_v2/pull/11) head
+`aaa32d2cd7ea7a3ec223e43ce1aa190a5823e575` passed
+[Engineering checks](https://github.com/kaiello/NEAT_v2/actions/runs/51628640379).
+It merged into `research/card8-governed-aliases` at
+`a753baa77ce398439220dfde581f9cf37294eeae`, 2026-12-24 16:57:50 UTC.
+Both trees are `0ee0e57e16239dff487d7000b617475c292e0acf`.
+The automated code review summary on that head completed at 16:58:52 UTC
+with no findings, after merge. No formal GitHub review submission was
+listed. Review11 records this bounded check and disposition. No merge to
+main or security review is implied.
+
+[R69](cloud.md) follows up on independent review feedback. The validator
+reads the reviewed merge's manifest from Git and compares all 18 completed
+results and their test and component rows. It ignores fenced examples
+when resolving both headings and links. Add new IDs for new measurements.
+The [historical Linux run](card8a-paper.md#linux-replay) was on
+`0181c989f533a9a87e4ce28d5af4697af6030b70`. Existing rows referencing
+`df796f481806f66feda3a38fbc1d7b9393b92fed` preserve the later
+[independent targeted repeat and native replay](card8a-paper.md#independent-engineering-review-and-final-native-replay).
+The later report retained the Linux errors. It does not establish another
+full Linux discovery run.

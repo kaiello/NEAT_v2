@@ -17,9 +17,9 @@ local contextual retrieval. Neither implies approval for a pilot.
 * [7A](card7a.md), [7B](card7b.md) and [8](card8.md) separate route recall,
   proof of a requested fact and reviewed names. [8A](card8a.md) adds an
   isolated inventory and original-pixel experiment. See the [v7 receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay).
-* [PR #11](../WORKFLOW.md) covers documentation and local checks. PR #12
-  is a pointer for a possible cloud-first workflow discussion only. Card 9
-  packaging and independent evaluation require a separate owner decision.
+* [PR #11 merged](engineering.md#pr-11-merge) on the feature branch.
+  [PR #12](cloud.md) adds synthetic Cloud verification under R69.
+  Card 9 packaging and independent evaluation require a separate owner decision.
 
 ## Original sequence
 
