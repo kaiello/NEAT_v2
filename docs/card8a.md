@@ -1,0 +1,89 @@
+# Card 8A · Asset inventory and original pixels
+
+Research contract `assets8a/v1` begins at PR #9 head
+`4adbe8917d16185a0ee25872b7976c9a5b8e64a7`, tree
+`6f673a4979ce470427c4830aea3f43680189dc97`. Keep the deployed reader,
+original approvals, limits and no-crop rules unchanged. This isolated
+local experiment has no interpretation or generated answer step.
+
+```mermaid
+flowchart LR
+  O[(Immutable original PDF)] --> I[Bounded physical page inventory]
+  O --> D[Separate OCR derivative and page map]
+  D -. candidate text .-> I
+  I --> M[Candidate manifest with source locators]
+  M --> V[Reviewed asset IDs and exact evidence]
+  V --> G[(Evidence graph)]
+  Q[Reader query] --> R[Authorized retrieval]
+  G --> R
+  R --> P[Recheck grants and render original]
+  O --> P
+  P --> B[Page PNG or approved region]
+  M -. document version only .-> C[Catalog export]
+```
+
+The diagram shows intended boundaries. The spike uses a separate OCR
+comparison, a synthetic reviewed reader manifest and local catalog
+transport. No synchronization or remote dependency is introduced.
+
+## Gates before implementation
+
+* **R61 · Candidate inventory.** Use an independently generated fixture,
+  paired revisions and predeclared page, caption and box truth. Pin full
+  input bytes and original physical numbers. The research window accepts
+  at most 16 distinct physical pages in an original of at most 64 MiB
+  and 1024 pages. Keep the existing ingestion limits unchanged. Record
+  page geometry, extracted lines, headings, raster placements and vector
+  groups separately from named figure and table candidates. Use Docling
+  Parse geometry, Docling Core picture, table and provenance objects,
+  and original PDFium object positions. Keep unassigned shapes, unknown
+  locations and missing continuation evidence explicit. A caption
+  alone cannot certify a crop. A continuation needs a unique preceding
+  caption on the adjacent physical page with matching kind and name.
+* **R62 · Original preview.** Bind each asset ID to the scope, document,
+  edition, immutable version, original digest, extraction profile,
+  physical page, label evidence, kind, literal caption and geometry.
+  Pin the private manifest separately. Keep the original PDF coordinate
+  box, effective CropBox, MediaBox, rotation, units, origin, page-to-pixel
+  transform and digest. Use the same PDFium device matrix as the original
+  page render. Limit each render to 16 megapixels and each side to 4800
+  pixels. Serve only complete pages or independently reviewed IDs whose
+  proposed box meets the review boundary. Never accept user coordinates.
+  Uncertain geometry gives a full page. Malformed pins, changed locators,
+  stale approvals or out-of-page boxes must not return a guessed crop.
+* **R63 · Authenticated synthetic lane.** Use the existing handlers, local
+  store and real graph with original version and generation checks. Only
+  the existing source grant permits pixels. Recheck after ranking, fetch
+  and render. Match the selected page and caption to a verified search
+  path and reopen original bytes. Require zero extra links or pixels on
+  wrong scope, tampering, missing access, stale generation, rollback or
+  in-flight revocation. Include lexical and pinned E5 search. Keep local
+  file possession separate from authentication.
+* **R64 · Mixed extraction.** Evaluate the existing native/Tesseract
+  baseline and optional OCRmyPDF in isolation. No substitution of
+  derivatives. Sidecars are partial. Preserve original and derivative
+  digests and check page correspondence separately.
+* **R65 · Catalog.** Project at most one typed document-version record
+  per source to an access-filtered fake sink. No page entities, public
+  PDF URLs, credentials, provisioning or network path.
+* **R66 · Public rehearsal.** After the synthetic run, consult official
+  NASA publication and distribution records. Pin the selected official
+  original in each edition independently. Verify the physical page and
+  printed folio visually. Freeze a narrow civilian layout window and
+  hand-reviewed figure geometry before running the inventory. Keep full
+  PDFs and rendered pages outside Git. Never renumber a sliced copy.
+  The sample cannot establish broad coverage or reader permissions.
+
+## Scoring and stop conditions
+
+Report raw counts for discovery precision and recall of named assets by
+kind, physical page, name and continuation. Compare the caption separately.
+Record box intersection over union in original coordinates. Require at
+least 0.90 and a unique, matching, manually reviewed placement before
+issuing a fixture crop. Inspect page and crop pixels against independent
+source truth, exercise repeated placements and rotation, report timing,
+and count unknown locations and false positives. Preserve first misses.
+Discovery misses keep review open. Stop on unauthorized release,
+incorrect approved pixels or any unrequested evidence. Keep raw outputs
+in fresh private paths and console reports aggregate-only. Use normal
+and optimized Python. No packaging, independent evaluation or deployment.
