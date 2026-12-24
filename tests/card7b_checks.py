@@ -161,3 +161,51 @@ class EvidenceFirst(unittest.TestCase):
                 self.assertEqual(got["statusCode"], code)
                 self.assertEqual(b64decode(got["body"], validate=True), self.originals["folio"][start:])
                 self.assertEqual(open_source(self.rt, p["link"], span, "limited")["statusCode"], 404)
+
+    def test_scope_and_order_are_evidence_constraints(self):
+        for text in ("Which figure caption mentions the seed tray under the braided cotton wick?",
+                     "Which figure caption mentions a braided cotton wick over the seed tray?",
+                     "Which figure caption mentions a braided cotton wick on the seed tray?",
+                     "Which entry in the nursery refers to a folded straw cover?",
+                     "Which almanac entry refers to the folded straw cover in the nursery?",
+                     "Find a width of 18 mm and 24 mm for the green clay pot in T32.",
+                     "Open the red clay pot in T32 excluding its height."):
+            with self.subTest(question=text):
+                self.assertEqual(ask(self.rt, text), {"status": "abstained"})
+
+    def test_proof_requires_the_same_reopened_parts(self):
+        from neat import evidence
+        index, _ = query.snapshot(self.rt, query.current(self.rt, "reader"))
+        pool = evidence.window_pool(ENTRY, index["assets"], None)
+        status, hits, proofs = evidence.grounded(pool, False)
+        self.assertEqual(len(proofs), 1)
+        proof, = proofs
+        self.assertEqual((len(proof.route), len(proof.support)), (2, 2))
+        for forged in (replace(proof, route=proof.route[:-1]), replace(proof, support=proof.support[1:])):
+            with self.assertRaises(ValueError):
+                evidence.recheck(ENTRY, index["assets"], pool, False, (status, hits, (forged,)))
+
+    def test_inventory_bounds_and_unranked_ties(self):
+        from neat import evidence
+        spy = Mock(side_effect=AssertionError)
+        def asset(i):
+            return dict(id=str(i), kind="figure", key=f"Z{i}", parts=[
+                dict(id=str(i), page=1, quote=f"Figure Z{i}: Salt marsh.")])
+        question = "Which figure caption mentions the salt marsh?"
+        pool = evidence.window_pool(question, [asset(i) for i in range(97)], spy)
+        self.assertTrue(pool.overflow)
+        spy.assert_not_called()
+        tied = evidence.window_pool(question, [asset(i) for i in range(10)], None)
+        self.assertEqual(len(tied.choices), 8)
+        self.assertTrue(tied.overflow)
+        self.assertEqual(evidence.grounded(tied, False), ("abstained", [], ()))
+        # Even an apparently authoritative singleton cannot hide a valid alternative.
+        two = evidence.window_pool(question, [asset(1), asset(2)], None)
+        self.assertEqual(evidence.grounded(replace(two, choices=two.choices[:1]), False),
+                         ("abstained", [], ()))
+
+    def test_incomplete_compounds_and_inspection_are_not_navigation(self):
+        for text in ("Open G27A and", "Show figures G27A and T32", "What is in Figure G27A?",
+                     "What is visible on G27A?", "Open G27A and the", "Open G27A and T32 in the folio"):
+            with self.subTest(question=text):
+                self.assertEqual(ask(self.rt, text), {"status": "abstained"})
