@@ -142,18 +142,38 @@ class Registry(unittest.TestCase):
     def test_fractional_crop_origin_preserves_the_actual_device_size(self):
         raw = BytesIO()
         pdf = Canvas(raw, pagesize=(500, 500), invariant=1)
-        for angle in (0, 90, 180, 270):
-            pdf.setPageRotation(angle)
-            pdf.setCropBox((10.1, 10.1, 470.1, 480.1))
-            pdf.drawString(70, 70, "Plain baseline.")
-            pdf.showPage()
+        for right in (470.1, 470.25):
+            for angle in (0, 90, 180, 270):
+                pdf.setPageRotation(angle)
+                pdf.setCropBox((10.1, 10.1, right, 480.1))
+                pdf.drawString(70, 70, "Plain baseline.")
+                pdf.showPage()
         pdf.save()
-        store = BytesStore()
-        source = store.put(self.source["key"], raw.getvalue())
+        self.store = BytesStore()
+        self.source = self.args["original"] = self.store.put(self.source["key"], raw.getvalue())
         doc = inventory(raw.getvalue(), "pavilion", "r1", "manual", "v1")
-        pointer = portable.export(store, doc, source)
-        pages = portable.load(store, pointer, scope="pavilion", original=source)["pages"]
-        self.assertEqual([p["geometry"]["pixel_size"] for p in pages], [[920, 940], [940, 920]] * 2)
+        pointer = portable.export(self.store, doc, self.source)
+        pages = portable.load(self.store, pointer, **self.args)["pages"]
+        self.assertEqual([p["geometry"]["pixel_size"] for p in pages],
+                         [[920, 940], [940, 920]] * 2 + [[921, 940], [940, 921]] * 2)
+        for field in ("pixel_size", "corner_pixels"):
+            doc["pages"][4]["geometry"][field] = doc["pages"][0]["geometry"][field]
+        self.reject(doc, page=5)
+
+    def test_unrelated_in_frame_pixels_and_carrier(self):
+        doc = inventory(self.raw, "pavilion", "r1", "manual", "v1", [4])
+        doc["pages"][0]["placements"][doc["assets"][0]["placement"]]["pixels"] = [1, 1, 100, 100]
+        with self.subTest("vector pixels"):
+            self.reject(doc, page=4)
+        doc = deepcopy(self.base)
+        shapes = doc["pages"][0]["placements"]
+        # A valid vector that only touches a corner of the band cannot carry it.
+        box = [50, 285, 80, 315]
+        shapes.insert(-1, dict(kind="vector", box=box, components=[box], pixels=[100, 170, 160, 230]))
+        shapes[-1]["carrier"] = len(shapes)-2
+        doc["assets"][0]["placement"] = len(shapes)-1
+        with self.subTest("unrelated carrier"):
+            self.reject(doc)
 
     def test_invalid_placement_carrier_and_components(self):
         for change in (dict(pixels=[24, 15, 5, 7]), dict(pixels=[0, 0, 961, 1]), dict(pixels=None),
