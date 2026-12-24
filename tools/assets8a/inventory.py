@@ -15,10 +15,10 @@ import pypdfium2 as pdfium
 from neat import core
 from neat.core import require
 from .geometry import Box, envelope, geometry, inside, pixels, render
-from .layout import footer, ocr_lines, visible_band
+from .layout import footer, ocr_lines, subordinate, visible_band
 
 
-PROFILE = "docling47-pdfium430-en240-v2"
+PROFILE = "docling47-pdfium430-en240-v3"
 SCHEMA = "assets8a/v1"
 CAPTION = re.compile(r"^(Figure|Fig\.|Table)\s+([A-Za-z]*\d+(?:[.\-]\d+)*[A-Za-z]?)"
                      r"(\s+\(continued\))?(?:\s*[:.\u2013\u2014-]\s*|\s+)(\S.*)$", re.I)
@@ -173,7 +173,9 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
         if band:
             adjacent = _adjacent(page, {"box": only["caption_box"]}, [band])
             contained = inside(band["box"], shapes[band["carrier"]]["box"])
-            if ((not only["options"] and adjacent)
+            if adjacent and subordinate(band, shapes, only["options"]):
+                band["members"] = only["options"]
+            if ("members" in band or (not only["options"] and adjacent)
                     or (only["options"] == [band["carrier"]] and (contained or adjacent))):
                 only["options"] = [len(shapes)]
                 shapes.append(band)

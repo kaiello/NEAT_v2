@@ -136,3 +136,22 @@ def visible_band(page, png: bytes, shapes: list[dict], scan: bool) -> dict | Non
     if list(pixels(page, box)) != rect:
         return None
     return dict(kind="foreground", box=box, pixels=rect, carrier=index)
+
+
+def subordinate(band: dict, shapes: list[dict], options: list[int]) -> bool:
+    """Are all competing caption neighbors small parts of a supported vector band?"""
+    index = band["carrier"]
+    body = shapes[index]
+    if body["kind"] != "vector" or len(options) < 2 or index in options:
+        return False
+    l, t, r, b = band["pixels"]
+    x, y, right, bottom = body["pixels"]
+    area = (right-x)*(bottom-y)
+    for i in options:
+        candidate = shapes[i]
+        rect = candidate["pixels"]
+        if candidate["kind"] != "vector" or not inside(rect, [l-2, t-2, r+2, b+2]):
+            return False
+        if (rect[2]-rect[0])*(rect[3]-rect[1]) > .25*area:
+            return False
+    return True

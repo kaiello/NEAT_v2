@@ -26,7 +26,7 @@ class Invocation(TypedDict):
 
 
 SCHEMA = "portable8a/v1"
-DEFAULT_PROFILE = "docling47-pdfium430-en240-v2"
+DEFAULT_PROFILE = "docling47-pdfium430-en240-v3"
 ROOT_LIMIT = 64 * 1024
 PAGE_LIMIT = 2 * 1024 * 1024
 PINS = "schema scope edition document version sha256 profile"
