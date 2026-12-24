@@ -29,8 +29,8 @@ R70 = {goal="Stewardship", path="docs/build-plan.md#r70-ingest-roadmap"}
 # Synthetic integration is separate from PR13 adoption, private originals and unseen questions.
 C14A = {title="Indexed Search and Source", requirements=["R71"], status="experimental", path="docs/card14a.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
 C14B = {title="Verified release and original registry", requirements=["R70","R71"], status="experimental", path="docs/card14b.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
-C14 = {title="Integrated synthetic retrieval", requirements=["R71"], status="review", path="docs/card14.md", needs=["C14A","C14B"], gates=["ReaderChecks14","RegistryChecks14","ReaderReview14","RegistryReview14"]}
-Adopt14 = {title="Owner decision on indexed route", requirements=["R71"], status="proposed", path="docs/card14.md", needs=["C14"], gates=["Synthetic14","Review14","NativeReview14"]}
+C14 = {title="Integrated synthetic retrieval", requirements=["R71"], status="implemented", path="docs/card14.md", needs=["C14A","C14B"], gates=["ReaderChecks14","RegistryChecks14","ReaderReview14","RegistryReview14"]}
+Adopt14 = {title="Owner decision on wider indexed use", requirements=["R71"], status="proposed", path="docs/card14.md", needs=["C14"], gates=["Synthetic14","Review14","NativeReview14"]}
 
 C0-5 = {title="Local pilot", requirements=["R01-R12"], status="implemented", path="docs/build-plan.md", needs=[], gates=[]}
 C5A = {title="Local semantic search", requirements=["R13-R16"], status="implemented", path="docs/spec.md#semantic-retrieval", needs=["C0-5"], gates=[]}
@@ -151,8 +151,9 @@ InitialMerge14 = {test="HandlerChecks14", release="Unadapted14", status="missed"
 JoinedReplay14 = {test="JoinedChecks14", release="Synthetic14", status="pass", commit="71e6b568b0489148d2197d56ba5b4eb941f830cc", path="docs/card14.md"}
 JoinedRendition14 = {test="HandlerChecks14", release="Synthetic14", status="pass", commit="4a6e96eee964cba3f450428428e5f63b45755766", path="docs/card14.md#calibrated-synthetic-replay"}
 LinuxFocus14 = {test="JoinedChecks14", release="Review14", status="pass", commit="d7b53b28ece88f00d9a516ef0640cf4b71e5d24d", path="docs/card14.md#combined-linux-review"}
-JoinedWindows14 = {test="JoinedChecks14", release="NativeReview14", status="pending", path="docs/card14.md#independent-review-boundaries"}
-Independent14 = {test="JoinedChecks14", release="Review14", status="pending", path="docs/card14.md"}
+JoinedWindows14 = {test="JoinedChecks14", release="NativeReview14", status="pass", commit="e9390b2651bcdd4d4c6d474b7b4da8f617e9a53d", path="docs/card14.md#combined-windows-review"}
+# Independent14 records the Cloud decision based on the LinuxFocus14 run.
+Independent14 = {test="JoinedChecks14", release="Review14", status="pass", commit="d7b53b28ece88f00d9a516ef0640cf4b71e5d24d", path="docs/card14.md#synthetic-engineering-decision"}
 
 PilotChecks = {test="Pilot", release="Local", status="pass", commit="6306e62725f270de279fe263e0d70028f4eacd86", path="docs/acceptance.md#commands-and-outcomes"}
 StagecraftChecks = {test="Semantic", release="Local", status="pass", commit="ef35866c31b7315a9e8b57a78e88d404b0b613f6", path="docs/acceptance.md#reproduction-and-scope"}
@@ -209,8 +210,8 @@ ReaderReview14 = {status="checked", path="docs/card14.md#independent-review-boun
 RegistryReview14 = {status="checked", path="docs/card14.md#independent-review-boundaries"}
 Unadapted14 = {status="blocked", path="docs/card14.md#initial-joined-result"}
 Synthetic14 = {status="checked", path="docs/card14.md"}
-NativeReview14 = {status="pending", path="docs/card14.md#independent-review-boundaries"}
-Review14 = {status="pending", path="docs/card14.md"}
+NativeReview14 = {status="checked", path="docs/card14.md#combined-windows-review"}
+Review14 = {status="checked", path="docs/card14.md#combined-linux-review"}
 
 IngestChecks = {status="checked", path="docs/pr13.md#integration-checks"}
 IndexChecks = {status="checked", path="docs/pr13.md#integration-checks"}
@@ -237,6 +238,7 @@ AliasReview = {result="Ablation", status="experimental", path="docs/card8.md"}
 PixelReview = {result="NativeChecks", status="experimental", path="docs/card8a.md"}
 
 [decision]
+SyntheticUse14 = {result="JoinedWindows14", status="implemented", path="docs/card14.md#synthetic-engineering-decision"}
 HoldAdoption14 = {result="Independent14", status="deferred", path="docs/card14.md"}
 
 GraphOptIn = {result="FusionChecks", status="experimental", path="docs/pr13.md#reviewed-inputs"}

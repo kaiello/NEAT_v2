@@ -310,8 +310,9 @@ and through the handler's full and range checks, including four opening
 captions correctly labeled as context. All earlier 80 indexed cases
 and their 71 citation pairs passed unchanged. Both Python modes passed
 47 indexed and 13 related offline controls. The earlier independent
-findings remain on their measured revisions. This is public synthetic
-development evidence pending fresh review.
+findings remain on their measured revisions. The
+[combined review](card14.md#independent-review-boundaries) records the
+subsequent independent checks.
 
 ### R71 synthetic rendition portability
 
@@ -380,5 +381,6 @@ Five separate CLI requests reopened 13 originals across all eight
 caption occurrences. The eight complete identity inputs, including
 the caption boxes, and the qualified manifest digest matched the
 `4e72e30` Linux fingerprints exactly. Both Python modes passed 53 indexed
-and 13 related controls. The previous Windows failure remains recorded
-pending independent verification of this candidate on Windows.
+and 13 related controls. The earlier Windows failure remains recorded
+on its original revision. See the [combined Windows verification](card14.md#combined-windows-review)
+for the calibrated replay.

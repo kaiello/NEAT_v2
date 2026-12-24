@@ -1,6 +1,25 @@
 # R71 · Indexed delivery from a verified release
 
-Local synthetic integration candidate only. Keep the incumbent as default.
+## Synthetic engineering decision
+
+**Card 14 passed independent Cloud and Windows review for opt-in
+synthetic retrieval.** Use the integrated Search and Source path for
+disposable engineering runs. Keep the incumbent reader as the default.
+
+The [Cloud review](#combined-linux-review) and [Windows review](#combined-windows-review)
+tested the same runtime. Only documentation changed between their
+revisions. The result covers text retrieval and original access with
+the calibrated launcher on these fixtures. Never infer figure content.
+Portability to arbitrary PDFs, production capacity and CLIP performance
+remain outside this review.
+
+Wider adoption requires an owner decision. The
+[remaining roadmap](build-plan.md#card-15--corpus-and-independent-evaluation)
+keeps corpus ingestion, blind evaluation, legacy integration and Lambda
+packaging under separate approvals. Read-only inventory can continue.
+
+## Delivery contract
+
 The [reader contract](card14a.md), [release contract](card14b.md) and
 [grant controls](card14b-grants.md) apply together. No request selects
 an index, grant, local fixture or scoring lane.
@@ -73,14 +92,14 @@ requested destination document and both witnesses for a filtered pair.
   isolated the difference to `caption_box` for each occurrence. PDFium
   substituted fonts that the synthetic PDFs did not embed. All other
   identity inputs matched. The [synthetic replay](#calibrated-synthetic-replay)
-  keeps the identity calculation and strict pins unchanged. Adoption
-  requires fresh independent checks of the combined candidate on both
-  systems.
+  keeps the identity calculation and strict pins unchanged. The
+  [combined Windows result](#combined-windows-review) closes this
+  discrepancy for the calibrated synthetic fixtures.
 * Standalone 14A at `f548824cbf9fc02eaa37b94a590f74202d18a741`
   passed independent Cloud review with 99/99 in both modes, 90 citation
   pairs, 16 revoked links and 47 plus 13 focused checks. The new CLI
   guards improved from 10/19 to 19/19. Both false-support findings closed
-  for the public controls. This leaves Windows portability open.
+  for the public controls. Windows portability was still open at that point.
 * Independent Cloud review of the standalone 14A calibration at
   `c2f2612639de9859d4ecd03225bf5570e06a431b` matched all eight
   occurrence identities and their input fields. Both modes passed
@@ -101,7 +120,7 @@ requested destination document and both witnesses for a filtered pair.
 
 ### Combined Linux review
 
-Independent Linux review at `d7b53b28ece88f00d9a516ef0640cf4b71e5d24d`
+Independent Cloud review on Linux at `d7b53b28ece88f00d9a516ef0640cf4b71e5d24d`
 passed 13/13 focused synthetic checks in both Python modes. All eight
 occurrence identities and exact glyph bounds matched. The comparison
 SHA-256 was
@@ -109,11 +128,34 @@ SHA-256 was
 The review checked both ingest workers and the qualified parser. Five
 live CLI queries reopened 13 originals per mode.
 
-This result covers the focused Linux checks. The prior Windows miss
-remains recorded pending final native verification. Owner adoption,
-corpus ingestion, independent unseen questions, citation acceptance
-and deployment remain separate decisions. No private corpus, held
-questions or CLIP evaluation enter this gate.
+The independent Cloud GO covers those focused checks. The full
+[Linux replay](#calibrated-synthetic-replay) is separate development
+evidence on the same runtime.
+
+### Combined Windows review
+
+Independent Windows verification passed on
+`e9390b2651bcdd4d4c6d474b7b4da8f617e9a53d`, tree
+`080269e6d3fccdd61c2eafe191b34c1b6ddd90f9`. The authenticated
+native launcher replaced the Linux archive launcher. The test methods
+were unchanged. Normal and optimized Python each passed the following.
+
+| Synthetic check | Result per mode |
+| --- | --- |
+| Frozen caption identities and input fields | 8/8 IDs and 136/136 fields |
+| Indexed and related controls | 71/71 |
+| Strict indexed retrieval | 99/99 |
+| Full and range citation pairs | 90/90 |
+| Revoked links denied | 16/16 |
+| Release lifecycle | 18/18 |
+| CLI readback | 5 requests and 13 original reopens |
+| Registry and grants | 17 owners and 2 grant rotations |
+| ONLINE full-text and vector indexes | 11 pairs and 163 E5 vectors |
+| Additional invalid access and locator checks | 24 denials |
+
+The aggregate receipt records 43 supporting hashes and cleanup of all
+ten disposable environments. Its SHA-256 is
+`37040f7ab7a9b96e4048195af247beb1cbb58ff9a53c269b5f1312b167fdb3f8`.
 
 ## Local integration checks
 
@@ -245,8 +287,8 @@ original occurrence IDs and all their canonical inputs, including
 The qualified manifest digest stayed
 `3a9761b84aa0f7a842b27b911980783e6983b2a0019a415f21abce93eff6a475`.
 The shared runtime, PDF fixtures, identity implementation, truth and
-scoring were unchanged. The earlier Windows 52/80 remains open until
-independent native verification of the combined candidate.
+scoring were unchanged. The earlier Windows 52/80 remains recorded on
+its original revision alongside the [native replay](#combined-windows-review).
 
 Both modes matched 99/99 cases and 90 original and range pairs.
 All 16 distinct sealed links failed after revocation. Every field

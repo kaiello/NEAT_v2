@@ -8,8 +8,7 @@ Implemented means present in the feature branch. Checked applies only to the lis
 
 Human review only. No actions or approvals.
 
-- Hold Adopt14 (C14, NativeReview14, Review14, proposed) · [Owner decision on indexed route](../docs/card14.md)
-- Review C14 · [Integrated synthetic retrieval](../docs/card14.md)
+- Hold Adopt14 (proposed) · [Owner decision on wider indexed use](../docs/card14.md)
 - Hold C16 (NLQ, deferred) · [Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 - Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
 - Hold C17 (C16B, C9, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
@@ -26,8 +25,7 @@ Human review only. No actions or approvals.
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
-| review | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pending)](../docs/card14.md), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pending)](../docs/card14.md#independent-review-boundaries), [LinuxFocus14 (pass)](../docs/card14.md#combined-linux-review) |
-| proposed | [Adopt14 · Owner decision on indexed route](../docs/card14.md) | [R71](../docs/card14.md) | C14, NativeReview14, Review14, Synthetic14 | — |
+| proposed | [Adopt14 · Owner decision on wider indexed use](../docs/card14.md) | [R71](../docs/card14.md) | C14, NativeReview14, Review14, Synthetic14 | — |
 | proposed | [LegacyMap · Accept crosswalk - read-only legacy inventory and mapping active](../docs/build-plan.md#legacy-inventory-and-crosswalk) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | — | — |
 | proposed | [LegacyScope · Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | — | — |
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
@@ -40,6 +38,7 @@ Human review only. No actions or approvals.
 | deferred | [LegacyPilot · Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, LegacyMap, LegacyScope | — |
 | deferred | [NLQ · Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Corpus | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
+| implemented | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pass)](../docs/card14.md#synthetic-engineering-decision), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pass)](../docs/card14.md#combined-windows-review), [LinuxFocus14 (pass)](../docs/card14.md#combined-linux-review) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
 | implemented | [C5B · Cross-document evidence](../docs/spec.md#second-corpus) | [R17-R20](../docs/spec.md#second-corpus) | C5A | [Lumen (missed)](../docs/acceptance.md#frozen-inputs-and-method) |
 | implemented | [C5C · Inventory routing](../docs/build-plan.md#card-5c-sequence) | [R21-R24](../docs/spec.md#local-language-routing) | C5B | [RelayHeld (missed)](../docs/acceptance.md#complete-support-at-k3) |
@@ -74,13 +73,13 @@ Human review only. No actions or approvals.
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
 - [NativeCorrection](../docs/pr13.md#candidate-review) · **checked** · CorrectedCLI
-- [NativeReview14](../docs/card14.md#independent-review-boundaries) · **pending** · JoinedWindows14
+- [NativeReview14](../docs/card14.md#combined-windows-review) · **checked** · JoinedWindows14
 - [Project](../docs/acceptance.md) · **blocked** · Lumen, OriginalPages, RelayHeld, RouteRecall, Separate6B
 - [ReaderChecks14](../docs/card14a.md#public-correction-measurements) · **checked** · Correction14A, Guard14
 - [ReaderReview14](../docs/card14.md#independent-review-boundaries) · **checked** · ReaderIndependent14
 - [RegistryChecks14](../docs/card14b-grants.md) · **checked** · Activation14B, Ownership14B
 - [RegistryReview14](../docs/card14.md#independent-review-boundaries) · **checked** · RegistryIndependent14
-- [Review14](../docs/card14.md) · **pending** · Independent14, LinuxFocus14
+- [Review14](../docs/card14.md#combined-linux-review) · **checked** · Independent14, LinuxFocus14
 - [Synthetic14](../docs/card14.md) · **checked** · JoinedRendition14, JoinedReplay14
 - [Unadapted14](../docs/card14.md#initial-joined-result) · **blocked** · InitialMerge14
 - [V7](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) · **checked** · AssetChecks, NativeChecks, RegistryChecks
@@ -99,8 +98,9 @@ Human review only. No actions or approvals.
 | [FrozenRaster](../docs/cloud.md#synthetic-scan-decision) | experimental | [Originals](../neat/fixtures.py) | [Digests](../tests/pdf_checks.py) | [CorrectedPDF (bc9bfed)](../docs/cloud.md#windows-parity) |
 | [GraphOptIn](../docs/pr13.md#reviewed-inputs) | experimental | [NativeSearch](../tools/etl/hybrid/native.py) | [RankControls](../tools/etl/hybrid/test_r70.py) | [FusionChecks (c24c69a)](../docs/pr13.md#integration-checks) |
 | [HoldAdoption](../docs/pr13.md#candidate-review) | deferred | [PageIngest](../tools/etl/pipeline.py) | [Shards](../tools/etl/test_pipeline.py) | [Review13 (f05c0ec)](../docs/pr13.md#candidate-review) |
-| [HoldAdoption14](../docs/card14.md) | deferred | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [Independent14 (pending)](../docs/card14.md) |
+| [HoldAdoption14](../docs/card14.md) | deferred | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [Independent14 (d7b53b2)](../docs/card14.md#synthetic-engineering-decision) |
 | [HoldHandoff](../docs/research-index.md#card-6d-results) | deferred | [Witness](../neat/evidence.py) | [Gate6D](../tools/check_card6d.py) | [Blind6D (c6c59cd)](../docs/research-index.md#card-6d-results) |
 | [KeepDefault](../docs/card7b-acceptance.md) | implemented | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
 | [RepositoryTools](../docs/engineering.md#tooling-decision) | implemented | [Trace](../tools/engineering.py) | [Index](../tests/engineering_checks.py) | [Review11 (aaa32d2)](../docs/engineering.md#pr-11-merge) |
 | [RequireReview](../docs/card8a-paper.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
+| [SyntheticUse14](../docs/card14.md#synthetic-engineering-decision) | implemented | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [JoinedWindows14 (e9390b2)](../docs/card14.md#combined-windows-review) |

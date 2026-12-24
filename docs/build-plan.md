@@ -75,24 +75,24 @@ approval. The Lambda build follows the expanded evaluation.
 [R71](card14a.md#r71-contract) connects scoped native nominations to
 witness selection and independently authorized Source delivery. Keep
 the default reader, R70 measurements and deferred gates unchanged.
-Use the [public development gate](card14a.md#public-engineering-gate)
-before an independent review.
+Retain the [public development gate](card14a.md#public-engineering-gate)
+for regression checks.
 
 ## Card 14B and integrated review
 
 [Card 14B](card14b.md) owns release completion, index readiness and the
 registry. [Grant changes](card14b-grants.md) follow the same activation
-gate. Check the [combined reader](card14.md) against the exact release.
-Keep the incumbent as default. Resolve the earlier Windows identity
-mismatch and require independent Cloud and Windows review of the combined
-candidate before an owner decision.
+gate. Independent Cloud and Windows checks passed for the
+[combined synthetic reader](card14.md#synthetic-engineering-decision).
+The calibrated replay resolved the earlier Windows identity mismatch
+on the synthetic fixtures. Keep this path opt-in and the default unchanged.
 
 ## Card 15 · Corpus and independent evaluation
 
 Freeze the baseline on **one approved original and one edition only**.
 Keep all legacy material outside it. Both stages remain deferred pending
-independent review of the exact [Card 14 candidate](card14.md) and the
-PR13 and Adopt14 owner decisions.
+the PR13 and Adopt14 owner decisions and separate permission for each
+stage. The Card 14 synthetic checks grant no access to originals.
 
 1. **Corpus** requires separate permission for the source and environment.
    Verify rights to the public or certified licensed original. Pin the
