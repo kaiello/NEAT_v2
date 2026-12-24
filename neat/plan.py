@@ -138,7 +138,9 @@ def demand(target: Target, inventory: nlp.Inventory) -> Demand | None:
     if not pair and re.search(r"\b(?:both|two)\b", text):
         return None
     continuation = bool(re.search(r"\b(?:continuation|continued)\b", text))
-    subject = nlp.intent.PAIR.sub(" ", text)
+    # Roles remain bound above, independent of verb placement.
+    subject = nlp._unframe(text, set(target.frames)) if target.frames else text
+    subject = nlp.intent.PAIR.sub(" ", subject)
     for token in (*target.keys, *named):
         match = nlp.literal(subject, token.lower())
         if match:
