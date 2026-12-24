@@ -3,7 +3,7 @@
 This local experiment extends [Card 8A](card8a.md). One package holds one
 bounded page selection from one immutable original. A producer calls
 `export(store, manifest, original, previous=None)`. A consumer calls
-`load(store, invocation, scope=trusted_scope, original=trusted_original)`.
+`load(store, invocation, scope=trusted_scope, original=trusted_original, profile=trusted_profile)`.
 Each store operation exchanges bytes with an exact object reference containing
 `key`, `version` and lower-case SHA-256. A trusted caller supplies the selected
 invocation and the expected original independently. No request can authorize
@@ -11,9 +11,16 @@ a scope or switch the publication.
 
 ## Wire contract
 
-* The invocation has exactly `schema`, `scope`, `package_id` and `root`.
+* The invocation has exactly `schema`, `scope`, `profile`, `package_id` and `root`.
   `root` is a versioned reference. Canonical UTF-8 JSON is limited to 2 KiB.
   It contains no file paths, credentials, URLs, PDF bytes or extracted text.
+* Export copies the extraction profile from the validated manifest. All
+  operations use a trusted profile supplied independently or pinned by
+  default. Full reads, single-page reads and retries reject missing,
+  malformed or mismatched invocation profiles before any store I/O. This
+  includes earlier four-field pointers. After reading the root, check
+  `header.profile` against the same trusted value before fetching the PDF
+  or any shard.
 * The private root contains the package schema `portable8a/v1`, package ID,
   original reference, document header and ordered shard references. The
   header preserves the R61 schema, profile, scope, edition, document slug,
@@ -38,7 +45,7 @@ a scope or switch the publication.
   manual review, grant checks and original access under their existing gates.
 
 After a full validation and a trusted choice of root, use
-`load_page(store, invocation, scope=trusted_scope, original=trusted_original, page=n)`
+`load_page(store, invocation, scope=trusted_scope, original=trusted_original, profile=trusted_profile, page=n)`
 for one physical page. It verifies the root, original and one shard only.
 It leaves cross-page targets as opaque IDs. It cannot recompute the logical
 package ID from one shard, establish completeness or authorize a preview.

@@ -45,7 +45,8 @@ class Portable(unittest.TestCase):
         return core.decode(self.store.get(self.pointer["root"]))
 
     def test_portable_registry_and_continuation(self):
-        self.assertEqual(set(self.pointer), {"schema", "scope", "package_id", "root"})
+        self.assertEqual(set(self.pointer), {"schema", "scope", "profile", "package_id", "root"})
+        self.assertEqual(self.pointer["profile"], self.manifest["profile"])
         self.assertLessEqual(len(core.canonical(self.pointer)), 2048)
         self.assertEqual(self.pointer["schema"], "portable8a/v1")
         expected = deepcopy(self.manifest)
@@ -56,6 +57,7 @@ class Portable(unittest.TestCase):
         got["assets"].clear()
         self.assertEqual(self.load(), expected)
         root = self.root()
+        self.assertEqual(root["header"]["profile"], self.pointer["profile"])
         self.assertEqual(root["original"], self.source)
         self.assertEqual([s["page"] for s in root["shards"]], [1, 2])
         second = core.decode(self.store.get(root["shards"][1]["ref"]))
@@ -91,6 +93,7 @@ class Portable(unittest.TestCase):
 
     def test_wrong_scope_or_invocation_rejected_before_io(self):
         reads = self.store.reads
+        before = deepcopy(self.store.objects)
         for extra in ({"unexpected": "value"}, {"scope": "other"}, {"package_id": "bad"},
                       {"root": dict(self.pointer["root"], key="../other")},
                       {"root": dict(self.pointer["root"], version="latest")}):
@@ -98,7 +101,22 @@ class Portable(unittest.TestCase):
                 self.load(self.pointer | extra)
         with self.assertRaises(ValueError):
             self.load(scope="elsewhere")
+        missing = dict(self.pointer)
+        del missing["profile"]
+        args = dict(scope="pavilion", original=self.source)
+        for pointer in (missing, dict(self.pointer, profile="other"), dict(self.pointer, profile=None)):
+            with self.assertRaises(ValueError):
+                self.load(pointer)
+            with self.assertRaises(ValueError):
+                portable.load_page(self.store, pointer, page=2, **args)
+            with self.assertRaises(ValueError):
+                portable.export(self.store, self.manifest, self.source, previous=pointer)
+        with self.assertRaises(ValueError):
+            portable.load(self.store, self.pointer, profile="other", **args)
+        with self.assertRaises(ValueError):
+            portable.load(self.store, dict(self.pointer, profile="../bad"), profile="../bad", **args)
         self.assertEqual(self.store.reads, reads)
+        self.assertEqual(self.store.objects, before)
 
     def test_same_pdf_different_version_and_wrong_source_key(self):
         other = self.store.put(self.source["key"], self.raw)
@@ -136,6 +154,12 @@ class Portable(unittest.TestCase):
                     core.canonical(dict(root, shards=root["shards"][::-1]))):
             with self.assertRaises(ValueError):
                 self.load(dict(self.pointer, root=self.store.put(key, raw)))
+        root["header"]["profile"] = "other"
+        pointer = dict(self.pointer, root=self.store.put(key, core.canonical(root)))
+        reads = self.store.reads
+        with self.assertRaises(ValueError):
+            self.load(pointer)
+        self.assertEqual(self.store.reads - reads, 1)
 
     def test_invalid_manifest_fails_before_any_writes(self):
         before = deepcopy(self.store.objects)
