@@ -23,6 +23,8 @@ flowchart LR
   S -. document version only .-> C[Optional catalog export]
 ```
 
+The [v6 receipt](card8a-support.md) records the stricter pixel check
+and which earlier examples now return pages.
 The [v5 re-review receipt](card8a-rereview.md) covers qualified captions,
 competing grids and visible pixel support. The [v4 receipt](card8a-review.md)
 preserves the earlier repair results.
@@ -200,7 +202,7 @@ No public handbook bytes enter that harness.
   then constructs Docling Core objects. It runs no pretrained layout
   detector. A table proposal identifies a region without interpreting
   cells. Uppercase and numbered lines are section hints only.
-* Profile `docling47-pdfium430-en240-v5` records one-based physical
+* Profile `docling47-pdfium430-en240-v6` records one-based physical
   location and zero-based source index. An extraction change needs a
   new profile and review. Each manifest pins the full original, page
   PNGs and exact scope, document, edition and immutable source version.
