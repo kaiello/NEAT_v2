@@ -83,7 +83,7 @@ def _caption_or_reference(t: plan.Target, pool: evidence.Pool, semantic: bool):
         return nlp.EMPTY
     content = nlp.words(intent.NAV_VERB.sub("", right.strip()))
     words = content - destinations - intent.NAV_WORDS - nlp.MODES.keys() - {
-        "has", "mentions", "contains", "includes", "titled", "verbatim"}
+        "a", "an", "has", "mentions", "contains", "includes", "titled", "verbatim"}
     wanted = {nlp.singular(w) for w in words}
     if not wanted:
         return nlp.EMPTY
