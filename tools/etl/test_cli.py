@@ -62,6 +62,11 @@ class Commands(unittest.TestCase):
         self.assertEqual(checked["reopened"], 0)
         self.assertIsNone(checked["generation"])
         self.assertEqual(self.cli(*ingest)["sha256"], result["sha256"])
+        with (patch("sys.argv", ["etl", *ingest]), patch.object(cli, "FOLDER", self.folder),
+              patch.object(Objects, "get", side_effect=ValueError("missing version")),
+              redirect_stdout(StringIO()) as output):
+            self.assertEqual(cli.main(), 1)
+        self.assertEqual(json.loads(output.getvalue())["reason"], "missing_or_inconsistent_artifact")
         self.assertEqual(before, store.path.read_bytes())
         publish = ("publish", "--run", "first", "--expected", "0", "--approved")
         self.cli(*publish, "0"*64, code=1)
