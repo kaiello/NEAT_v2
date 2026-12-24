@@ -131,6 +131,44 @@ def _folio(page, lines: list[dict]) -> str | None:
     return footer(page)
 
 
+def _resolve_bands(page, png, shapes, candidates, method):
+    # A shared carrier cannot resolve two competing bodies. Only a single
+    # caption may claim a distinct continuous foreground band.
+    conflicts = {}
+    for item in candidates:
+        item["competing"] = False
+        if item["kind"] != "figure" or item["caption_box"] is None:
+            continue
+        options = item["options"]
+        if len(candidates) != 1:
+            if len(options) == 1:
+                i, = options
+                if i not in conflicts:
+                    conflicts[i] = competing(page, png, shapes, options)
+                item["competing"] = conflicts[i]
+            continue
+        band = visible_band(page, png, shapes, method == "ocr")
+        adjacent = band and _adjacent(page, {"box": item["caption_box"]}, [band])
+        if not options and adjacent and method == "native":
+            # A short centered caption may sit between subordinate neighbors.
+            # Retain them as a set. None can become a standalone target.
+            nearby = [i for i, s in enumerate(shapes) if s["pixels"] and s["kind"] == "vector"
+                      and i != band["carrier"] and inside(s["pixels"], band["pixels"])
+                      and min(s["pixels"][2]-s["pixels"][0], s["pixels"][3]-s["pixels"][1]) >= 48]
+            if len(nearby) > 1:
+                options = nearby
+        item["competing"] = competing(page, png, shapes, options)
+        if not band or item["competing"]:
+            continue
+        contained = inside(band["box"], shapes[band["carrier"]]["box"])
+        if adjacent and subordinate(band, shapes, options):
+            band["members"] = options
+        if ("members" in band or (not options and adjacent)
+                or (options == [band["carrier"]] and (contained or adjacent))):
+            item["options"] = [len(shapes)]
+            shapes.append(band)
+
+
 def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, list[dict]]:
     geo = geometry(page)
     layout.add_page(page_no=number, size=Size(width=page.get_width(), height=page.get_height()))
@@ -157,27 +195,7 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
         candidates.append(dict(page=number, label=folio, kind=kind, name=name, caption=text,
                                caption_ref=ref.self_ref, caption_box=line["box"], continued=continued,
                                occurrence=len(candidates), geometry=geo, options=options))
-    conflicts = {}
-    for item in candidates:
-        options = tuple(item["options"])
-        check = (item["kind"] == "figure" and item["caption_box"] is not None
-                 and (len(candidates) == 1 or len(options) == 1))
-        if check and options not in conflicts:
-            conflicts[options] = competing(page, png, shapes, item["options"])
-        item["competing"] = check and conflicts[options]
-    if (len(candidates) == 1 and candidates[0]["kind"] == "figure"
-            and candidates[0]["caption_box"] and not candidates[0]["competing"]):
-        only, = candidates
-        band = visible_band(page, png, shapes, method == "ocr")
-        if band:
-            adjacent = _adjacent(page, {"box": only["caption_box"]}, [band])
-            contained = inside(band["box"], shapes[band["carrier"]]["box"])
-            if adjacent and subordinate(band, shapes, only["options"]):
-                band["members"] = only["options"]
-            if ("members" in band or (not only["options"] and adjacent)
-                    or (only["options"] == [band["carrier"]] and (contained or adjacent))):
-                only["options"] = [len(shapes)]
-                shapes.append(band)
+    _resolve_bands(page, png, shapes, candidates, method)
     for item in candidates:
         options = item.pop("options")
         conflict = item.pop("competing")

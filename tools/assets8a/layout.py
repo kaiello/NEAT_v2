@@ -1,6 +1,6 @@
 """R61. Bounded text and visible ink observations from the original display."""
 from contextlib import closing
-from ctypes import c_double
+from ctypes import c_double, c_float, c_int
 from io import BytesIO
 from math import ceil
 import subprocess
@@ -147,6 +147,33 @@ def _carrier(shapes, kind, w, h):
     return indices[0] if len(indices) == 1 else None
 
 
+def _spanning_outline(page, box: Box) -> bool:
+    """A single closed contour can bound internal details. Ignore rectangular carriers."""
+    api = pdfium.raw
+    for obj in page.get_objects(max_depth=1):
+        if obj.type != api.FPDF_PAGEOBJ_PATH or list(obj.get_pos()) != box:
+            continue
+        fill, stroke = c_int(), c_int()
+        if not (api.FPDFPath_GetDrawMode(obj, fill, stroke) and fill.value and stroke.value):
+            continue
+        count = api.FPDFPath_CountSegments(obj)
+        if not 4 <= count <= 256:
+            continue
+        segments = [api.FPDFPath_GetPathSegment(obj, i) for i in range(count)]
+        types = [api.FPDFPathSegment_GetType(s) for s in segments]
+        if (types[0] != api.FPDF_SEGMENT_MOVETO or types.count(api.FPDF_SEGMENT_MOVETO) != 1
+                or api.FPDF_SEGMENT_BEZIERTO not in types):
+            continue
+        ends = []
+        for segment in (segments[0], segments[-1]):
+            x, y = c_float(), c_float()
+            require(api.FPDFPathSegment_GetPoint(segment, x, y))
+            ends.append((x.value, y.value))
+        if ends[0] == ends[1] or api.FPDFPathSegment_GetClose(segments[-1]):
+            return True
+    return False
+
+
 def competing(page, png: bytes, shapes: list[dict], options: list[int]) -> bool:
     """A common background cannot turn substantial separate bodies into one plate."""
     def area(box):
@@ -168,6 +195,10 @@ def competing(page, png: bytes, shapes: list[dict], options: list[int]) -> bool:
     if len(parts) < 2:
         return False
     largest = max(map(area, parts))
+    # Multiple neighbors still need the separate band and subordinate tests.
+    if (len(options) > 1 and largest <= .25*area(group["box"])
+            and _spanning_outline(page, group["box"])):
+        return False
     bodies = [b for b in parts if area(b) > .25*largest]
     # Opposing edges suffice to find a separated pair in linear time.
     for axis in (0, 1):
