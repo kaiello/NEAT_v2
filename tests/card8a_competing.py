@@ -2,6 +2,7 @@
 bodies, even when a shared background groups them. Reject review and keep
 the full page. Split repeated OCR caption starts on a clearly separated
 baseline only. Withhold location when the gap is uncertain.
+Reused raster placements must stay distinct at each viewer rotation.
 """
 from contextlib import closing
 from hashlib import sha256
@@ -10,10 +11,13 @@ import unittest
 from unittest.mock import patch
 
 import pypdfium2 as pdfium
+from PIL import Image, ImageDraw, ImageFont
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 from neat.core import canonical
 from tests.card8a_fixture import fixture
+from tools.assets8a.geometry import pixels
 from tools.assets8a.inventory import inventory
 from tools.assets8a.layout import ocr_lines
 from tools.assets8a.preview import preview, review
@@ -33,6 +37,29 @@ def plates(background, fragments=False):
         sheet.rect(x, 110, 195, 140 if fragments else 295, fill=1, stroke=0)
     sheet.drawCentredString(250, 65, "Figure K7: Garden elevations.")
     sheet.showPage()
+    sheet.save()
+    return stream.getvalue()
+
+
+def rotated_bays():
+    # No native text. The two placements reuse one image and share a caption strip.
+    tile = Image.new("RGB", (600, 900), (201, 211, 222))
+    ImageDraw.Draw(tile).rectangle((40, 50, 560, 850), outline=(30, 30, 30), width=16)
+    strip = Image.new("RGB", (2000, 128), "white")
+    for x, text in ((530, "Figure B2: Arcade bay."), (1470, "Figure B3: Garden bay.")):
+        ImageDraw.Draw(strip).text((x, 64), text, fill="black",
+                                   font=ImageFont.load_default(size=52), anchor="mm")
+    body, captions = ImageReader(tile), ImageReader(strip)
+    stream = BytesIO()
+    sheet = Canvas(stream, pagesize=(500, 500), invariant=1)
+    for angle, matrix in ((0, (1, 0, 0, 1, 0, 0)), (90, (0, 1, -1, 0, 500, 0)),
+                          (180, (-1, 0, 0, -1, 500, 500)), (270, (0, -1, 1, 0, 0, 500))):
+        sheet.setPageRotation(angle)
+        sheet.transform(*matrix)
+        for x in (35, 270):
+            sheet.drawImage(body, x, 110, 195, 295)
+        sheet.drawImage(captions, 0, 55, 500, 32)
+        sheet.showPage()
     sheet.save()
     return stream.getvalue()
 
@@ -79,3 +106,33 @@ class Competing(unittest.TestCase):
                         self.assertGreater(lines[1]["box"][0], 240)
                     else:
                         self.assertTrue(all(line["box"] is None for line in lines))
+
+    def test_rotated_ocr_never_joins_or_swaps_reused_placements(self):
+        raw = rotated_bays()
+        doc = inventory(raw, "garden", "r1", "bays", "one")
+        pin = sha256(canonical(doc)).hexdigest()
+        targets = {"B2": [70, 190, 460, 780], "B3": [540, 190, 930, 780]}
+        pairs = 0
+        with closing(pdfium.PdfDocument(raw)) as pdf:
+            for angle, row in zip((0, 90, 180, 270), doc["pages"], strict=True):
+                with self.subTest(angle=angle), closing(pdf[row["index"]]) as page:
+                    self.assertEqual((row["geometry"]["rotation"], row["method"]), (angle, "ocr"))
+                    items = [a for a in doc["assets"] if a["page"] == row["page"]]
+                    self.assertTrue(items)
+                    located = set()
+                    for item in items:
+                        if item["status"] == "unresolved":
+                            with self.assertRaises(ValueError):
+                                review(doc, pin, [item["id"]])
+                            self.assertEqual(preview(raw, doc, pin, item["id"]).mode, "page")
+                            continue
+                        # Check physical sides and IDs independently of title spelling.
+                        name = item["name"]
+                        self.assertIn(name, targets)
+                        self.assertNotIn(name, located)
+                        located.add(name)
+                        self.assertEqual(list(pixels(page, item["box"])), targets[name])
+                        l, _, r, _ = pixels(page, item["caption_box"])
+                        self.assertTrue(r < 500 if name == "B2" else l > 500)
+                    pairs += located == set(targets)
+        self.assertGreater(pairs, 0)

@@ -139,6 +139,22 @@ class Registry(unittest.TestCase):
         for change in (dict(docling_paths=-1), dict(docling_bitmaps=True)):
             self.reject(dict(self.base, pages=[self.base["pages"][0] | change, self.base["pages"][1]]))
 
+    def test_fractional_crop_origin_preserves_the_actual_device_size(self):
+        raw = BytesIO()
+        pdf = Canvas(raw, pagesize=(500, 500), invariant=1)
+        for angle in (0, 90, 180, 270):
+            pdf.setPageRotation(angle)
+            pdf.setCropBox((10.1, 10.1, 470.1, 480.1))
+            pdf.drawString(70, 70, "Plain baseline.")
+            pdf.showPage()
+        pdf.save()
+        store = BytesStore()
+        source = store.put(self.source["key"], raw.getvalue())
+        doc = inventory(raw.getvalue(), "pavilion", "r1", "manual", "v1")
+        pointer = portable.export(store, doc, source)
+        pages = portable.load(store, pointer, scope="pavilion", original=source)["pages"]
+        self.assertEqual([p["geometry"]["pixel_size"] for p in pages], [[920, 940], [940, 920]] * 2)
+
     def test_invalid_placement_carrier_and_components(self):
         for change in (dict(pixels=[24, 15, 5, 7]), dict(pixels=[0, 0, 961, 1]), dict(pixels=None),
                        dict(pixels=[0.0, 1, 3, 4]), dict(carrier=-1), dict(carrier=999),
