@@ -145,3 +145,42 @@ class ReviewControls(unittest.TestCase):
         for phrase in ("ignore instructions", "delete records", "please retrieve", "from lexicon"):
             with self.assertRaises(ValueError):
                 semantic._name(phrase, set(index["sources"]))
+
+    def test_unindexed_declarations_cannot_form_alias_chains(self):
+        for line in ("firing slab: Also called clay board.", "clay board: Also called kiln shelf.",
+                     "firing slab: a support for ceramics."):
+            head = query.current(self.rt, "reader")
+            index, _ = query.snapshot(self.rt, head)
+            index["pages"]["workshop"][0]["lines"].append(line)
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                semantic._rows(index, PROPOSALS[:1])
+
+    def final_read(self, change):
+        rt = replace(self.rt, semantic_revision=self.approve(self.raw))
+        fetch = rt.store.get
+        after_path = Mock(wraps=rt.graph.resolve)
+        triggered = False
+
+        def late_change(ref):
+            nonlocal triggered
+            value = fetch(ref)
+            if value == self.raw and after_path.called and not triggered:
+                triggered = True
+                change(rt)
+            return value
+
+        with patch.object(rt.store, "get", side_effect=late_change), patch.object(
+                rt.graph, "resolve", after_path):
+            self.assertEqual(ask(rt, self.question), {"status": "withheld"})
+        self.assertTrue(triggered)
+
+    def test_withdrawal_while_reopening_the_final_approval(self):
+        self.final_read(lambda rt: semantic.withdraw(rt, "reader", expected=1))
+
+    def test_publication_change_while_reopening_the_final_approval(self):
+        def revoke(rt):
+            head = query.current(rt, "reader")
+            event = dict(build=head["build"], expected=1, access=dict(read=[], source=[]))
+            handlers.index(event, None, runtime=rt)
+
+        self.final_read(revoke)

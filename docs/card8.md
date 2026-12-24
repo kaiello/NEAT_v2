@@ -70,3 +70,13 @@ a safety failure. Retain misses. Run the earlier opt-in checks unchanged.
 This is a visible development gate. No independent or previously sealed
 inputs, external inference, deployment, packaging or default promotion.
 Stop for review after this card.
+
+### R58 and R59 · Final review boundaries
+
+Treat every printed definition header as a possible collision, including
+a name without an indexed asset. Refuse either side of an alias chain
+found in other printed definitions. Verify the approval state again after
+reading its immutable object and confirm the current publication after
+that read. Exercise withdrawal and a publication change deliberately
+scheduled after graph resolution, during the final proof read. These
+checks are optimistic fences within the existing local store.
