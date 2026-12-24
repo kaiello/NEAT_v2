@@ -1,0 +1,83 @@
+"""R62. Local review and bounded original pixels. The reader has a separate grant gate."""
+from contextlib import closing
+from dataclasses import dataclass
+from hashlib import sha256
+
+import pypdfium2 as pdfium
+
+from neat import core
+from neat.core import require
+from .geometry import envelope, geometry, pixels, render
+from .inventory import PROFILE, SCHEMA, identity
+
+
+@dataclass(frozen=True)
+class Approval:
+    manifest: str
+    ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Preview:
+    asset_id: str
+    page: int
+    mode: str
+    pixels: tuple[int, int, int, int]
+    sha256: str
+    png: bytes
+
+
+def _check(manifest: dict, pin: str, asset_id: str) -> tuple[dict, dict]:
+    require(core.matches(core.ID, pin) and sha256(core.canonical(manifest)).hexdigest() == pin)
+    require(manifest["schema"] == SCHEMA and manifest["profile"] == PROFILE)
+    require(core.matches(core.ID, asset_id))
+    items = [a for a in manifest["assets"] if a["id"] == asset_id]
+    require(len(items) == 1)
+    item, = items
+    require(identity(manifest, item) == asset_id)
+    pages = [p for p in manifest["pages"] if p["page"] == item["page"]]
+    require(len(pages) == 1)
+    page, = pages
+    require(page["label"] == item["label"] and page["geometry"] == item["geometry"])
+    require(sum(line["text"] == item["caption"] and line["ref"] == item["caption_ref"]
+                and line["box"] == item["caption_box"] for line in page["lines"]) == 1)
+    return item, page
+
+
+def review(manifest: dict, pin: str, ids: list[str]) -> Approval:
+    """Trusted offline operator supplies only separately inspected, approved IDs."""
+    require(type(ids) is list and 1 <= len(ids) <= 128 and len(set(ids)) == len(ids))
+    for asset_id in ids:
+        item, page = _check(manifest, pin, asset_id)
+        require(item["status"] == "candidate" and item["reason"] == "unique" and item["box"])
+        i = item["placement"]
+        require(type(i) is int and 0 <= i < len(page["placements"]))
+        shape = page["placements"][i]
+        require(shape["box"] == item["box"] and shape["pixels"])
+    return Approval(pin, tuple(ids))
+
+
+def preview(raw: bytes, manifest: dict, pin: str, asset_id: str,
+            approved: Approval | None = None) -> Preview:
+    envelope(raw)
+    require(sha256(raw).hexdigest() == manifest["sha256"])
+    item, row = _check(manifest, pin, asset_id)
+    if approved is not None:
+        require(type(approved) is Approval and approved.manifest == pin)
+        require(review(manifest, pin, list(approved.ids)) == approved)
+    with closing(pdfium.PdfDocument(raw)) as pdf:
+        n = item["page"]
+        require(type(n) is int and 1 <= n <= len(pdf) == manifest["page_count"] and row["index"] == n-1)
+        with closing(pdf[n-1]) as page:
+            geo = geometry(page)
+            require(geo == item["geometry"])
+            rect = (0, 0, *geo["pixel_size"])
+            data = render(page)
+            require(sha256(data).hexdigest() == row["png_sha256"])
+            mode = "page"
+            if approved and asset_id in approved.ids:
+                rect = pixels(page, item["box"])
+                require(list(rect) == row["placements"][item["placement"]]["pixels"])
+                data = render(page, rect)
+                mode = "region"
+            return Preview(asset_id, n, mode, rect, sha256(data).hexdigest(), data)
