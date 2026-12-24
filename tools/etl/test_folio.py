@@ -11,7 +11,7 @@ prepare_collection()
 
 from neat import core
 from neat.local_client import ask, open_source
-from . import __main__ as cli, pipeline as etl, release
+from . import __main__ as cli, pipeline as etl, registry, release
 
 
 CAPTION = "Figure A6: Transfer dial."
@@ -73,6 +73,19 @@ class PrintedFolio(unittest.TestCase):
                 cli._ingest(self.store, "body", "r1", 0, 1, False)
         self.assertIsNone(self.store.read("SEAL#body"))
         self.assertIsNone(self.store.read("HEAD#bench"))
+
+    def test_same_digits_inside_body_text(self):
+        from tests.card8a_layout import swatches
+        from tools.assets8a.inventory import inventory
+
+        doc = inventory(swatches(), "garden", "v1", "swatches", "one", [1])
+        page, = registry.reader_pages(doc)
+        core._check_pages([page], ["17"], footers=True)
+        self.assertIn("Color register  17", page["lines"])
+        self.assertEqual(page["lines"][page["footer"]["line"]-1], "17")
+        x, _, _, top = page["footer"]["box"]
+        self.assertGreater(x, 320)
+        self.assertLess(top, 50)
 
     def test_reader_rejects_invalid_or_cited_footer(self):
         footer = dict(line=2, box=[546, 30, 559, 39], visible=[0, 0, 612, 792], rotation=0)

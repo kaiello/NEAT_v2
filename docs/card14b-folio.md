@@ -12,7 +12,9 @@ visible frame and checks isolation on the bottom baseline. Review and
 publication replay extraction against the pinned original. The optional
 internal page field `footer` records the one-based line, line box, visible
 frame and rotation. Coordinates use the inventory's bottom-left PDF user
-space. The reader checks that the unique line equals the declared label
+space. When the number also occurs inside another line, require one
+exact footer line and one matching box in the outer footer area. The
+reader checks that the unique line equals the declared label
 (1–5 ASCII digits), its box lies in the bottom tenth and outer fifth of
 the unrotated frame, and other content remains. Fail closed on ambiguity,
 missing geometry, a conflicting marker, OCR or a body number. The old
