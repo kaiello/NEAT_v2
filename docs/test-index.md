@@ -113,3 +113,17 @@ Support, clarification, abstention, extras, reopens, denial and revocation
 Status per gate (planned, blocked, passed or failed) / reservation state
 Public evidence link / unresolved limits and next review decision
 ```
+
+## Additional Card 7–8 public development suites
+
+These commands apply to the separate [Card 8 development checkpoint](https://github.com/kaiello/NEAT_v2/pull/9), not the Card 6d snapshot. The 40 targeted checks are deliberately selected by module name rather than altering the original frozen 294-test discovery set. No sealed questions or cloud deployment. See the [Card 8 receipt](https://github.com/kaiello/NEAT_v2/blob/f0207a00e59b4ad8c2846033f1d5d2d502e745f8/docs/card8-acceptance.md) for prerequisites and native procedure.
+
+```sh
+python -B -m unittest tests.card7a_checks tests.card7b_checks tests.card8_checks tests.card8_lifecycle
+python -B -O -m unittest tests.card7a_checks tests.card7b_checks tests.card8_checks tests.card8_lifecycle
+python -B tools/evaluate7b.py --model-dir "$NEAT_MODEL_DIR"
+python -B tools/evaluate8.py --model-dir "$NEAT_MODEL_DIR"
+python -B tools/evaluate6d.py
+```
+
+All 40 targeted checks passed on the cloud Linux graph adapter. Full native Windows/Podman review remains a separate check. The independent final gate is not part of Card 8.

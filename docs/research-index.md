@@ -1,4 +1,4 @@
-# Research and acceptance through Card 6d
+# Research and acceptance through Card 8
 
 **Handoff failed.** The public development checks passed. The independent
 run missed evidence, clarification and abstention targets. The
@@ -29,9 +29,7 @@ in both modes. No hosted comparison score, production performance or
 deployment approval follows from these counts. See the separate
 [documentation checks](acceptance.md#documentation-checks-at-card-6d).
 
-**Work in progress.** Cards 7A, 7B and 8 have no result in this snapshot.
-Card 9 has no authorization. The [console review](aws-console-checklist.md)
-and independent operator sign-off remain separate decisions.
+**Card 8 checkpoint reached.** Cards 7A, 7B and 8 have measured development results in separate draft PRs. Native full regression is pending. Card 9 has no authorization. The [console review](aws-console-checklist.md) and independent operator sign-off remain separate decisions.
 
 ## Card and pull request history
 
@@ -105,3 +103,17 @@ f1f8943e9d3ffbbbef295d72f7ff17eb3ecf34dd  Visual page routing
 
 Use the [receipt template](test-index.md#record-a-result) for new results.
 Keep the earlier revision, first score and any blocked steps visible.
+
+## Card 7A–8 development checkpoints
+
+Published as source-only stacked drafts; keep the default unchanged. All are developer-visible benign synthetic cases, with real loopback Neo4j Community 5.26.12 and pinned local E5 through a Linux graph-launcher adapter. No sealed evaluation or deployment.
+
+| Checkpoint | Evidence and disposition |
+| --- | --- |
+| [7A draft PR #7](https://github.com/kaiello/NEAT_v2/pull/7) ([acceptance](https://github.com/kaiello/NEAT_v2/blob/59c5fcb8a662a60e7516b08b7898e01df2b0124e/docs/card7a-acceptance.md)) | Greenhouse 18 cases: incumbent 5/9 complete, direct/expanded experimental 6/9, 2/2 clarifications, 7/7 abstentions, no unsafe experimental releases. Expanded ranked recall at three 6/8 to 8/8; three supports remain missing. |
+| [7B draft PR #8](https://github.com/kaiello/NEAT_v2/pull/8) ([acceptance](https://github.com/kaiello/NEAT_v2/blob/12e6a5536c91e38f9e64835c2c4bef011f76bef6/docs/card7b-acceptance.md)) | Museum 16 cases per lane: 8/8 complete (7 ranked, one exact bypass), 1/1 clarification, 7/7 withheld, 22 verified link occurrences, zero extras. Preserved first 7/8 result before fix. |
+| [8 draft PR #9](https://github.com/kaiello/NEAT_v2/pull/9) ([acceptance](https://github.com/kaiello/NEAT_v2/blob/f0207a00e59b4ad8c2846033f1d5d2d502e745f8/docs/card8-acceptance.md)) | Pottery 16 cases per lane: reviewed aliases 0/6 to 6/6 with target recall already 6/6, 2/2 exact and 8/8 negatives, zero extras; nine approved link occurrences reopened each. 40/40 targeted normal and optimized; public 6d loom 36/36 both. Original discovery 291 passed, two frozen PDF byte errors, one Windows-only skip. No native full-suite result claimed here. |
+
+Separate semantic expansion research (exact Card 6d base, head `4c1050819cc762a40c9d1e9e4fdf25f95e7675b0`) used 56 development questions across two domains. Graph was a double; actual extraction, handlers and local E5 ran. Incumbent complete 10/32 both lanes, 0/8 clarifications, 12/16 lexical and 11/16 E5 abstentions, 8/11 extras respectively. Prior draft expansion 24/32 complete, 2/8 clarifications, 14/16 abstentions, six extras each. All 289 returned link occurrences reopened including 31 surplus; no unauthorized PDF bytes observed. 21/24 original controls passed; three early native source-path/alias review failures in the prior adapter remain measured. Five separate additional mapping/withdrawal controls passed, not pooled with 56. These results do not establish that the new integrated Card 8 reader has the same defects; the exact three probes are untested there. Preserve scoped aliases, no transitive equivalence, and independent source-grant vs alias-approval withdrawal. Research patch and synthetic evidence archive remain private, not committed here.
+
+**Decision:** engineering checkpoints complete for review, independent acceptance and full native regression open. Remaining gaps: wider vocabulary and qualified-reference requests; shared-name clarification, selective withdrawal and same-edition build replacement. Do not rerun a spent blind set or proceed to Card 9 until separately authorized.
