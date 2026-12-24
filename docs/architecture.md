@@ -2,6 +2,46 @@
 
 [Requirements](spec.md) · [Contract](asset-contract.md) · [Console review](aws-console-checklist.md)
 
+## Implemented local reader
+
+Solid arrows show the default v3 path. Dotted arrows show the separate
+[Card 8A experiment](card8a.md). Search can also clarify or abstain.
+
+```mermaid
+flowchart TD
+  O[Pinned synthetic PDF and reviewed manifest] --> I[Ingest and publish locally]
+  I --> S[(Versioned originals and active grants)]
+  I --> G[(Neo4j evidence graph)]
+  Q[Question and local identity] --> A[Check grants and pin generation]
+  S --> A
+  A --> R[Rank eligible passages and check support]
+  G --> V[Verify path and reopen original]
+  R --> V
+  V --> L[Quoted evidence and physical page link]
+  L --> B[Reauthorize source request]
+  S --> B
+  B --> P[Original PDF or requested byte range]
+  O -.-> M[Bounded v7 inventory and separate review]
+  M -.-> X[Check selected IDs and render verified original]
+  P -.-> X
+  X -.-> Y[Recheck grants and generation before returning pixels]
+```
+
+The [synthetic preview harness](../tools/assets8a/guard.py) opts into
+[evidence-first selection](card7b.md) and verifies both source links.
+The [local preview](../tools/assets8a/preview.py) favors the whole page
+when a crop is uncertain. If the harness expects two reviewed regions
+and either check fails, it withholds both. See the [v7 receipt](card8a-paper.md).
+
+## Proposed Lambda deployment
+
+The diagram below describes the deployment target. Local checks do not
+establish cloud operation. A future [portable registry](card8a-portable.md)
+would pass a scoped pointer with the extraction profile, S3 version and
+SHA-256 of the root, then read bounded page shards. The optional
+[OpenMetadata projection](card8a-catalog.md) exports one record per
+document version through a local test transport outside the query path.
+
 ```mermaid
 flowchart LR
   O[Approved operator] --> I[Ingest Lambda]

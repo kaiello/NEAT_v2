@@ -1,0 +1,123 @@
+version = 1
+
+[goal]
+Lookup = {path="GOAL.md"}
+Stewardship = {path="GOAL.md#gates"}
+
+[requirement]
+R01-R12 = {goal="Lookup", path="docs/spec.md"}
+R13-R16 = {goal="Lookup", path="docs/spec.md#semantic-retrieval"}
+R17-R20 = {goal="Lookup", path="docs/spec.md#second-corpus"}
+R21-R24 = {goal="Lookup", path="docs/spec.md#local-language-routing"}
+R25-R28 = {goal="Lookup", path="docs/spec.md#local-handoff"}
+R29-R32 = {goal="Lookup", path="docs/spec.md#paraphrase-safety-and-handoff-replay"}
+R33-R41 = {goal="Lookup", path="docs/spec.md#card-6-contextual-evidence"}
+R42-R45 = {goal="Lookup", path="docs/spec.md#card-6b-safety-and-navigation"}
+R46-R49 = {goal="Lookup", path="docs/spec.md#card-6c-evidence-selection"}
+R50-R54 = {goal="Lookup", path="docs/spec.md#card-6d-planned-evidence-retrieval"}
+R55-R57 = {goal="Lookup", path="docs/card7b.md"}
+R58-R60 = {goal="Lookup", path="docs/card8.md"}
+R61-R66 = {goal="Lookup", path="docs/card8a.md"}
+R67 = {goal="Lookup", path="docs/card8a-portable.md#r67--registry-checks"}
+R68 = {goal="Stewardship", path="docs/engineering.md"}
+
+[card]
+C0-5 = {title="Local pilot", requirements=["R01-R12"], status="implemented", path="docs/build-plan.md", needs=[], gates=[]}
+C5A = {title="Local semantic search", requirements=["R13-R16"], status="implemented", path="docs/spec.md#semantic-retrieval", needs=["C0-5"], gates=[]}
+C5B = {title="Cross-document evidence", requirements=["R17-R20"], status="implemented", path="docs/spec.md#second-corpus", needs=["C5A"], gates=[]}
+C5C = {title="Inventory routing", requirements=["R21-R24"], status="implemented", path="docs/build-plan.md#card-5c-sequence", needs=["C5B"], gates=[]}
+C5D = {title="Operator verification", requirements=["R25-R28"], status="implemented", path="docs/build-plan.md#card-5d-sequence", needs=["C5C"], gates=[]}
+C5E = {title="Paraphrase regression", requirements=["R29-R32"], status="implemented", path="docs/build-plan.md#card-5e", needs=["C5D"], gates=[]}
+C6 = {title="Context and original pages", requirements=["R33-R41"], status="implemented", path="docs/build-plan.md#card-6", needs=["C5E"], gates=[]}
+C6B = {title="Table and document constraints", requirements=["R42-R45"], status="implemented", path="docs/card6b-replay.md", needs=["C6"], gates=[]}
+C6C = {title="Evidence selection", requirements=["R46-R49"], status="implemented", path="docs/card6c.md", needs=["C6B"], gates=[]}
+C6D = {title="Default v3 route", requirements=["R50-R54"], status="implemented", path="docs/card6d.md", needs=["C6C"], gates=[]}
+C7A = {title="Printed route recall", requirements=["R50-R54"], status="experimental", path="docs/card7a.md", needs=["C6D"], gates=[]}
+C7B = {title="Opt-in witness checks", requirements=["R55-R57"], status="experimental", path="docs/card7b.md", needs=["C7A"], gates=[]}
+C8 = {title="Reviewed aliases", requirements=["R58-R60"], status="experimental", path="docs/card8.md", needs=["C7B"], gates=[]}
+C8A = {title="Original pixels and registry", requirements=["R61-R66","R67"], status="experimental", path="docs/card8a.md", needs=["C8"], gates=[]}
+C9 = {title="Packaging and handoff", requirements=["R01-R12"], status="deferred", path="docs/build-plan.md#roadmap", needs=["C8A"], gates=[]}
+PR11 = {title="Engineering index", requirements=["R68"], status="review", path="WORKFLOW.md", needs=["C8A"], gates=["V7"]}
+PR12 = {title="Cloud-first workflow proposal", requirements=["R68"], status="proposed", path="docs/build-plan.md#roadmap", needs=["PR11"], gates=["Engineering"]}
+
+[component]
+Reader = {card="C0-5", path="neat/handlers.py"}
+Scoring = {card="C5A", path="neat/discovery.py"}
+Bundle = {card="C5B", path="neat/facets.py"}
+Routing = {card="C5C", path="neat/nlp.py"}
+ValveReader = {card="C5D", path="neat/valve.py"}
+Replay = {card="C5E", path="neat/query.py"}
+Context = {card="C6", path="neat/intent.py"}
+Rows = {card="C6B", path="neat/intent.py"}
+Selection = {card="C6C", path="neat/nlp.py"}
+Witness = {card="C6D", path="neat/evidence.py"}
+Expansion = {card="C7A", path="tools/select7a.py"}
+OptIn = {card="C7B", path="neat/query.py"}
+Aliases = {card="C8", path="neat/semantic.py"}
+Inventory = {card="C8A", path="tools/assets8a/inventory.py"}
+Regions = {card="C8A", path="tools/assets8a/preview.py"}
+Registry = {card="C8A", path="tools/assets8a/portable.py"}
+Regression = {card="C8A", path="neat/query.py"}
+Trace = {card="PR11", path="tools/engineering.py"}
+
+[test]
+Pilot = {component="Reader", path="tests/test_pilot.py"}
+Semantic = {component="Scoring", path="tests/test_discovery.py"}
+Facets = {component="Bundle", path="tests/bench_gate.py"}
+Relay = {component="Routing", path="tests/relay_gate.py"}
+Pack = {component="ValveReader", path="tests/relay_gate.py"}
+Families = {component="Replay", path="tests/test_invariants.py"}
+Navigation = {component="Context", path="tools/verify_handoff.py"}
+Gate6B = {component="Rows", path="tools/check_card6b.py"}
+Gate6C = {component="Selection", path="tools/check_card6c.py"}
+Gate6D = {component="Witness", path="tools/check_card6d.py"}
+Greenhouse = {component="Expansion", path="tools/evaluate7a.py"}
+Museum = {component="OptIn", path="tools/evaluate7b.py"}
+Pottery = {component="Aliases", path="tools/evaluate8.py"}
+Assets = {component="Inventory", path="tests/card8a_checks.py"}
+Discovery = {component="Regression", path="tests/test_invariants.py"}
+Paper = {component="Regions", path="tests/card8a_paper.py"}
+Portable = {component="Registry", path="tests/card8a_registry_review.py"}
+Index = {component="Trace", path="tests/engineering_checks.py"}
+
+# The commit pins the observed code. The linked report may be a later document.
+[result]
+PilotChecks = {test="Pilot", release="Local", status="pass", commit="6306e62725f270de279fe263e0d70028f4eacd86", path="docs/acceptance.md#commands-and-outcomes"}
+StagecraftChecks = {test="Semantic", release="Local", status="pass", commit="ef35866c31b7315a9e8b57a78e88d404b0b613f6", path="docs/acceptance.md#reproduction-and-scope"}
+Lumen = {test="Facets", release="Project", status="missed", commit="6801984f4863edefbe86c4f8c0aa5edfdd9d9c9c", path="docs/acceptance.md#frozen-inputs-and-method"}
+RelayHeld = {test="Relay", release="Project", status="missed", commit="16b2c977ff46887baedd0cfcf3921c37af2cf9fc", path="docs/acceptance.md#complete-support-at-k3"}
+Valve = {test="Pack", release="Local", status="pass", commit="b7840313a30b52cf6a338fc0aafce2c7aff9fab8", path="docs/acceptance.md#card-5d"}
+Generated = {test="Families", release="Local", status="pass", commit="dc681c75a135020b6049f07e05854ef24e6b3fb4", path="docs/acceptance.md#card-5e-results"}
+OriginalPages = {test="Navigation", release="Project", status="missed", commit="531fd21bb655652ff225d85b6bf5aa1f27e26d57", path="docs/acceptance.md#original-page-results"}
+Separate6B = {test="Gate6B", release="Project", status="missed", commit="3fce0f61b45cfa31fa447ad7701623474a0d5d53", path="docs/card6c.md"}
+Blind6C = {test="Gate6C", release="Handoff", status="missed", commit="168275d8489e04bb3a1ae1f03e2abe89edcea460", path="docs/research-index.md#independent-retrieval"}
+Public6D = {test="Gate6D", release="Local", status="pass", commit="c6c59cd9625159cec491b80b9c715cda3aaa6935", path="docs/research-index.md#card-6d-results"}
+Blind6D = {test="Gate6D", release="Handoff", status="missed", commit="c6c59cd9625159cec491b80b9c715cda3aaa6935", path="docs/research-index.md#card-6d-results"}
+RouteRecall = {test="Greenhouse", release="Project", status="missed", commit="62505dd02cfbedc790a7a7aa0a8f13d6351f0fcd", path="docs/card7a-acceptance.md"}
+Proof = {test="Museum", release="Local", status="pass", commit="785fc143ca82aac067e1294d1f25078628def8a7", path="docs/card7b-acceptance.md#observations"}
+Ablation = {test="Pottery", release="Local", status="pass", commit="95b3d2cee2608d71d43b9bac779a4ef2b1d68f6a", path="docs/card8-acceptance.md#native-windows-completion"}
+LinuxDiscovery = {test="Discovery", release="Linux", status="error", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
+AssetChecks = {test="Assets", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#linux-replay"}
+NativeChecks = {test="Paper", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
+RegistryChecks = {test="Portable", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#linux-replay"}
+Review11 = {test="Index", release="Engineering", status="pending", path="WORKFLOW.md"}
+
+[release]
+Local = {status="checked", path="docs/research-index.md#development-checkpoints"}
+Project = {status="blocked", path="docs/acceptance.md"}
+Handoff = {status="blocked", path="docs/research-index.md#independent-retrieval"}
+Linux = {status="blocked", path="docs/card8a-paper.md#linux-replay"}
+V7 = {status="checked", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
+Engineering = {status="pending", path="WORKFLOW.md"}
+
+[experiment]
+PrintedRoutes = {result="RouteRecall", status="experimental", path="docs/card7a.md"}
+WitnessSelection = {result="Proof", status="experimental", path="docs/card7b.md"}
+AliasReview = {result="Ablation", status="experimental", path="docs/card8.md"}
+PixelReview = {result="NativeChecks", status="experimental", path="docs/card8a.md"}
+
+[decision]
+KeepDefault = {result="Proof", status="implemented", path="docs/card7b-acceptance.md"}
+RequireReview = {result="NativeChecks", status="experimental", path="docs/card8a-paper.md"}
+HoldHandoff = {result="Blind6D", status="deferred", path="docs/research-index.md#card-6d-results"}
+RepositoryTools = {result="Review11", status="proposed", path="docs/engineering.md#tooling-decision"}

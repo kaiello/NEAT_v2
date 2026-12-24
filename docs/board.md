@@ -1,0 +1,57 @@
+# Engineering board
+
+Generated from [engineering.toml](engineering.toml). [Rules](engineering.md) · [Test index](test-index.md) · [Research](research-index.md)
+
+Implemented means present in the feature branch. Checked applies only to the listed evidence. No state authorizes a release.
+
+## Dry run
+
+Human review only. No actions or approvals.
+
+- Hold C9 (deferred) · [Packaging and handoff](../docs/build-plan.md#roadmap)
+- Review PR11 · [Engineering index](../WORKFLOW.md)
+- Hold PR12 (Engineering, PR11, proposed) · [Cloud-first workflow proposal](../docs/build-plan.md#roadmap)
+
+## Kanban
+
+| Stage | Card | Requirements | Needs | Results |
+| --- | --- | --- | --- | --- |
+| review | [PR11 · Engineering index](../WORKFLOW.md) | [R68](../docs/engineering.md) | C8A, V7 | [Review11 (pending)](../WORKFLOW.md) |
+| proposed | [PR12 · Cloud-first workflow proposal](../docs/build-plan.md#roadmap) | [R68](../docs/engineering.md) | Engineering, PR11 | — |
+| deferred | [C9 · Packaging and handoff](../docs/build-plan.md#roadmap) | [R01-R12](../docs/spec.md) | C8A | — |
+| implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
+| implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
+| implemented | [C5B · Cross-document evidence](../docs/spec.md#second-corpus) | [R17-R20](../docs/spec.md#second-corpus) | C5A | [Lumen (missed)](../docs/acceptance.md#frozen-inputs-and-method) |
+| implemented | [C5C · Inventory routing](../docs/build-plan.md#card-5c-sequence) | [R21-R24](../docs/spec.md#local-language-routing) | C5B | [RelayHeld (missed)](../docs/acceptance.md#complete-support-at-k3) |
+| implemented | [C5D · Operator verification](../docs/build-plan.md#card-5d-sequence) | [R25-R28](../docs/spec.md#local-handoff) | C5C | [Valve (pass)](../docs/acceptance.md#card-5d) |
+| implemented | [C5E · Paraphrase regression](../docs/build-plan.md#card-5e) | [R29-R32](../docs/spec.md#paraphrase-safety-and-handoff-replay) | C5D | [Generated (pass)](../docs/acceptance.md#card-5e-results) |
+| implemented | [C6 · Context and original pages](../docs/build-plan.md#card-6) | [R33-R41](../docs/spec.md#card-6-contextual-evidence) | C5E | [OriginalPages (missed)](../docs/acceptance.md#original-page-results) |
+| implemented | [C6B · Table and document constraints](../docs/card6b-replay.md) | [R42-R45](../docs/spec.md#card-6b-safety-and-navigation) | C6 | [Separate6B (missed)](../docs/card6c.md) |
+| implemented | [C6C · Evidence selection](../docs/card6c.md) | [R46-R49](../docs/spec.md#card-6c-evidence-selection) | C6B | [Blind6C (missed)](../docs/research-index.md#independent-retrieval) |
+| implemented | [C6D · Default v3 route](../docs/card6d.md) | [R50-R54](../docs/spec.md#card-6d-planned-evidence-retrieval) | C6C | [Blind6D (missed)](../docs/research-index.md#card-6d-results), [Public6D (pass)](../docs/research-index.md#card-6d-results) |
+| experimental | [C7A · Printed route recall](../docs/card7a.md) | [R50-R54](../docs/spec.md#card-6d-planned-evidence-retrieval) | C6D | [RouteRecall (missed)](../docs/card7a-acceptance.md) |
+| experimental | [C7B · Opt-in witness checks](../docs/card7b.md) | [R55-R57](../docs/card7b.md) | C7A | [Proof (pass)](../docs/card7b-acceptance.md#observations) |
+| experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
+| experimental | [C8A · Original pixels and registry](../docs/card8a.md) | [R61-R66](../docs/card8a.md), [R67](../docs/card8a-portable.md#r67--registry-checks) | C8 | [AssetChecks (pass)](../docs/card8a-paper.md#linux-replay), [LinuxDiscovery (error)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [NativeChecks (pass)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [RegistryChecks (pass)](../docs/card8a-paper.md#linux-replay) |
+
+## Release gates
+
+- [Engineering](../WORKFLOW.md) · **pending** · Review11
+- [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
+- [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
+- [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
+- [Project](../docs/acceptance.md) · **blocked** · Lumen, OriginalPages, RelayHeld, RouteRecall, Separate6B
+- [V7](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) · **checked** · AssetChecks, NativeChecks, RegistryChecks
+
+## Experiments and decisions
+
+| Record | Status | Source | Check | Evidence |
+| --- | --- | --- | --- | --- |
+| [AliasReview](../docs/card8.md) | experimental | [Aliases](../neat/semantic.py) | [Pottery](../tools/evaluate8.py) | [Ablation (95b3d2c)](../docs/card8-acceptance.md#native-windows-completion) |
+| [PixelReview](../docs/card8a.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
+| [PrintedRoutes](../docs/card7a.md) | experimental | [Expansion](../tools/select7a.py) | [Greenhouse](../tools/evaluate7a.py) | [RouteRecall (62505dd)](../docs/card7a-acceptance.md) |
+| [WitnessSelection](../docs/card7b.md) | experimental | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
+| [HoldHandoff](../docs/research-index.md#card-6d-results) | deferred | [Witness](../neat/evidence.py) | [Gate6D](../tools/check_card6d.py) | [Blind6D (c6c59cd)](../docs/research-index.md#card-6d-results) |
+| [KeepDefault](../docs/card7b-acceptance.md) | implemented | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
+| [RepositoryTools](../docs/engineering.md#tooling-decision) | proposed | [Trace](../tools/engineering.py) | [Index](../tests/engineering_checks.py) | [Review11 (pending)](../WORKFLOW.md) |
+| [RequireReview](../docs/card8a-paper.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |

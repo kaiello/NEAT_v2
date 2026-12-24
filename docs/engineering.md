@@ -29,3 +29,71 @@ later engineering check passes.
   in normal and optimized Python, check local documentation links and
   prove byte-stable regeneration. Run a cheap offline subset of unchanged
   tests on every pull request and push. Leave broader acceptance separate.
+
+## Local checks
+
+Use a full checkout, including the measured revisions. Stage new paths
+explicitly so Git can verify them. From the root, run the same four
+commands as [CI](../.github/workflows/engineering.yml) with Python 3.12.
+Use `python` if that is the name of your 3.12 interpreter.
+
+```sh
+python3.12 -B -S tools/engineering.py --check
+python3.12 -B -S -m unittest tests.engineering_checks
+python3.12 -B -S -O -m unittest tests.engineering_checks
+python3.12 -B -S -m unittest tests.test_discovery tests.test_facets tests.test_store
+```
+
+```mermaid
+flowchart LR
+  S[Contract and tests] --> M[Engineering TOML]
+  M --> V[Check paths, types, history and gates]
+  V --> B[Generated board]
+  V --> D[Dry-run review list]
+  B --> C[Compare bytes in CI]
+  C --> H[Human review]
+  D --> H
+```
+
+1. Edit the manifest. Use globally unique IDs and cite the measured source
+   commit on the current history. The receipt may be newer. Test paths
+   identify representative tests or evaluation runners. A result with
+   status `pending` has no tested commit. Follow an experiment or decision
+   through its result for the evidence revision.
+2. Run `python -B -S tools/engineering.py --write` and inspect the board
+   diff. Commit it with the manifest. Run the checks above and
+   `python -B -S tools/engineering.py --ready`. No command contacts a
+   service. CI checks local inline Markdown links and heading fragments,
+   excluding fenced examples. Remote documentation remains a review task.
+3. Review the receipts themselves. Validation proves structure, revision
+   reachability and file existence. It cannot certify reported numbers.
+   A miss or error blocks its gate. Pending evidence keeps it pending.
+   Otherwise the gate is checked for its listed scope. Retain failed
+   results and give a new evaluation its own ID.
+
+`implemented` and `experimental` both record existing code. The latter
+requires an explicit research path. `needs` records source dependencies,
+and `gates` lists separate evidence prerequisites. Only cards in `review`
+with built dependencies and checked prerequisites enter the review queue.
+Proposed and deferred work stays on hold. Every approval is manual.
+
+## Tooling decision
+
+Use repository files, a small Python check and read-only CI. Borrow
+the proposal and acceptance boundaries from [OpenSpec](https://github.com/Fission-AI/OpenSpec)
+and [Spec Kit](https://github.com/github/spec-kit), dependency readiness
+from [Beads](https://github.com/gastownhall/beads), scoped worktrees
+from [Kith](https://github.com/connorhriley/kith), and a written handoff
+from [Symphony](https://github.com/openai/symphony). These are design
+references only. No runtime, format compatibility or copied code is involved.
+Defer [Paperclip](https://github.com/paperclipai/paperclip) and
+[Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator).
+The present queue needs neither a control service nor parallel job management.
+
+## Future delivery gate
+
+Before any continuous delivery work, require independent acceptance,
+a reproducible build and rollback rehearsal, the [console review](aws-console-checklist.md)
+and explicit owner approval of the exact artifact and target environment.
+A future design could promote immutable versions with separate human
+approval, health checks and rollback. This workflow has no deployment job.

@@ -52,3 +52,11 @@
 **/*.pt
 **/*.gguf
 **/samconfig.*
+
+# R68. Permit the handoff and one CI definition only.
+!/WORKFLOW.md
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/engineering.yml

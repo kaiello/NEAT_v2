@@ -115,3 +115,55 @@ class Trace(unittest.TestCase):
     def test_historically_missing_component(self):
         self.data["component"]["Reader"]["path"] = "tools/engineering.py"
         self.reject()
+
+    def test_spent_gate_cannot_move_to_another_commit_or_receipt(self):
+        for field in ("path", "commit"):
+            with self.subTest(field=field):
+                self.data = deepcopy(self.original)
+                self.data["result"]["Blind6D"][field] = self.data["result"]["NativeChecks"][field]
+                self.reject()
+
+    def test_linux_error_cannot_be_reclassified_as_a_pass(self):
+        self.data["result"]["LinuxDiscovery"]["status"] = "pass"
+        self.data["release"]["Linux"]["status"] = "checked"
+        self.reject()
+
+    def test_built_prerequisite_cannot_hide_an_unmet_gate_or_dependency(self):
+        for field, value in (("gates", "Handoff"), ("needs", "Pending")):
+            with self.subTest(field=field):
+                self.data = deepcopy(self.original)
+                self.data["card"]["Pending"] = dict(self.data["card"]["PR12"], needs=[], gates=[])
+                self.data["card"]["C8A"][field].append(value)
+                self.reject()
+
+    def test_gate_cannot_depend_on_its_own_consumer(self):
+        self.data["card"]["PR11"]["gates"] = ["Engineering"]
+        self.reject()
+
+    def test_review_requires_a_measured_prerequisite(self):
+        self.data["result"]["NativeChecks"].pop("commit")
+        self.data["result"]["NativeChecks"]["status"] = "pending"
+        self.data["release"]["V7"]["status"] = "pending"
+        eng.validate(self.data)
+        self.assertNotIn("Review PR11", eng.ready(self.data))
+
+    def test_paths_have_roles(self):
+        for kind, key in (("result", "Public6D"), ("test", "Gate6D"), ("component", "Reader")):
+            with self.subTest(kind=kind):
+                self.data = deepcopy(self.original)
+                self.data[kind][key]["path"] = "neat/handlers.py" if kind == "result" else "GOAL.md"
+                self.reject()
+
+    def test_pending_work_cannot_be_marked_built(self):
+        self.data["card"]["PR11"]["status"] = "implemented"
+        self.reject()
+
+    def test_decision_cannot_claim_a_pending_result(self):
+        self.data["decision"]["RepositoryTools"]["status"] = "implemented"
+        self.reject()
+
+    def test_receipt_and_decision_are_visible(self):
+        view = eng.render(self.data)
+        self.assertIn("PrintedRoutes", view)
+        self.assertIn("HoldHandoff", view)
+        self.assertIn(self.data["result"]["Blind6D"]["commit"][:7], view)

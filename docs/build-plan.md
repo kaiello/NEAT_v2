@@ -4,6 +4,25 @@ The [goal](../GOAL.md) and [requirements](spec.md) govern these cards.
 Require a separate commit for the intent and acceptance boundary before the
 first implementation. Keep fixture truth independent of returned answers.
 
+## Roadmap
+
+Use the [generated board](board.md) for current dependencies, gates and
+results. [Engineering traceability](engineering.md) explains its source.
+The plans below and the Card 6d task notes are historical. The original
+“6” planning row described a future pilot. The later Card 6 implemented
+local contextual retrieval. Neither implies approval for a pilot.
+
+* The [default reader](spec.md) reaches Card 6d. Keep the
+  [independent miss](research-index.md#card-6d-results) visible.
+* [7A](card7a.md), [7B](card7b.md) and [8](card8.md) separate route recall,
+  proof of a requested fact and reviewed names. [8A](card8a.md) adds an
+  isolated inventory and original-pixel experiment. See the [v7 receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay).
+* [PR #11](../WORKFLOW.md) covers documentation and local checks. PR #12
+  is a pointer for a possible cloud-first workflow discussion only. Card 9
+  packaging and independent evaluation require a separate owner decision.
+
+## Original sequence
+
 | Card | Work | Exit gate |
 | --- | --- | --- |
 | 0 | Pin the contract, commands, scope and approval boundaries. | Internal links resolve, private origin verified, source inventory reviewed. |

@@ -1,0 +1,21 @@
+name: Engineering checks
+on: [pull_request, push]
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate traceability, links and generated board
+        run: python3.12 -B -S tools/engineering.py --check
+      - name: Exercise the validator and offline reader controls
+        run: |
+          python3.12 -B -S -m unittest tests.engineering_checks
+          python3.12 -B -S -O -m unittest tests.engineering_checks
+          python3.12 -B -S -m unittest tests.test_discovery tests.test_facets tests.test_store
