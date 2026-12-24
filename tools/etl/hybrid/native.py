@@ -100,6 +100,10 @@ def records(pin, index, vectors, occurrences, encoder=None, originals=None):
                           vector=_vector(vectors[eid], 384))
             if occurrences[eid]:
                 record["occurrence"] = occurrences[eid]
+            if "role" in part:
+                record["role"] = part["role"]
+                if part["region"] is not None:
+                    record["region"] = part["region"]
             if kind == "table" and "projection" not in index and pin["scope"] == "bench" and not quote.startswith("Table " + key):
                 record["cells"] = cells(index["edition"], key, quote)
             rows[uid] = record
@@ -221,8 +225,14 @@ class Native:
                                 "ON EACH [x.quote, x.key, x.cells]").consume()
             for lane in self.schemas:
                 session.run("CALL db.awaitIndex($name, 90)", name=self._name(lane)).consume()
+        return self.verify()
+
+    def verify(self) -> dict:
+        """Read-only readiness and membership check for the complete pinned ticket."""
+        check(self.head, self.current(self.operator), self.operator)
+        with self.driver.session(default_access_mode="READ") as session:
             self._schema(session)
-            self._eligible(session, self.operator)
+            session.execute_read(self._eligible, self.operator)
         return dict(assets=len(self.assets), pages=len(self.pages), passages=len(self.rows),
                     visuals=sum("vector" in p for p in self.pages.values()), online=list(self.schemas))
 

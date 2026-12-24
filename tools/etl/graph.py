@@ -1,4 +1,6 @@
 """R04/R07/R11. Local graph double and pre-activation path checks."""
+from collections.abc import Callable
+
 from neat import core, graph, handlers, query
 from neat.store import LocalStore
 
@@ -46,8 +48,10 @@ class LocalGraph:
 class Checked:
     """Read every staged path before core.publish can switch the active head."""
 
-    def __init__(self, backend: LocalGraph | graph.NeoGraph):
+    def __init__(self, backend: LocalGraph | graph.NeoGraph,
+                 before_activation: Callable[[dict, str, list[str]], None] | None = None):
         self.graph = backend
+        self.before_activation = before_activation
 
     def prepare(self, index: dict, ticket: str, readers: list[str]) -> None:
         self.graph.prepare(index, ticket, readers)
@@ -57,3 +61,5 @@ class Checked:
             subject = "reader" if "reader" in readers else readers[0]
             for asset in index["assets"]:
                 query.authorized_path(rt, head, subject, index, asset["key"])
+        if self.before_activation:
+            self.before_activation(index, ticket, readers)

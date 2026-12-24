@@ -18,6 +18,22 @@ def stage(rt, run: str, encoder=None) -> Native:
     head = current("reader")
     _, root = etl._build(rt.store, run, None)
     require(root["build"] == head["build"] and etl._open(rt.store, root["plan"])["e5"] == embeddings.profile())
+    return _engine(rt, root, head, current, encoder)
+
+
+def prepare(rt, run: str, root: dict, head: dict, old: dict | None, encoder=None) -> None:
+    """Only a private builder sees the candidate. Never return its temporary grant."""
+    def staging(who):
+        require(who == "reader" and rt.store.read("HEAD#" + etl.SCOPE) == old)
+        require(rt.store.read("REGISTRY#" + head["build"]) == dict(generation=1, ref=etl.sealed(rt.store, run)))
+        return head
+
+    check(head, staging("reader"), "reader")
+    _engine(rt, root, head, staging, encoder).build()
+    check(head, staging("reader"), "reader")
+
+
+def _engine(rt, root: dict, head: dict, current, encoder) -> Native:
     index, originals = query.snapshot(rt, head)
     entries = core.decode(rt.store.get(root["entries"]))
     by_line = {}

@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from neat import core, handlers, query
 from neat.core import require
+from neat.graph import NeoGraph
 from neat.local_client import ask, open_source
 from tools.assets8a import portable
 from .graph import Checked, LocalGraph
@@ -68,7 +69,8 @@ def _predecessor(store: Objects, head: dict) -> portable.Ref:
     return previous
 
 
-def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False) -> dict:
+def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollback: bool = False,
+            *, encoder=None) -> dict:
     require(type(expected) is int and 0 <= expected < 2**63 - 1)
     require(type(rollback) is bool and core.matches(core.SLUG, run))
     require(rt.scope == SCOPE)
@@ -99,4 +101,20 @@ def publish(rt: handlers.Runtime, run: str, approved: str, expected: int, rollba
         rt.store.checkpoint("PRIOR#" + old["build"], previous)
     else:
         event["access"] = dict(read=["reader", "limited"], source=["reader"])
-    return handlers.index(event, None, runtime=replace(rt, graph=Checked(rt.graph)))
+
+    # Only the E5-enabled Neo4j integration has native indexes. The local
+    # graph double and lexical-only releases do not claim native readiness.
+    native = info["e5"] is not None and isinstance(rt.graph, NeoGraph)
+    require(encoder is None or native)
+
+    def prepare(index: dict, ticket: str, readers: list[str]) -> None:
+        from .hybrid import bench
+
+        access = core.grants(old["access"] if old else event["access"])
+        require(access["read"] == readers and index["build"] == root["build"])
+        head = dict(scope=SCOPE, build=index["build"], edition=index["edition"], ticket=ticket,
+                    generation=expected+1, access=access)
+        bench.prepare(rt, run, root, head, old, encoder)
+
+    checked = Checked(rt.graph, prepare if native else None)
+    return handlers.index(event, None, runtime=replace(rt, graph=checked))
