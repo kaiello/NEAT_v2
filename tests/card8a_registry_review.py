@@ -69,7 +69,7 @@ class Registry(unittest.TestCase):
     def test_sparse_plan_and_independent_reader_control(self):
         plan = dict(page_count=9, pages=[3, 4, 7, 8])
         doc = inventory(self.raw, "pavilion", "r1", "manual", "v1", plan["pages"])
-        self.assertEqual(doc["profile"], "docling47-pdfium430-en240-v6")
+        self.assertEqual(doc["profile"], "docling47-pdfium430-en240-v7")
         self.assertEqual(doc["plan"], plan)
         self.assertEqual([a["occurrence"] for a in doc["assets"][:2]], [0, 1])
         pointer = repack(self.store, self.source, doc)
@@ -94,7 +94,7 @@ class Registry(unittest.TestCase):
 
     def test_old_profile_cannot_be_selected_even_explicitly(self):
         for old in ("docling47-pdfium430-en240-v3", "docling47-pdfium430-en240-v4",
-                    "docling47-pdfium430-en240-v5"):
+                    "docling47-pdfium430-en240-v5", "docling47-pdfium430-en240-v6"):
             with self.subTest(profile=old):
                 reads = self.store.reads
                 self.reject(dict(self.base, profile=old), profile=old)

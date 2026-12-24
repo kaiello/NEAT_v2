@@ -344,3 +344,24 @@ For delivery, require the whole requested rectangle to pass the pixel
 check. Separate members may support a page location, but cannot authorize
 a crop with a blank row or column through its interior. A re-pinned
 manifest pointing at unrelated marks must still return only the page.
+
+## R61, R62 and R67 · Paper and lettering
+
+Under `docling47-pdfium430-en240-v7`, require a uniform RGB perimeter
+before inferring a page background. Withhold the location when it is
+uncertain. Use one classification for band detection, competition,
+location and delivery. Exclude native text and unexamined forms.
+Keep valid paper pixels for contrast. Require graphic marks to differ
+from paper by at least eight luminance levels in either direction.
+Keep the v6 projection and one-pixel stroke allowance. A uniform
+non-text remainder can support only a location with visible contrast
+on all four sides. Release a crop only when the requested rectangle
+itself also has non-text detail. Always use the original RGB pixels.
+
+Freeze [the paired paper tests](../tests/card8a_paper.py) first.
+A covered object on uniform paper must leave the same page, no eligible
+predecessor and no continuation after full package reload. Include
+white, near-white, saturated and dark paper, real contrasting linework,
+a mixed perimeter and re-pinned review attempts. Report any loss of
+crops separately. Preserve earlier pins, receipts and benchmarks.
+Re-extract from the original and review again before using v7.
