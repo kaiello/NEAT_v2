@@ -141,6 +141,8 @@ class Slice(unittest.TestCase):
                        None, runtime=self.rt)
         self.assertEqual(open_source(self.rt, link)["statusCode"], 404)
         self.assertNotIn("link", ask(self.rt, "F21A")["evidence"][0])
+        with patch.object(self.store, "get", side_effect=AssertionError), self.assertRaises(ValueError):
+            release.review(self.rt, "first", active=True)
         old = self.store.read("HEAD#bench")
         read = self.store.read
         def altered(key):

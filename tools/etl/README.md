@@ -110,3 +110,7 @@ head ticket before carrying access forward, including during rollback.
 Reject a malformed generation, a mixed ticket or a forged predecessor.
 Measure both fresh processes and reused workers against fresh stores to
 separate startup costs from steady processing.
+
+Review must report the bound scope, edition, run, expected generation,
+input plan digest and E5 mode. Check active source rights before reading
+the private release for active review. Keep candidate metadata internal.
