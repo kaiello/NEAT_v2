@@ -87,3 +87,17 @@ class Engine(unittest.TestCase):
                     local.cleanup("podman", owner)
                 self.assertIn("rm", run.call_args_list[1].args)
                 self.assertIn(cid, run.call_args_list[1].args)
+
+    def test_windows_podman_only_uses_verified_local_machine(self):
+        import json
+        import sys
+        item = dict(Name="approved", Default=True, IsMachine=True, URI="ssh://localhost")
+        with patch.object(sys, "platform", "win32"), patch.dict(os.environ, {}, clear=True), \
+                patch.object(local.subprocess, "check_output") as run:
+            for change in (dict(URI="ssh://elsewhere"), dict(IsMachine=False)):
+                run.return_value = json.dumps([{**item, **change}])
+                with self.assertRaises(ValueError):
+                    local.pod("podman", "info")
+            run.side_effect = [json.dumps([item]), "ok"]
+            self.assertEqual(local.pod("podman", "info"), "ok")
+            self.assertEqual(run.call_args.args[0], ("podman", "--connection", "approved", "info"))

@@ -254,3 +254,16 @@ unchanged. Test each of these corrections independently before integration.
   evidence from synthetic commands and compare Stage bytes to frozen truth.
 * Retain the blocked attempt on its own gate. Require new evidence for
   corrected PDF parity, A, B, independent review and hosted checks.
+
+## Synthetic scan decision
+
+The owner approved one public Git exception on 2026-12-24 for
+`tests/fixtures/scan-sheets.bin`, exactly 36,329 bytes with SHA-256
+`de400b2365f2ef7f2a67735c68fe6d90261e4fdc8ba08d78aec2346fccb442cc`.
+Use only the four reviewed synthetic raster sheets in this order,
+Stage, Atlas, Diagrams and Schematics. Require a single bounded zlib
+stream, exactly 7,387,200 grayscale bytes, and the approved pre-render
+PDF and decoded RGB digests per sheet. Fail closed. Do not include any
+other binary, PDFs, archives, fonts, personal information, client data
+or private records. Preserve the existing PDF assembly and every frozen
+source and scoring pin. Keep native rendering independently reproducible.
