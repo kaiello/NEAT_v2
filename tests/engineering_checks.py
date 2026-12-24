@@ -11,6 +11,10 @@ from unittest.mock import patch
 from tools import engineering as eng
 
 
+FIRST_CLOUD = "61875dfa088b2f8185942e4779b1b1c7a7bf99e6"
+CORRECTED = ("CorrectedPDF", "CorrectedA", "CorrectedB", "CorrectedReview", "CorrectedCI")
+
+
 class Trace(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -39,6 +43,7 @@ class Trace(unittest.TestCase):
         result = subprocess.run(args, capture_output=True, check=True, cwd=eng.ROOT)
         self.assertEqual(result.stdout.decode(), eng.ready(self.data))
         self.assertIn(eng.ready(self.data), eng.render(self.data))
+        self.data["card"]["PR12"]["status"] = "review"
         self.assertNotIn("Review PR11", eng.ready(self.data))
         self.assertIn("Review PR12", eng.ready(self.data))
 
@@ -97,6 +102,7 @@ class Trace(unittest.TestCase):
         self.reject()
 
     def test_unmet_gate_withholds_review(self):
+        self.data["card"]["PR12"]["status"] = "review"
         self.data["card"]["PR12"]["gates"] = ["Handoff"]
         eng.validate(self.data)
         self.assertNotIn("Review PR12", eng.ready(self.data))
@@ -124,9 +130,11 @@ class Trace(unittest.TestCase):
                     eng.check_docs()
 
     def test_historical_test_and_component_paths_stay_bound(self):
-        for kind, keys, path in (("test", ("Gate6C", "Gate6D", "Discovery", "Facets", "Index"),
+        for kind, keys, path in (("test", ("Gate6C", "Gate6D", "Discovery", "Facets", "Index",
+                                          "Digests", "CloudChecks"),
                                   "tests/test_pilot.py"),
-                                 ("component", ("Witness", "Regression", "Regions"), "neat/handlers.py")):
+                                 ("component", ("Witness", "Regression", "Regions", "Originals", "Verify"),
+                                  "neat/handlers.py")):
             for key in keys:
                 with self.subTest(kind=kind, key=key):
                     self.data = deepcopy(self.original)
@@ -160,6 +168,49 @@ class Trace(unittest.TestCase):
         self.data["release"]["Linux"]["status"] = "checked"
         self.reject()
 
+    def test_cloud_attempt_keeps_outcomes_and_receipts(self):
+        for key in ("PDF12", "CloudA", "Review12", "CI12"):
+            for field, replacement in (("status", "error" if key == "CI12" else "pass"),
+                                       ("commit", "011bfad5a81125ea60f9dafd522c44598a64e06b"),
+                                       ("path", "GOAL.md"), ("test", "Pilot")):
+                with self.subTest(key=key, field=field):
+                    self.data = deepcopy(self.original)
+                    self.data["result"][key][field] = replacement
+                    self.reject()
+
+    def corrected_passes(self):
+        head, = eng.git_files("rev-parse", "HEAD")
+        for key in CORRECTED:
+            self.data["result"][key].update(status="pass", commit=head)
+        self.data["release"]["CorrectedCloud"]["status"] = "checked"
+
+    def test_corrected_cloud_can_pass_without_rewriting_failures(self):
+        self.corrected_passes()
+        self.data["card"]["PR12"]["status"] = "implemented"
+        eng.validate(self.data)
+        self.assertEqual(self.data["release"]["Cloud"]["status"], "blocked")
+        self.assertEqual(self.data["result"]["CloudA"]["status"], "error")
+        self.assertEqual(self.data["result"]["PDF12"]["status"], "error")
+
+    def test_corrected_cloud_requires_all_five_bound_results(self):
+        for key in CORRECTED:
+            with self.subTest(key=key):
+                self.data = deepcopy(self.original)
+                self.corrected_passes()
+                row = self.data["result"].pop(key)
+                self.reject()
+                self.data["result"][key] = dict(row, test="Pilot")
+                self.reject()
+
+    def test_corrected_cloud_rejects_stale_or_mixed_passes(self):
+        self.corrected_passes()
+        parent, = eng.git_files("rev-parse", "HEAD^")
+        self.data["result"]["CorrectedCI"]["commit"] = parent
+        self.reject()
+        for key in CORRECTED:
+            self.data["result"][key]["commit"] = FIRST_CLOUD
+        self.reject()
+
     def test_built_prerequisite_cannot_hide_an_unmet_gate_or_dependency(self):
         for field, value in (("gates", "Handoff"), ("needs", "Pending")):
             with self.subTest(field=field):
@@ -175,9 +226,9 @@ class Trace(unittest.TestCase):
 
     def test_review_requires_a_measured_prerequisite(self):
         self.data["card"]["PR11"]["status"] = "review"
-        self.data["decision"]["RepositoryTools"]["status"] = "proposed"
-        self.data["result"]["Review11"].pop("commit")
-        self.data["result"]["Review11"]["status"] = "pending"
+        self.data["card"]["PR12"]["status"] = "review"
+        self.data["result"]["PendingReview"] = dict(test="Index", status="pending",
+                                                    release="Engineering", path="WORKFLOW.md")
         self.data["release"]["Engineering"]["status"] = "pending"
         eng.validate(self.data)
         self.assertIn("Review PR11", eng.ready(self.data))
@@ -197,12 +248,20 @@ class Trace(unittest.TestCase):
                 self.data[kind][key]["path"] = "neat/handlers.py" if kind == "result" else "GOAL.md"
                 self.reject()
 
+    def pending_work(self):
+        self.data["result"]["PendingWork"] = dict(test="CloudChecks", release="Cloud",
+                                                  status="pending", path="docs/cloud.md")
+        self.data["card"]["PR12"]["status"] = "review"
+        eng.validate(self.data)
+
     def test_pending_work_cannot_be_marked_built(self):
+        self.pending_work()
         self.data["card"]["PR12"]["status"] = "implemented"
         self.reject()
 
     def test_decision_cannot_claim_a_pending_result(self):
-        self.data["decision"]["RepositoryTools"]["result"] = "Review12"
+        self.pending_work()
+        self.data["decision"]["RepositoryTools"]["result"] = "PendingWork"
         self.data["decision"]["RepositoryTools"]["status"] = "implemented"
         self.reject()
 
