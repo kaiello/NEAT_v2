@@ -83,3 +83,21 @@ flowchart TD
    dispatch, retries, corruption and partial failure. Label local graph
    doubles, unavailable E5 or Neo4j and unexecuted deployment gates.
    Keep all artifacts outside version control.
+
+### Release and operator controls
+
+* `ingest --plan-only` may stage an immutable synthetic input. A rerun
+  with the same pins completes the worker plan. Separate `review` may
+  read an existing store and compare whole originals with shards. It
+  must never create state, approve a digest, or repair missing bytes.
+  A rejected run reports missing or quarantined tasks without raw errors.
+* Each operator evidence ID must resolve to exactly one document, page,
+  part and optional physical occurrence. Keep image-only captions and
+  table rows at page scope. A candidate placement is never crop authority.
+  Record optional E5 nearest-line candidates separately, bound to page
+  and line. Neither candidate links nor catalog metadata enter the graph.
+* `publish` checks the complete run again, requires an exact approved
+  digest and expected generation, and exercises only the private local
+  graph double. `review --active` must verify every graph path and
+  every exact link, including a byte range. The disposable real-graph
+  rehearsal has its own explicit `smoke --neo4j` command.
