@@ -67,3 +67,11 @@ QUALIFIED = (
     *_no("Show A3", "Which passage mentions the amber lamp after startup?",
          "Show the orange figure", "What is the pressure of A2?"),
 )
+
+# Separate document-role controls added after the first public rehearsal.
+DOCUMENTS = (
+    Case("Where does latch service from the guide point in the atlas?", "support",
+         ("latch service",), (("latch service", "F21A"),), _bench("latch service", "definition") + CLOSED),
+    *_no("Where does latch service point in the guide?",
+         "Where does latch service from the atlas point in the guide?"),
+)

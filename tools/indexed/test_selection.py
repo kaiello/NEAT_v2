@@ -81,3 +81,21 @@ class Nomination(unittest.TestCase):
         self.assertEqual(select("Show table D1", items, ["D1A", "D1B"]), ("abstained", []))
         kit = asset("T1", "Table T1: Kit.", "Pins 2", kind="table")
         self.assertEqual(select("Show T1 row 2 pins", [kit], ["T1"]), ("abstained", []))
+
+    def test_redirect_binds_documents_to_opposite_ends(self):
+        edge = dict(asset("index term", "index term: See D1.", kind="definition"),
+                    see="D1", document="guide")
+        items = [edge, asset("D1", "Figure D1: Cover.")]
+        for origin, destination, expected in (("guide", "atlas", "sources"),
+                                              ("atlas", "guide", "abstained"),
+                                              ("guide", "guide", "abstained")):
+            text = f"Where does index term from the {origin} point in the {destination}?"
+            self.assertEqual(select(text, items, ["index term"])[0], expected)
+
+    def test_route_budget_counts_distinct_owners(self):
+        from .selection import within_budget
+
+        items = [asset(f"B{i}", "Figure B: Wheel.") for i in range(9)]
+        self.assertFalse(within_budget(items))
+        common = asset("C9", *["Figure C9: Wheel."] * 52)
+        self.assertTrue(within_budget([common, common]))
