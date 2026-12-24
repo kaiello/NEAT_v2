@@ -36,15 +36,17 @@ def validate(lines: list[str], result: dict) -> None:
 
 @lru_cache(maxsize=1)
 def _load(folder: Path):
+    config = rank._read(folder / "tokenizer.json")
+    model = rank._read(folder / "model.onnx")
     import onnxruntime as ort
     from tokenizers import Tokenizer
 
-    tokenizer = Tokenizer.from_str(rank._read(folder / "tokenizer.json").decode())
+    tokenizer = Tokenizer.from_str(config.decode())
     tokenizer.no_truncation()
     tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = opts.inter_op_num_threads = 1
-    session = ort.InferenceSession(rank._read(folder / "model.onnx"), sess_options=opts,
+    session = ort.InferenceSession(model, sess_options=opts,
                                    providers=["CPUExecutionProvider"])
     return tokenizer, session
 

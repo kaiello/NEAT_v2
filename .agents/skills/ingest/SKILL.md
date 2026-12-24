@@ -34,3 +34,7 @@ python -B -m tools.etl publish --run first --expected 0 --approved "$APPROVED_SH
 ```
 
 Return the new generation for active review. Do not deploy or upload.
+
+For R70, include the tree and exact CLI options in the handoff. Keep the
+separate native index comparison and its receipts outside this procedure.
+A successful rehearsal establishes no corpus rights or release approval.
