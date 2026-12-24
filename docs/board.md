@@ -8,6 +8,8 @@ Implemented means present in the feature branch. Checked applies only to the lis
 
 Human review only. No actions or approvals.
 
+- Hold Adopt14 (C14, NativeReview14, Review14, proposed) · [Owner decision on indexed route](../docs/card14.md)
+- Review C14 · [Integrated synthetic retrieval](../docs/card14.md)
 - Hold C9 (NLQ, deferred) · [AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap)
 - Hold Corpus (PR13, deferred) · [Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap)
 - Hold NLQ (Corpus, deferred) · [Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap)
@@ -17,6 +19,8 @@ Human review only. No actions or approvals.
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
+| review | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pending)](../docs/card14.md), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pending)](../docs/card14.md#independent-review-boundaries) |
+| proposed | [Adopt14 · Owner decision on indexed route](../docs/card14.md) | [R71](../docs/card14.md) | C14, NativeReview14, Review14, Synthetic14 | — |
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
 | deferred | [C9 · AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, NLQ | — |
 | deferred | [Corpus · Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | PR13 | — |
@@ -33,6 +37,8 @@ Human review only. No actions or approvals.
 | implemented | [C6D · Default v3 route](../docs/card6d.md) | [R50-R54](../docs/spec.md#card-6d-planned-evidence-retrieval) | C6C | [Blind6D (missed)](../docs/research-index.md#card-6d-results), [Public6D (pass)](../docs/research-index.md#card-6d-results) |
 | implemented | [PR11 · Engineering index](../WORKFLOW.md) | [R68](../docs/engineering.md) | C8A, V7 | [Local11 (pass)](../docs/engineering.md#r68-local-replay), [Review11 (pass)](../docs/engineering.md#pr-11-merge) |
 | implemented | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pass)](../docs/cloud.md#cloud-a), [CloudA (error)](../docs/cloud.md#cloud-a), [CorrectedA (pass)](../docs/cloud.md#clean-cloud-runs), [CorrectedB (pass)](../docs/cloud.md#clean-cloud-runs), [CorrectedCI (pass)](../docs/cloud.md#independent-review-and-ci), [CorrectedPDF (pass)](../docs/cloud.md#windows-parity), [CorrectedReview (pass)](../docs/cloud.md#independent-review-and-ci), [PDF12 (error)](../docs/cloud.md#focused-checks), [Prep12 (pass)](../docs/cloud.md#preparation-receipt), [Review12 (missed)](../docs/cloud.md#cloud-a), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
+| experimental | [C14A · Indexed Search and Source](../docs/card14a.md) | [R71](../docs/card14.md) | IntegrationReview, PR13Lab | [Correction14A (pass)](../docs/card14a.md#public-correction-measurements), [Guard14 (pass)](../docs/card14a.md#r71-final-support-guards), [InitialMerge14 (missed)](../docs/card14.md#initial-joined-result), [InitialReview14A (missed)](../docs/card14a.md#r71-independent-review-correction), [NativeMiss14 (missed)](../docs/card14.md#independent-review-boundaries), [Public14A (pass)](../docs/card14a.md#public-results), [ReaderIndependent14 (pass)](../docs/card14.md#independent-review-boundaries), [ReaderMiss14 (missed)](../docs/card14.md#independent-review-boundaries) |
+| experimental | [C14B · Verified release and original registry](../docs/card14b.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | IntegrationReview, PR13Lab | [Activation14B (pass)](../docs/card14b-grants.md), [Ownership14B (pass)](../docs/card14b-grants.md), [RegistryIndependent14 (pass)](../docs/card14.md#independent-review-boundaries) |
 | experimental | [C7A · Printed route recall](../docs/card7a.md) | [R50-R54](../docs/spec.md#card-6d-planned-evidence-retrieval) | C6D | [RouteRecall (missed)](../docs/card7a-acceptance.md) |
 | experimental | [C7B · Opt-in witness checks](../docs/card7b.md) | [R55-R57](../docs/card7b.md) | C7A | [Proof (pass)](../docs/card7b-acceptance.md#observations) |
 | experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
@@ -43,16 +49,26 @@ Human review only. No actions or approvals.
 
 - [Cloud](../docs/cloud.md#cloud-a) · **blocked** · CI12, CloudA, PDF12, Prep12, Review12, Timing12
 - [CorrectedCloud](../docs/cloud.md#corrected-engineering-acceptance) · **checked** · CorrectedA, CorrectedB, CorrectedCI, CorrectedPDF, CorrectedReview
+- [CorrectionReview14](../docs/card14.md#independent-review-boundaries) · **blocked** · NativeMiss14, ReaderMiss14
 - [Engineering](../docs/engineering.md#pr-11-merge) · **checked** · Local11, Review11
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [IndexChecks](../docs/pr13.md#integration-checks) · **checked** · EditionSwitch, FusionChecks, NormalizedLoad
 - [IngestChecks](../docs/pr13.md#integration-checks) · **checked** · OperatorChecks, PageControls, SkillChecks, WindowControls
 - [InitialNative](../docs/pr13.md#r70-native-compatibility-correction) · **blocked** · InitialWindows
+- [InitialReader14](../docs/card14a.md#r71-independent-review-correction) · **blocked** · InitialReview14A, Public14A
 - [IntegrationReview](../docs/pr13.md#candidate-review) · **checked** · Order13, Review13
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
 - [NativeCorrection](../docs/pr13.md#candidate-review) · **checked** · CorrectedCLI
+- [NativeReview14](../docs/card14.md#independent-review-boundaries) · **pending** · JoinedWindows14
 - [Project](../docs/acceptance.md) · **blocked** · Lumen, OriginalPages, RelayHeld, RouteRecall, Separate6B
+- [ReaderChecks14](../docs/card14a.md#public-correction-measurements) · **checked** · Correction14A, Guard14
+- [ReaderReview14](../docs/card14.md#independent-review-boundaries) · **checked** · ReaderIndependent14
+- [RegistryChecks14](../docs/card14b-grants.md) · **checked** · Activation14B, Ownership14B
+- [RegistryReview14](../docs/card14.md#independent-review-boundaries) · **checked** · RegistryIndependent14
+- [Review14](../docs/card14.md) · **pending** · Independent14
+- [Synthetic14](../docs/card14.md) · **checked** · JoinedReplay14
+- [Unadapted14](../docs/card14.md#initial-joined-result) · **blocked** · InitialMerge14
 - [V7](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) · **checked** · AssetChecks, NativeChecks, RegistryChecks
 
 ## Experiments and decisions
@@ -60,6 +76,7 @@ Human review only. No actions or approvals.
 | Record | Status | Source | Check | Evidence |
 | --- | --- | --- | --- | --- |
 | [AliasReview](../docs/card8.md) | experimental | [Aliases](../neat/semantic.py) | [Pottery](../tools/evaluate8.py) | [Ablation (95b3d2c)](../docs/card8-acceptance.md#native-windows-completion) |
+| [IndexedDelivery](../docs/card14.md) | experimental | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [JoinedReplay14 (71e6b56)](../docs/card14.md) |
 | [PageWorkers](../tools/etl/README.md) | experimental | [PageIngest](../tools/etl/pipeline.py) | [Shards](../tools/etl/test_pipeline.py) | [PageControls (c24c69a)](../docs/pr13.md#integration-checks) |
 | [PixelReview](../docs/card8a.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
 | [PrintedRoutes](../docs/card7a.md) | experimental | [Expansion](../tools/select7a.py) | [Greenhouse](../tools/evaluate7a.py) | [RouteRecall (62505dd)](../docs/card7a-acceptance.md) |
@@ -68,6 +85,7 @@ Human review only. No actions or approvals.
 | [FrozenRaster](../docs/cloud.md#synthetic-scan-decision) | experimental | [Originals](../neat/fixtures.py) | [Digests](../tests/pdf_checks.py) | [CorrectedPDF (bc9bfed)](../docs/cloud.md#windows-parity) |
 | [GraphOptIn](../docs/pr13.md#reviewed-inputs) | experimental | [NativeSearch](../tools/etl/hybrid/native.py) | [RankControls](../tools/etl/hybrid/test_r70.py) | [FusionChecks (c24c69a)](../docs/pr13.md#integration-checks) |
 | [HoldAdoption](../docs/pr13.md#candidate-review) | deferred | [PageIngest](../tools/etl/pipeline.py) | [Shards](../tools/etl/test_pipeline.py) | [Review13 (f05c0ec)](../docs/pr13.md#candidate-review) |
+| [HoldAdoption14](../docs/card14.md) | deferred | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [Independent14 (pending)](../docs/card14.md) |
 | [HoldHandoff](../docs/research-index.md#card-6d-results) | deferred | [Witness](../neat/evidence.py) | [Gate6D](../tools/check_card6d.py) | [Blind6D (c6c59cd)](../docs/research-index.md#card-6d-results) |
 | [KeepDefault](../docs/card7b-acceptance.md) | implemented | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
 | [RepositoryTools](../docs/engineering.md#tooling-decision) | implemented | [Trace](../tools/engineering.py) | [Index](../tests/engineering_checks.py) | [Review11 (aaa32d2)](../docs/engineering.md#pr-11-merge) |

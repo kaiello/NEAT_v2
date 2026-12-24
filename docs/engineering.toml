@@ -5,6 +5,8 @@ Lookup = {path="GOAL.md"}
 Stewardship = {path="GOAL.md#gates"}
 
 [requirement]
+R71 = {goal="Lookup", path="docs/card14.md"}
+
 R01-R12 = {goal="Lookup", path="docs/spec.md"}
 R13-R16 = {goal="Lookup", path="docs/spec.md#semantic-retrieval"}
 R17-R20 = {goal="Lookup", path="docs/spec.md#second-corpus"}
@@ -24,6 +26,12 @@ R69 = {goal="Stewardship", path="docs/cloud.md#r69-contract"}
 R70 = {goal="Stewardship", path="docs/build-plan.md#r70-ingest-roadmap"}
 
 [card]
+# Synthetic integration is separate from PR13 adoption, private originals and unseen questions.
+C14A = {title="Indexed Search and Source", requirements=["R71"], status="experimental", path="docs/card14a.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
+C14B = {title="Verified release and original registry", requirements=["R70","R71"], status="experimental", path="docs/card14b.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
+C14 = {title="Integrated synthetic retrieval", requirements=["R71"], status="review", path="docs/card14.md", needs=["C14A","C14B"], gates=["ReaderChecks14","RegistryChecks14","ReaderReview14","RegistryReview14"]}
+Adopt14 = {title="Owner decision on indexed route", requirements=["R71"], status="proposed", path="docs/card14.md", needs=["C14"], gates=["Synthetic14","Review14","NativeReview14"]}
+
 C0-5 = {title="Local pilot", requirements=["R01-R12"], status="implemented", path="docs/build-plan.md", needs=[], gates=[]}
 C5A = {title="Local semantic search", requirements=["R13-R16"], status="implemented", path="docs/spec.md#semantic-retrieval", needs=["C0-5"], gates=[]}
 C5B = {title="Cross-document evidence", requirements=["R17-R20"], status="implemented", path="docs/spec.md#second-corpus", needs=["C5A"], gates=[]}
@@ -49,6 +57,10 @@ NLQ = {title="Independent unseen questions and citation acceptance", requirement
 C9 = {title="AWS packaging and console approval", requirements=["R01-R12","R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["C8A","NLQ"], gates=[]}
 
 [component]
+IndexedReader = {card="C14A", path="tools/indexed/reader.py"}
+RegistryRelease = {card="C14B", path="tools/etl/release.py"}
+IndexedIntegration = {card="C14", path="tools/indexed/integration.py"}
+
 PageIngest = {card="PR13Lab", path="tools/etl/pipeline.py"}
 Windows = {card="PR13Lab", path="tools/etl/capacity.py"}
 OperatorCLI = {card="PR13Lab", path="tools/etl/__main__.py"}
@@ -77,6 +89,11 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+HandlerChecks14 = {component="IndexedReader", path="tools/indexed/check.py"}
+GrantChecks14 = {component="RegistryRelease", path="tools/etl/hybrid/test_activation.py"}
+RegistryView14 = {component="RegistryRelease", path="tools/etl/test_view.py"}
+JoinedChecks14 = {component="IndexedIntegration", path="tools/indexed/test_integration.py"}
+
 Shards = {component="PageIngest", path="tools/etl/test_pipeline.py"}
 RuntimeOrder = {component="PageIngest", path="tools/etl/test_runtime.py"}
 AtlasWindows = {component="Windows", path="tools/etl/test_capacity.py"}
@@ -110,6 +127,22 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+# Keep the first public measurement and the subsequent independent miss together.
+Public14A = {test="HandlerChecks14", release="InitialReader14", status="pass", commit="3b18c1d4614a770d07b790d9bd131e73c858c61e", path="docs/card14a.md#public-results"}
+InitialReview14A = {test="HandlerChecks14", release="InitialReader14", status="missed", commit="7e0535c30bbb1cb6146a7f1a85e73514ef301e2d", path="docs/card14a.md#r71-independent-review-correction"}
+Correction14A = {test="HandlerChecks14", release="ReaderChecks14", status="pass", commit="a67d7cbdf8656bbe8674dff9aeefda336dd78260", path="docs/card14a.md#public-correction-measurements"}
+Activation14B = {test="GrantChecks14", release="RegistryChecks14", status="pass", commit="4915e4c7c27ee674e043925fcc8ebfb83a04ede2", path="docs/card14b-grants.md"}
+Ownership14B = {test="RegistryView14", release="RegistryChecks14", status="pass", commit="4915e4c7c27ee674e043925fcc8ebfb83a04ede2", path="docs/card14b-grants.md"}
+ReaderMiss14 = {test="HandlerChecks14", release="CorrectionReview14", status="missed", commit="4e72e30b83b0ed93d4e942bd6d594891de077b8e", path="docs/card14.md#independent-review-boundaries"}
+NativeMiss14 = {test="HandlerChecks14", release="CorrectionReview14", status="missed", commit="4e72e30b83b0ed93d4e942bd6d594891de077b8e", path="docs/card14.md#independent-review-boundaries"}
+Guard14 = {test="HandlerChecks14", release="ReaderChecks14", status="pass", commit="f548824cbf9fc02eaa37b94a590f74202d18a741", path="docs/card14a.md#r71-final-support-guards"}
+ReaderIndependent14 = {test="HandlerChecks14", release="ReaderReview14", status="pass", commit="f548824cbf9fc02eaa37b94a590f74202d18a741", path="docs/card14.md#independent-review-boundaries"}
+RegistryIndependent14 = {test="GrantChecks14", release="RegistryReview14", status="pass", commit="b8b409f607d29ee60691c88bd35aa639771cdfbb", path="docs/card14.md#independent-review-boundaries"}
+InitialMerge14 = {test="HandlerChecks14", release="Unadapted14", status="missed", commit="e34f79f1cdef19a8ccaff529b4f0082a73c24733", path="docs/card14.md#initial-joined-result"}
+JoinedReplay14 = {test="JoinedChecks14", release="Synthetic14", status="pass", commit="71e6b568b0489148d2197d56ba5b4eb941f830cc", path="docs/card14.md"}
+JoinedWindows14 = {test="JoinedChecks14", release="NativeReview14", status="pending", path="docs/card14.md#independent-review-boundaries"}
+Independent14 = {test="JoinedChecks14", release="Review14", status="pending", path="docs/card14.md"}
+
 PilotChecks = {test="Pilot", release="Local", status="pass", commit="6306e62725f270de279fe263e0d70028f4eacd86", path="docs/acceptance.md#commands-and-outcomes"}
 StagecraftChecks = {test="Semantic", release="Local", status="pass", commit="ef35866c31b7315a9e8b57a78e88d404b0b613f6", path="docs/acceptance.md#reproduction-and-scope"}
 Lumen = {test="Facets", release="Project", status="missed", commit="6801984f4863edefbe86c4f8c0aa5edfdd9d9c9c", path="docs/acceptance.md#frozen-inputs-and-method"}
@@ -157,6 +190,17 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+InitialReader14 = {status="blocked", path="docs/card14a.md#r71-independent-review-correction"}
+ReaderChecks14 = {status="checked", path="docs/card14a.md#public-correction-measurements"}
+RegistryChecks14 = {status="checked", path="docs/card14b-grants.md"}
+CorrectionReview14 = {status="blocked", path="docs/card14.md#independent-review-boundaries"}
+ReaderReview14 = {status="checked", path="docs/card14.md#independent-review-boundaries"}
+RegistryReview14 = {status="checked", path="docs/card14.md#independent-review-boundaries"}
+Unadapted14 = {status="blocked", path="docs/card14.md#initial-joined-result"}
+Synthetic14 = {status="checked", path="docs/card14.md"}
+NativeReview14 = {status="pending", path="docs/card14.md#independent-review-boundaries"}
+Review14 = {status="pending", path="docs/card14.md"}
+
 IngestChecks = {status="checked", path="docs/pr13.md#integration-checks"}
 IndexChecks = {status="checked", path="docs/pr13.md#integration-checks"}
 InitialNative = {status="blocked", path="docs/pr13.md#r70-native-compatibility-correction"}
@@ -172,6 +216,8 @@ Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
 CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
+IndexedDelivery = {result="JoinedReplay14", status="experimental", path="docs/card14.md"}
+
 PageWorkers = {result="PageControls", status="experimental", path="tools/etl/README.md"}
 ScopedIndexes = {result="EditionSwitch", status="experimental", path="tools/etl/hybrid/README.md"}
 PrintedRoutes = {result="RouteRecall", status="experimental", path="docs/card7a.md"}
@@ -180,6 +226,8 @@ AliasReview = {result="Ablation", status="experimental", path="docs/card8.md"}
 PixelReview = {result="NativeChecks", status="experimental", path="docs/card8a.md"}
 
 [decision]
+HoldAdoption14 = {result="Independent14", status="deferred", path="docs/card14.md"}
+
 GraphOptIn = {result="FusionChecks", status="experimental", path="docs/pr13.md#reviewed-inputs"}
 HoldAdoption = {result="Review13", status="deferred", path="docs/pr13.md#candidate-review"}
 KeepDefault = {result="Proof", status="implemented", path="docs/card7b-acceptance.md"}

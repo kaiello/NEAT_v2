@@ -1,4 +1,4 @@
-"""R68–R70. Check the repository engineering index and render its human views offline."""
+"""R68–R71. Check the repository engineering index and render its human views offline."""
 import argparse
 from functools import cache
 from graphlib import TopologicalSorter
@@ -198,12 +198,18 @@ def validate(data):
             require(row["status"] in COLUMNS and row["status"] != "review", f"{key}: invalid status")
             if row["status"] == "implemented":
                 require(data["result"][row["result"]]["status"] == "pass", f"{key}: missing evidence")
-    require(numbers == set(range(1, 71)), "expected R01 through R70")
+    require(numbers == set(range(1, 72)), "expected R01 through R71")
     cards = data["card"]
     require("PR13" in cards and "PR12" in cards["PR13"]["needs"]
             and "CorrectedCloud" in cards["PR13"]["gates"]
             and cards["PR12"]["status"] in ("review", "implemented"),
             "PR13 requires completed PR12 and corrected Cloud verification")
+    require("C14" in cards and {"C14A", "C14B"} <= set(cards["C14"]["needs"])
+            and {"ReaderChecks14", "RegistryChecks14", "ReaderReview14", "RegistryReview14"}
+            <= set(cards["C14"]["gates"]), "C14 requires both components and independent reviews")
+    require("Adopt14" in cards and "C14" in cards["Adopt14"]["needs"]
+            and {"Synthetic14", "Review14", "NativeReview14"} <= set(cards["Adopt14"]["gates"]),
+            "Adoption requires integrated checks and independent Cloud and Windows review")
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
         if kind == "card":

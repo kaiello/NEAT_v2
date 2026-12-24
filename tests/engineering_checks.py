@@ -1,4 +1,4 @@
-"""R68–R70. Offline controls for the engineering index, outside product discovery."""
+"""R68–R71. Offline controls for the engineering index, outside product discovery."""
 from copy import deepcopy
 from pathlib import Path
 import subprocess
@@ -82,11 +82,19 @@ class Trace(unittest.TestCase):
         self.reject()
 
     def test_complete_requirement_coverage(self):
-        for key in ("R68", "R70"):
+        for key in ("R68", "R70", "R71"):
             with self.subTest(requirement=key):
                 self.data = deepcopy(self.original)
                 self.data["requirement"][key]["path"] = "docs/card6c.md"
                 self.reject()
+        for key, field, item in (("C14", "needs", "C14B"), ("C14", "gates", "ReaderReview14"),
+                                 ("Adopt14", "gates", "NativeReview14"),
+                                 ("C14", "gates", "RegistryReview14"), ("Adopt14", "gates", "Review14")):
+            with self.subTest(card=key, missing=item):
+                self.data = deepcopy(self.original)
+                self.data["card"][key][field].remove(item)
+                self.reject()
+        self.assertIn("Hold Adopt14 (", eng.ready(self.original))
         # The proposed roadmap owns no implementation or measurement.
         plans = dict(PR13=("proposed", ["PR12"], ["CorrectedCloud"]),
                      Corpus=("deferred", ["PR13"], []), NLQ=("deferred", ["Corpus"], []),
