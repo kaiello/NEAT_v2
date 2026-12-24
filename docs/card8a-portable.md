@@ -20,11 +20,15 @@ a scope or switch the publication.
   malformed or mismatched invocation profiles before any store I/O. This
   includes earlier four-field pointers. After reading the root, check
   `header.profile` against the same trusted value before fetching the PDF
-  or any shard.
+  or any shard. The `portable8a/v1` envelope now supports only the
+  `assets8a/v1` payload with profile `docling47-pdfium430-en240-v4`.
+  Earlier profiles lack the page plan, component bounds and caption
+  occurrence. Preserve old packages separately and re-extract to migrate.
 * The private root contains the package schema `portable8a/v1`, package ID,
   original reference, document header and ordered shard references. The
   header preserves the R61 schema, profile, scope, edition, document slug,
-  source version and digest, and physical page count. Limit the root to 64 KiB.
+  source version and digest, physical page count and required `plan`.
+  Limit the root to 64 KiB.
 * Each canonical shard contains schema, package ID, one physical page record,
   its candidate registry and all relations **originating** on that page.
   Keep original page numbers, geometry, text, placements, validation status,
@@ -43,6 +47,29 @@ a scope or switch the publication.
   profiles. Validation checks transport and structure. It cannot establish
   that a publisher's observations match the source pixels. Keep extraction,
   manual review, grant checks and original access under their existing gates.
+
+### R67 · Registry checks
+
+The plan contains `page_count` and `pages`. The count must match the header
+and the ordered physical selection must match the shards, including gaps.
+For promotion, supply an independently recorded `plan=` for the pinned
+original to `export`, `load` and any `load_page`. Without that argument the
+reader checks internal consistency only. A byte-only reader cannot verify
+the true PDF page count or infer which pages the operator intended.
+
+Before the first write and on both read paths, validate exact nested
+fields, frame and box bounds, text lines and placement links. Preserve raw
+off-page or subpixel placements with null pixels as unselectable. Require
+each vector's component bounds to span its box. A foreground placement
+references one earlier carrier and may list distinct subordinate vector
+members. A selected placement belongs to only one caption.
+
+Check each literal caption against its parsed identifier, continuation,
+zero-based page-local caption ordinal and occurrence-bound ID. Check text
+and picture/table references in source order within each shard. Export and
+full load also check reference ownership across the window and exact
+continuation targets. Only unique localized candidates can link to a
+unique candidate of the same name and kind on the preceding physical page.
 
 After a full validation and a trusted choice of root, use
 `load_page(store, invocation, scope=trusted_scope, original=trusted_original, profile=trusted_profile, page=n)`
@@ -82,7 +109,7 @@ asset-packages/v1/{scope}/{package_id}/root.json
 
 ## Local acceptance
 
-Run `OMP_THREAD_LIMIT=1 python -B -m unittest -v tests.card8a_portable`
+Run `OMP_THREAD_LIMIT=1 python -B -m unittest -v tests.card8a_portable tests.card8a_registry_review`
 and repeat under `-O`. The tests use the native L-1 and L-2 synthetic pages
 and a versioned in-memory store. Check round-trip equality, independent
 digest verification, immutable retries, scope and version isolation, byte
