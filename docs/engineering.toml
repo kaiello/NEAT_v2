@@ -52,10 +52,18 @@ PR12 = {title="Cloud verification", requirements=["R69"], status="implemented", 
 # R70 development measurements are separate from adoption and independent review.
 PR13Lab = {title="Synthetic parallel ingest and native retrieval", requirements=["R70"], status="experimental", path="docs/pr13.md", needs=["C8A"], gates=["CorrectedCloud"]}
 PR13 = {title="Owner decision on PR13 adoption", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
-Corpus = {title="Card 15 - Approved corpus ingest", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["PR13","Adopt14"], gates=[]}
-NLQ = {title="Card 15 - Independent unseen evaluation", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["Corpus"], gates=[]}
-C16 = {title="Card 16 - Measured improvements", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-16--measured-improvements", needs=["NLQ"], gates=[]}
-C9 = {title="Card 17 - Lambda packages and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16"], gates=[]}
+Corpus = {title="Card 15 - Validate one original and edition", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["PR13","Adopt14"], gates=[]}
+NLQ = {title="Card 15 - Frozen independent blind baseline", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["Corpus"], gates=[]}
+
+# LegacyMap holds acceptance only. Private read-only schema mapping is active.
+LegacyMap = {title="Accept crosswalk - read-only legacy inventory and mapping active", requirements=["R70","R71"], status="proposed", path="docs/build-plan.md#legacy-inventory-and-crosswalk", needs=[], gates=[]}
+LegacyScope = {title="Owner approval of legacy source scope", requirements=["R70"], status="proposed", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=[], gates=[]}
+C16 = {title="Card 16A - Freeze migration criteria after baseline", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["NLQ"], gates=[]}
+LegacyPilot = {title="Card 16A - One-document migration pilot", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["C16","LegacyMap","LegacyScope"], gates=[]}
+LegacyMigration = {title="Card 16A - Wider pilot and verified staged integration", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["LegacyPilot"], gates=[]}
+C16B = {title="Card 16B - Fresh cross-document NLQ and measured acceptance", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration"], gates=[]}
+C9 = {title="Owner and cloud approval for packaging", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16"], gates=[]}
+C17 = {title="Card 17 - Lambda packages and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C16B","C9"], gates=[]}
 
 [component]
 IndexedReader = {card="C14A", path="tools/indexed/reader.py"}
@@ -142,6 +150,7 @@ RegistryIndependent14 = {test="GrantChecks14", release="RegistryReview14", statu
 InitialMerge14 = {test="HandlerChecks14", release="Unadapted14", status="missed", commit="e34f79f1cdef19a8ccaff529b4f0082a73c24733", path="docs/card14.md#initial-joined-result"}
 JoinedReplay14 = {test="JoinedChecks14", release="Synthetic14", status="pass", commit="71e6b568b0489148d2197d56ba5b4eb941f830cc", path="docs/card14.md"}
 JoinedRendition14 = {test="HandlerChecks14", release="Synthetic14", status="pass", commit="4a6e96eee964cba3f450428428e5f63b45755766", path="docs/card14.md#calibrated-synthetic-replay"}
+LinuxFocus14 = {test="JoinedChecks14", release="Review14", status="pass", commit="d7b53b28ece88f00d9a516ef0640cf4b71e5d24d", path="docs/card14.md#combined-linux-review"}
 JoinedWindows14 = {test="JoinedChecks14", release="NativeReview14", status="pending", path="docs/card14.md#independent-review-boundaries"}
 Independent14 = {test="JoinedChecks14", release="Review14", status="pending", path="docs/card14.md"}
 

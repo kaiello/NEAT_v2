@@ -10,23 +10,35 @@ Human review only. No actions or approvals.
 
 - Hold Adopt14 (C14, NativeReview14, Review14, proposed) · [Owner decision on indexed route](../docs/card14.md)
 - Review C14 · [Integrated synthetic retrieval](../docs/card14.md)
-- Hold C16 (NLQ, deferred) · [Card 16 - Measured improvements](../docs/build-plan.md#card-16--measured-improvements)
-- Hold C9 (C16, NLQ, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
-- Hold Corpus (Adopt14, PR13, deferred) · [Card 15 - Approved corpus ingest](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
-- Hold NLQ (Corpus, deferred) · [Card 15 - Independent unseen evaluation](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
+- Hold C16 (NLQ, deferred) · [Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
+- Hold C17 (C16B, C9, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold C9 (C16, NLQ, deferred) · [Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold Corpus (Adopt14, PR13, deferred) · [Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
+- Hold LegacyMap (proposed) · [Accept crosswalk - read-only legacy inventory and mapping active](../docs/build-plan.md#legacy-inventory-and-crosswalk)
+- Hold LegacyMigration (LegacyPilot, deferred) · [Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold LegacyPilot (C16, LegacyMap, LegacyScope, deferred) · [Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold LegacyScope (proposed) · [Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold NLQ (Corpus, deferred) · [Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold PR13 (proposed) · [Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap)
 
 ## Kanban
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
-| review | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pending)](../docs/card14.md), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pending)](../docs/card14.md#independent-review-boundaries) |
+| review | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pending)](../docs/card14.md), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pending)](../docs/card14.md#independent-review-boundaries), [LinuxFocus14 (pass)](../docs/card14.md#combined-linux-review) |
 | proposed | [Adopt14 · Owner decision on indexed route](../docs/card14.md) | [R71](../docs/card14.md) | C14, NativeReview14, Review14, Synthetic14 | — |
+| proposed | [LegacyMap · Accept crosswalk - read-only legacy inventory and mapping active](../docs/build-plan.md#legacy-inventory-and-crosswalk) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | — | — |
+| proposed | [LegacyScope · Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | — | — |
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
-| deferred | [C16 · Card 16 - Measured improvements](../docs/build-plan.md#card-16--measured-improvements) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | NLQ | — |
-| deferred | [C9 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ | — |
-| deferred | [Corpus · Card 15 - Approved corpus ingest](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Adopt14, PR13 | — |
-| deferred | [NLQ · Card 15 - Independent unseen evaluation](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Corpus | — |
+| deferred | [C16 · Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | NLQ | — |
+| deferred | [C16B · Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
+| deferred | [C17 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9 | — |
+| deferred | [C9 · Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ | — |
+| deferred | [Corpus · Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Adopt14, PR13 | — |
+| deferred | [LegacyMigration · Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyPilot | — |
+| deferred | [LegacyPilot · Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, LegacyMap, LegacyScope | — |
+| deferred | [NLQ · Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Corpus | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
 | implemented | [C5B · Cross-document evidence](../docs/spec.md#second-corpus) | [R17-R20](../docs/spec.md#second-corpus) | C5A | [Lumen (missed)](../docs/acceptance.md#frozen-inputs-and-method) |
@@ -68,7 +80,7 @@ Human review only. No actions or approvals.
 - [ReaderReview14](../docs/card14.md#independent-review-boundaries) · **checked** · ReaderIndependent14
 - [RegistryChecks14](../docs/card14b-grants.md) · **checked** · Activation14B, Ownership14B
 - [RegistryReview14](../docs/card14.md#independent-review-boundaries) · **checked** · RegistryIndependent14
-- [Review14](../docs/card14.md) · **pending** · Independent14
+- [Review14](../docs/card14.md) · **pending** · Independent14, LinuxFocus14
 - [Synthetic14](../docs/card14.md) · **checked** · JoinedRendition14, JoinedReplay14
 - [Unadapted14](../docs/card14.md#initial-joined-result) · **blocked** · InitialMerge14
 - [V7](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) · **checked** · AssetChecks, NativeChecks, RegistryChecks

@@ -22,6 +22,9 @@ approval for a pilot.
   [PR #12](cloud.md#corrected-engineering-acceptance) passed the R69
   synthetic engineering checks on `bc9bfed`.
   [R70](#r70-ingest-roadmap) separates synthetic experiments from adoption and release.
+* [Legacy inventory and mapping](#legacy-inventory-and-crosswalk) run
+  in parallel with Cards 14 and 15. Verify staged integration and a fresh
+  cross-document evaluation before packaging.
 
 ## R70 ingest roadmap
 
@@ -64,7 +67,8 @@ and separate gates](pr13.md#integration-checks) to measured revisions.
 The local graph double alone cannot establish native index behavior.
 
 The [deferred work](#card-15--corpus-and-independent-evaluation) retains
-the original board IDs for corpus access, unseen questions and packaging.
+the original board IDs for corpus access, unseen questions and packaging
+approval. The Lambda build follows the expanded evaluation.
 
 ## Card 14A · opt-in indexed Search
 
@@ -85,52 +89,102 @@ candidate before an owner decision.
 
 ## Card 15 · Corpus and independent evaluation
 
-Both stages remain deferred. Require a successful independent review
-of the exact [Card 14 candidate](card14.md) and owner approvals for PR13
-and Adopt14. Two skills are planned for this card. Both should use the
-existing tools without a new service or domain-specific rules.
+Freeze the baseline on **one approved original and one edition only**.
+Keep all legacy material outside it. Both stages remain deferred pending
+independent review of the exact [Card 14 candidate](card14.md) and the
+PR13 and Adopt14 owner decisions.
 
-1. **Corpus** requires separate permission for the originals and their
-   environment. Verify rights and pin each approved public or certified
-   licensed original by document, edition, version and digest. Review
-   extraction, physical pages, printed labels, occurrences, table rows
-   and printed links before activation. Keep inputs, provenance and
-   receipts private. The planned `validate-corpus` skill will compare the
-   actual private graph and Source responses with authorized originals.
-2. **NLQ** requires separate approval. Freeze the candidate, scoring rules
-   and acceptance criteria before a separate evaluator runs unseen
-   questions against independently prepared evidence. Use `retrieve`
-   and `evaluate` through Search and Source only in this phase. Score
-   ordered support, clarification, abstention, missing and extra links.
-   Check document, edition, physical page, printed label and asset against
-   each original. Verify full and range reads, stale links and denial after
-   revocation. Never interpret figures. Keep prior evaluations closed and
-   preserve the [Card 6d miss](research-index.md#card-6d-results).
-   The planned `blind-eval` skill will run the frozen scorer and record
-   results without disclosing unseen questions to the development team.
+1. **Corpus** requires separate permission for the source and environment.
+   Verify rights to the public or certified licensed original. Pin the
+   document, edition, immutable version and digest. The planned
+   `validate-corpus` skill compares the private graph and Source
+   responses with the original. Check extraction, physical pages, printed
+   labels, occurrences, table rows and printed links before activation.
+2. **NLQ** requires separate approval. Freeze the release, scorer and
+   acceptance criteria. An independent evaluator uses new questions and
+   original-backed evidence with the planned `blind-eval` skill. Run
+   `retrieve` and `evaluate` through Search and Source. Measure ordered
+   support, clarification, abstention and missing or extra citations.
+   Verify exact pages, full and range reads, stale links and revocation.
+   Preserve the [Card 6d miss](research-index.md#card-6d-results).
 
-## Card 16 · Measured improvements
+Keep private inputs, provenance, questions and receipts out of Git.
+Preserve the baseline before adding sources. Never tune on evaluation
+questions, reuse held sets or hard-code answers.
 
-Use the Card 15 measurements to identify the first failing stage and
-choose a measurable target. Compare one change at a time with the frozen
-baseline on separate development examples. Track retrieval quality,
-unsupported links, original access and latency. Preserve misses and
-reject regressions. Retain the baseline if no change is justified.
-A revised candidate needs fresh independent questions and approval.
-Never tune on the unseen set. The planned `retrieval-improvement` skill
-will run regression checks and compare alternatives on the same inputs
-and metrics, without a new service or hard-coded domain rules.
+## Legacy inventory and crosswalk
+
+**Read-only inventory and schema mapping are authorized and active.**
+Keep the legacy graph read-only. The board holds acceptance of the
+private crosswalk (`LegacyMap`) pending review. No migration, pilot,
+publication or promotion is authorized.
+
+Map legacy record and relationship IDs to the
+[NEAT evidence contract](card14b-bridge.md). Trace each original's
+document, edition, version and SHA-256 to its physical page, printed
+label, logical asset, occurrence, ordered part, role and evidence ID.
+For links, retain type, direction, endpoints and the supporting passage.
+Preserve legacy IDs, mapping decisions and provenance privately.
+
+## Card 16A · Legacy pilot and staged integration
+
+1. **C16** follows the completed Card 15 blind baseline. Freeze the
+   migration criteria and compare against that baseline. **LegacyScope**
+   requires owner approval of the specific sources, versions, rights,
+   readers and environment.
+2. **LegacyPilot** requires C16, crosswalk acceptance and approved scope.
+   Start with one document in isolation. Reingest missing or stale
+   records from verified originals. Deduplicate only identical evidence
+   within a scope and revision. Preserve separate rows, occurrences and
+   continuations. Quarantine unresolved mappings and conflicting links.
+   Verify Search and Source against the original before a wider pilot.
+3. **LegacyMigration** extends the pilot only within approved scope.
+   Verify each record against its original. Independently verify the
+   printed support and both endpoints of every relationship.
+   Promote only source-backed evidence and verified edges into
+   a staged candidate. Keep the legacy graph intact. Pin exact versions,
+   release and generation. Verify [release-scoped index](card14b.md)
+   membership and readiness, cross-document routes, rollback and access
+   denial before freezing the integrated candidate for Card 16B. Wider
+   migration and publication still require separate owner approval.
+
+## Card 16B · Cross-document evaluation and measured improvements
+
+**C16B** requires verified staged integration. Commission fresh,
+independently authored natural-language questions and citation truth
+across multiple documents and editions. Freeze the candidate, scorer
+and thresholds. Use disjoint, fresh development and blind sets. Keep
+blind questions and expected evidence with the independent evaluator.
+Never reuse the Card 15 questions or substitute one edition for another.
+
+* Test direct lookups, multi-source requests and connections requiring
+  an explicit printed link. Require the bridge passage and destination
+  evidence in order. A shared name or high ranking cannot prove a link.
+* Include ambiguous targets, missing or reversed links, wrong editions,
+  unsupported claims and revoked access. Require clarification or
+  abstention when evidence is insufficient. Never interpret figures.
+* Reopen every cited page through Source. Verify document, edition,
+  version, physical page, printed label, asset, role, quote and bytes. Score
+  omissions, extra links and unsupported answers separately.
+
+Use the planned `retrieval-improvement` skill to compare one change at a
+time against the frozen candidate on the same fresh development split.
+Measure quality, regressions and latency. Preserve misses. Keep the
+baseline if no change is justified.
+Require independent `blind-eval` acceptance of the exact candidate before
+packaging. Any revision after evaluation needs new independent questions.
+Keep the existing tools and service boundaries.
 
 ## Card 17 · Lambda packages and console review
 
-The deferred C9 entry covers this work. Keep its C8A and NLQ prerequisites.
-Require a Card 16 decision, independent citation acceptance of the exact
-candidate and separate owner approval for packaging. Build and test the
-Lambda packages for Ingest, Index, Search and Source locally. Verify
-digests, size limits, access controls, rollback and revocation. Stop at
-the [read-only console checklist](aws-console-checklist.md).
-Require explicit approval of the exact artifact and target before any
-upload, resource change, paid call or deployment.
+**C17** stays blocked until Card 16B accepts the expanded candidate
+and **C9** records owner and cloud approval for packaging that revision.
+Keep the C8A, NLQ and C16 prerequisites for C9. Build and test Ingest,
+Index, Search and Source Lambda packages locally. Verify digests, size
+limits, permissions, rollback and revocation. Stop at the
+[read-only console checklist](aws-console-checklist.md). Require explicit
+approval of the exact artifact and target before any upload, resource
+change, paid call or deployment.
 
 ## Original sequence
 

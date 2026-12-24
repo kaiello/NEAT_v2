@@ -99,10 +99,21 @@ requested destination document and both witnesses for a filtered pair.
   `64d6b38e1dbf316f1cab6c257f20224719146c982d6b68a93ae5d5f201c0b2ab`.
   This result covers the standalone text lanes only.
 
-The combined candidate requires separate independent review. Owner
-adoption, authorized corpus work, independent unseen questions,
-citation acceptance and deployment remain separate decisions. No
-private corpus, held questions or CLIP evaluation enter this gate.
+### Combined Linux review
+
+Independent Linux review at `d7b53b28ece88f00d9a516ef0640cf4b71e5d24d`
+passed 13/13 focused synthetic checks in both Python modes. All eight
+occurrence identities and exact glyph bounds matched. The comparison
+SHA-256 was
+`f4163f1f742a277f052aba89491f626b48b1f1398a364f7ffe4d387dcf946be3`.
+The review checked both ingest workers and the qualified parser. Five
+live CLI queries reopened 13 originals per mode.
+
+This result covers the focused Linux checks. The prior Windows miss
+remains recorded pending final native verification. Owner adoption,
+corpus ingestion, independent unseen questions, citation acceptance
+and deployment remain separate decisions. No private corpus, held
+questions or CLIP evaluation enter this gate.
 
 ## Local integration checks
 
