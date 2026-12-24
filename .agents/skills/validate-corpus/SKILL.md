@@ -27,10 +27,11 @@ disposable PDF renderer out of shared processes.
 1. Require owner approval for the source, rights, environment and test
    identities. Obtain independent pins for one immutable original,
    edition, version and SHA-256, reviewed extraction and link inventory,
-   release, code and model. Require a reviewed local runner with an
-   explicit read-only indexed runtime. Stop before access if anything is
-   missing. Never use default handlers, synthetic claims or the rehearsal
-   for a private source. Never ingest, build, publish, repair or change grants.
+   release, code and model. Require a separately prepared active ticket
+   and a reviewed local runner with an explicit read-only indexed runtime.
+   Stop before access if anything is missing. Never use default handlers,
+   synthetic claims or the rehearsal for a private source. Never ingest,
+   build, publish, repair or change grants.
 2. Through the runner compare the complete active head with the approved
    scope, edition, build, generation, ticket and read and source grants
    before and after I/O. Check original bytes independently. Reconcile
@@ -50,10 +51,11 @@ disposable PDF renderer out of shared processes.
 4. Exercise authorized Search and Source through the reviewed runner
    using non-held probes. Apply the [citation checks](../../../docs/card15.md#citation-checks)
    to every result. Require ambiguity or abstention for unresolved or
-   unsupported requests. Exercise read-only, absent and revoked identities,
-   wrong editions, stale tickets and altered links. Require `404 withheld`
-   without evidence or PDF bytes for denied Search and full and range
-   Source calls. Compare authorized controls in the same session. Use
+   unsupported requests. Exercise readers without Source permission,
+   absent and revoked identities, wrong editions, stale tickets and
+   altered links. Require `404 withheld` without evidence or PDF bytes
+   for denied Search and full and range Source calls. Compare authorized
+   controls in the same session. Use
    independently supplied before/after revocation evidence. Never rotate
    real grants. An error, timeout or invalid range cannot prove denial.
 5. Record the [private receipt](../../../docs/card15.md) with expected,

@@ -47,6 +47,20 @@ class OperatorControls(TestCase):
                 with self.assertRaises(ValueError), patch.dict(head, change):
                     rehearsal._head(rt, pin)
 
+    def test_post_read_generation_type(self):
+        from neat import core
+        from .cases import BOOK
+        rt = Mock()
+        head = dict(scope=BOOK.scope, edition=BOOK.edition, build=BOOK.build, generation=BOOK.generation,
+                    access=dict(read=["reader", "limited"], source=["reader"]))
+        head["ticket"] = core.identify("ticket", head)
+        rt.indexed.current.side_effect = [head, dict(head, generation=True)]
+        with (patch.object(rehearsal.cli, "launcher"),
+              patch.object(rehearsal.cli, "qualified", return_value=(rt, b"")),
+              patch.object(rehearsal.check, "measure", return_value=({}, set())),
+              patch.object(rehearsal, "aggregate"), self.assertRaises(ValueError)):
+            rehearsal.evaluate()
+
     def test_aggregate(self):
         counts = dict(total=17, matched=17, disposition=17, routes=17, ordered=17, seeds=17,
                       typed=17, support=7, correct_support=7, ambiguous=1, correct_ambiguous=1,

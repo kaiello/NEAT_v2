@@ -96,11 +96,12 @@ stage. The Card 14 synthetic checks grant no access to originals.
 
 1. **Corpus** requires separate permission for the source and environment.
    Verify rights to the public or certified licensed original. Pin the
-   document, edition, immutable version and digest. The
-   [validate-corpus skill](../.agents/skills/validate-corpus/SKILL.md) compares
-   the private graph and Source responses with the original. Check
-   extraction, physical pages, printed labels, occurrences, table rows
-   and printed links before activation.
+   document, edition, immutable version and digest. Review extraction,
+   physical pages, printed labels, occurrences, table rows and printed
+   links before any separately authorized activation. On the prepared
+   isolated ticket, use [validate-corpus](../.agents/skills/validate-corpus/SKILL.md)
+   to compare the private graph and Source responses with the original
+   before evaluation.
 2. **NLQ** requires separate approval. Freeze the release, scorer and
    acceptance criteria. An independent evaluator uses new questions and
    original-backed evidence with the
