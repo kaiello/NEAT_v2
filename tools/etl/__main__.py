@@ -18,12 +18,18 @@ def _ingest(store, run, edition, expected, workers, e5, plan_only=False, pool=No
     start = perf_counter()
     pin = etl.plan(store, run, edition, expected, e5)
     count = len(etl.tasks(store, pin))
+    ready = perf_counter()
+    if store.read("SEAL#" + run) is not None:
+        # A completed run is immutable. Verify all objects even for a plan-only retry.
+        done = ready
+        seal, root = etl._build(store, run, None)
+        refs = root["shards"]
+    elif not plan_only:
+        refs = etl.work(store, run, workers, reuse=pool)
+        done = perf_counter()
+        seal = etl.assemble(store, run, refs)
     if plan_only:
         return dict(plan=pin["sha256"], pages=count, tasks=count * (3 if e5 else 2))
-    ready = perf_counter()
-    refs = etl.work(store, run, workers, reuse=pool)
-    done = perf_counter()
-    seal = etl.assemble(store, run, refs)
     stop = perf_counter()
     return dict(sha256=seal["sha256"], workers=workers, pages=count, shards=len(refs),
                 seconds=round(stop-start, 4), work_s=round(done-ready, 4), join_s=round(stop-done, 4),
@@ -82,7 +88,7 @@ def _run(args):
     require(not FOLDER.parent.is_symlink() and not FOLDER.is_symlink()
             and not (FOLDER / "neat.sqlite3").is_symlink())
     if args.cmd == "ingest":
-        store = etl.Objects(FOLDER)
+        store = etl.Objects.existing(FOLDER) if (FOLDER / "neat.sqlite3").exists() else etl.Objects(FOLDER)
         head = store.read("HEAD#" + etl.SCOPE)
         require(args.expected == (head["generation"] if head else 0))
         return _ingest(store, args.run, args.edition, args.expected, args.workers, args.e5, args.plan_only)
@@ -119,9 +125,14 @@ def main() -> int:
         result = _run(args)
     except Exception:
         failure = dict(status="blocked", command=args.cmd)
-        if args.cmd in ("ingest", "review"):
+        # Never reopen a source for diagnostics after an active review was refused.
+        if args.cmd == "ingest" or (args.cmd == "review" and not args.active):
             with suppress(Exception):
-                failure.update(etl.incomplete(etl.Objects.existing(FOLDER), args.run))
+                store = etl.Objects.existing(FOLDER)
+                if store.read("SEAL#" + args.run) is not None:
+                    failure["reason"] = "missing_or_inconsistent_artifact"
+                else:
+                    failure.update(etl.incomplete(store, args.run))
         print(core.canonical(failure).decode())
         return 1
     print(core.canonical(result).decode())

@@ -98,8 +98,15 @@ def _object(store: Objects, key: str, raw: bytes, write: bool, version: str | No
 
 
 def plan(store: Objects, run: str, edition: str, expected: int, e5: bool = False) -> Ref:
-    ref = _pin(store, run, edition, expected, e5, write=True)
-    store.checkpoint("PLAN#" + run, ref)
+    require(core.matches(core.SLUG, run))
+    prior = store.read("PLAN#" + run)
+    if prior is None:
+        require(store.read("SEAL#" + run) is None)
+    ref = _pin(store, run, edition, expected, e5, write=prior is None)
+    if prior is None:
+        store.checkpoint("PLAN#" + run, ref)
+    else:
+        require(prior == dict(generation=1, ref=ref))
     return ref
 
 
@@ -185,6 +192,7 @@ def worker(event: Task, context, *, store: Objects) -> Ref:
     state = store.read(slot)
     if state and state["ref"]:
         return _read(store, event)[0]
+    require(store.read("SEAL#" + info["run"]) is None)
     generation = state["generation"] if state else 0
     try:
         doc = core._manifest(store, SCOPE, info["manifest"])
@@ -310,12 +318,15 @@ def _collect(store: Objects, pin: Ref, doc: dict, e5: bool, replay: bool) -> tup
 
 def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: bool = False) -> tuple[Ref, dict]:
     """On review reopen every version without writing objects, state or graph."""
-    write = submitted is not None
     pin = planned(store, run)
     info = _open(store, pin)
     doc = core._manifest(store, SCOPE, info["manifest"])
+    build = core._header(doc, info["manifest"], SCOPE)
+    completion = store.read("SEAL#" + run)
+    require(completion == store.read("REGISTRY#" + build))
+    write = submitted is not None and completion is None
     parts, refs, counts, passages = _collect(store, pin, doc, info["e5"] is not None, replay)
-    require(not write or canonical(refs) == canonical(submitted))
+    require(submitted is None or canonical(refs) == canonical(submitted))
     previous = {} if write else portable._json(store, sealed(store, run), portable.ROOT_LIMIT)["registry"]
     packages, pages, physical = {}, {}, {}
     boxes = ocr = 0
@@ -342,7 +353,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
         ocr += sum(p["method"] == "ocr" for p in checked["pages"])
         boxes += sum(a["status"] == "candidate" for a in checked["assets"])
     index = core.project(doc, pages, info["manifest"], SCOPE)
-    build = index["build"]
+    require(build == index["build"])
     assets = index["assets"]
     counts.update(documents=len(pages), pages=len(info["pages"]), ocr=ocr, boxes=boxes,
                   assets=len(assets), evidence=sum(len(a["parts"]) for a in assets))
@@ -352,6 +363,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     artifact = _object(store, f"artifacts/{SCOPE}/{build}.json", canonical(index), write)
     if write:
         store.cas(f"BUILD#{SCOPE}#{build}", 0, dict(generation=1, artifact=artifact))
+    require(store.read(f"BUILD#{SCOPE}#{build}") == dict(generation=1, artifact=artifact))
     loaded, _ = core.load(store, SCOPE, build)
     require(canonical(loaded) == canonical(index))
     root = dict(schema=SCHEMA, plan=pin, build=build, artifact=artifact, shards=refs,
@@ -368,8 +380,12 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
 
 def sealed(store: Objects, run: str) -> Ref:
     state = store.read("SEAL#" + run)
-    require(state)
-    return state["ref"]
+    core.shape(state, "generation ref")
+    require(type(state["generation"]) is int and state["generation"] == 1)
+    ref = state["ref"]
+    portable._ref(ref, f"etl/{run}/release.json")
+    require(ref["version"] == ref["sha256"])
+    return ref
 
 
 def assemble(store: Objects, run: str, submitted: list[Ref]) -> Ref:

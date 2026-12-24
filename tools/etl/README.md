@@ -122,12 +122,12 @@ active binding before loading originals. Keep candidate metadata internal.
 **R04 / R07 / R15 follow-up.** A completed ingest retry, including
 `--plan-only`, must validate all stored versions without writing. Return
 a blocked result with `missing_or_inconsistent_artifact` for unavailable
-versions. Never regenerate
-them from the fixture. Only unfinished tasks can be retried. Before a
-switch or rollback, reconcile the outgoing head's scope, edition, build,
-generation, registry and seal with its original plan and manifest. Check
-the destination and its prior record before writing history or staging a
-graph. A rollback may have a later generation than initial activation.
+versions. Never regenerate them from the fixture. Only unfinished tasks
+can be retried. Before a switch or rollback, reconcile the outgoing
+head's scope, edition, build, generation, registry and seal with its
+original plan and manifest. Check the destination and its prior record
+before writing history or staging a graph. A rollback may have a later
+generation than initial activation.
 Any disagreement stops the operation without modifying release state.
 
 ## Run in an isolated checkout
