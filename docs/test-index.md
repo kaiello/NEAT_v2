@@ -4,6 +4,20 @@
 
 ## Local checks
 
+Use the [Cloud runbook](cloud.md) for R69. The [verification skill](../.agents/skills/verify/SKILL.md)
+covers source identity, offline checks, full replay and exclusions.
+For the [four approved synthetic scans](cloud.md#synthetic-scan-decision)
+use the locked runtime and `python -B -m unittest tests.scan_checks tests.pdf_checks`.
+Repeat with `-O` after `-B`. These seven methods include all 20 unchanged
+original hashes and [negative controls](../tests/scan_checks.py).
+`python -B -m tools.scan_fixture` separately diagnoses native font
+selection. See [regeneration](cloud.md#reproduce-the-scan-checks).
+The two affected discovery methods require real graph and E5 setup.
+
+```sh
+python -B -m unittest tests.test_invariants.Invariants.test_graph_sample tests.test_invariants.Invariants.test_selectors
+```
+
 From the repository root with CPython 3.12, run the engineering tests
 without product dependencies. See the [engineering guide](engineering.md)
 for the matching CI checks and generated board validation.
@@ -58,9 +72,11 @@ on Linux and exclude them from the native Windows count. Omit the optional publi
 The [final receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay)
 at `df796f481806f66feda3a38fbc1d7b9393b92fed` records 16/16 native steps,
 141 targeted Windows passes per mode and 294/294 normal discovery with
-zero skips. [Linux](card8a-paper.md#linux-replay) passed 149 targeted
-checks per mode including OCR. Its normal discovery recorded 291 passes,
-two original-PDF errors and a Windows-only skip. Preserve those pins.
+zero skips. The [original Linux replay](card8a-paper.md#linux-replay)
+at `0181c98` passed 149 targeted checks per mode including OCR. Its normal
+discovery recorded 291 passes, two original-PDF errors and a Windows-only
+skip. The reviewer at `df796f4` repeated the 149 targeted checks per mode
+and retained those errors. Preserve the original pins.
 
 ## Record a result
 

@@ -35,6 +35,7 @@ def check_split(row, scope, split, lane):
 def python(*args, **settings):
     env = dict(os.environ, NEAT_RANK_TEST="1", NEAT_GRAPH_TEST="1",
                PIP_NO_INDEX="1", AWS_EC2_METADATA_DISABLED="true", **settings)
+    env["NEAT_LOCAL_ENGINE"] = "podman"  # Keep the preflighted native runtime in child processes.
     return subprocess.run([sys.executable, "-B", *args], cwd=kit.ROOT, env=env,
                           stdin=subprocess.DEVNULL, capture_output=True, timeout=3600)
 

@@ -8,18 +8,73 @@ first implementation. Keep fixture truth independent of returned answers.
 
 Use the [generated board](board.md) for current dependencies, gates and
 results. [Engineering traceability](engineering.md) explains its source.
-The plans below and the Card 6d task notes are historical. The original
-“6” planning row described a future pilot. The later Card 6 implemented
-local contextual retrieval. Neither implies approval for a pilot.
+The [original sequence](#original-sequence) and Card 6d task notes are
+historical. The original “6” planning row described a future pilot. The
+later Card 6 implemented local contextual retrieval. Neither implies
+approval for a pilot.
 
 * The [default reader](spec.md) reaches Card 6d. Keep the
   [independent miss](research-index.md#card-6d-results) visible.
 * [7A](card7a.md), [7B](card7b.md) and [8](card8.md) separate route recall,
   proof of a requested fact and reviewed names. [8A](card8a.md) adds an
   isolated inventory and original-pixel experiment. See the [v7 receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay).
-* [PR #11](../WORKFLOW.md) covers documentation and local checks. PR #12
-  is a pointer for a possible cloud-first workflow discussion only. Card 9
-  packaging and independent evaluation require a separate owner decision.
+* [PR #11 merged](engineering.md#pr-11-merge) on the feature branch.
+  [PR #12](cloud.md#corrected-engineering-acceptance) passed the R69
+  synthetic engineering checks on `bc9bfed`.
+  [R70](#r70-ingest-roadmap) plans the next ingest and acceptance steps.
+
+## R70 ingest roadmap
+
+**PR #13 proposal.** The [corrected PR #12 gate](cloud.md#corrected-engineering-acceptance)
+passed. Keep the parallel prototype separate until a maintainer confirms
+the reviewed feature-branch merge. Index work and any licensed staging
+remain private experiments. Full corpus ingest and retrieval acceptance
+are separate future checks.
+
+### Synthetic ingest and index acceptance
+
+1. Process bounded [page shards](card8a-portable.md) in parallel.
+   Reconcile each physical page exactly once against the pinned document,
+   edition and release. Compare with serial assembly. Test retry and
+   out-of-order completion. Reject missing or duplicate pages, changed
+   bytes and mixed editions before publication.
+2. Build native full-text and vector indexes. Check full-text lookup
+   and E5 text search independently against expected synthetic matches.
+   Keep visual candidates in a separate optional lane. Record index and
+   model versions and which lanes ran. Exact identifiers must still lead
+   to the same evidence with visual search disabled.
+3. Restrict every lane to the authorized scope and active release **before
+   fusion**. Reject stale or cross-scope candidates before ranking. Test
+   rollback, revocation and denial for both search and original access.
+4. Traverse typed graph relationships for definitions, figures and
+   tables. Verify each hop against the original wording, caption, OCR
+   text or table content. Reopen every evidence link at its exact
+   document, edition, physical page, printed label and asset.
+   A visual match can only suggest a candidate.
+   Never interpret a figure. Clarify ambiguity or abstain without support.
+
+Add separate `ingest` and `review-ingest` skills once the commands are
+stable. The first should reproduce the synthetic build. The second should
+independently check coverage, index isolation and cited evidence before
+acceptance. See the [skills roadmap](cloud-practices.md#skills-roadmap).
+
+**Private corpus.** Require separate permission for the real corpus and
+its environment before ingesting public or certified licensed originals.
+Keep provenance, rights, source identities and byte digests in private
+records. Defer `retrieve` and `evaluate` to the real-data natural-language
+query phase.
+
+**Independent acceptance.** With separate owner approval, freeze the
+candidate and test unseen questions against independently prepared
+expected evidence. Require exact document, edition, physical page, printed
+label and asset citations. Reopen authorized originals and check denials,
+ambiguity and abstention. Limit answers to retrieval without figure
+interpretation. The [Card 6d no-go](research-index.md#card-6d-results)
+stands. Keep prior evaluations closed.
+
+**Card 9 remains deferred.** AWS packaging and handoff require a separate
+owner decision. Require [console review](aws-console-checklist.md) and
+explicit owner approval of the exact artifact and target before deployment.
 
 ## Original sequence
 

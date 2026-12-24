@@ -8,17 +8,19 @@ Implemented means present in the feature branch. Checked applies only to the lis
 
 Human review only. No actions or approvals.
 
-- Hold C9 (deferred) · [Packaging and handoff](../docs/build-plan.md#roadmap)
-- Review PR11 · [Engineering index](../WORKFLOW.md)
-- Hold PR12 (Engineering, PR11, proposed) · [Cloud-first workflow proposal](../docs/build-plan.md#roadmap)
+- Hold C9 (NLQ, deferred) · [AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold Corpus (PR13, deferred) · [Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold NLQ (Corpus, deferred) · [Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold PR13 (proposed) · [Parallel page ingest with indexes and skills](../docs/build-plan.md#r70-ingest-roadmap)
 
 ## Kanban
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
-| review | [PR11 · Engineering index](../WORKFLOW.md) | [R68](../docs/engineering.md) | C8A, V7 | [Local11 (pass)](../docs/engineering.md#r68-local-replay), [Review11 (pending)](../WORKFLOW.md) |
-| proposed | [PR12 · Cloud-first workflow proposal](../docs/build-plan.md#roadmap) | [R68](../docs/engineering.md) | Engineering, PR11 | — |
-| deferred | [C9 · Packaging and handoff](../docs/build-plan.md#roadmap) | [R01-R12](../docs/spec.md) | C8A | — |
+| proposed | [PR13 · Parallel page ingest with indexes and skills](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
+| deferred | [C9 · AWS packaging and console approval](../docs/build-plan.md#r70-ingest-roadmap) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, NLQ | — |
+| deferred | [Corpus · Approved public or licensed corpus ingest](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | PR13 | — |
+| deferred | [NLQ · Independent unseen questions and citation acceptance](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | Corpus | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
 | implemented | [C5B · Cross-document evidence](../docs/spec.md#second-corpus) | [R17-R20](../docs/spec.md#second-corpus) | C5A | [Lumen (missed)](../docs/acceptance.md#frozen-inputs-and-method) |
@@ -29,6 +31,8 @@ Human review only. No actions or approvals.
 | implemented | [C6B · Table and document constraints](../docs/card6b-replay.md) | [R42-R45](../docs/spec.md#card-6b-safety-and-navigation) | C6 | [Separate6B (missed)](../docs/card6c.md) |
 | implemented | [C6C · Evidence selection](../docs/card6c.md) | [R46-R49](../docs/spec.md#card-6c-evidence-selection) | C6B | [Blind6C (missed)](../docs/research-index.md#independent-retrieval) |
 | implemented | [C6D · Default v3 route](../docs/card6d.md) | [R50-R54](../docs/spec.md#card-6d-planned-evidence-retrieval) | C6C | [Blind6D (missed)](../docs/research-index.md#card-6d-results), [Public6D (pass)](../docs/research-index.md#card-6d-results) |
+| implemented | [PR11 · Engineering index](../WORKFLOW.md) | [R68](../docs/engineering.md) | C8A, V7 | [Local11 (pass)](../docs/engineering.md#r68-local-replay), [Review11 (pass)](../docs/engineering.md#pr-11-merge) |
+| implemented | [PR12 · Cloud verification](../docs/cloud.md) | [R69](../docs/cloud.md#r69-contract) | Engineering, PR11 | [CI12 (pass)](../docs/cloud.md#cloud-a), [CloudA (error)](../docs/cloud.md#cloud-a), [CorrectedA (pass)](../docs/cloud.md#clean-cloud-runs), [CorrectedB (pass)](../docs/cloud.md#clean-cloud-runs), [CorrectedCI (pass)](../docs/cloud.md#independent-review-and-ci), [CorrectedPDF (pass)](../docs/cloud.md#windows-parity), [CorrectedReview (pass)](../docs/cloud.md#independent-review-and-ci), [PDF12 (error)](../docs/cloud.md#focused-checks), [Prep12 (pass)](../docs/cloud.md#preparation-receipt), [Review12 (missed)](../docs/cloud.md#cloud-a), [Timing12 (pass)](../docs/cloud.md#focused-checks) |
 | experimental | [C7A · Printed route recall](../docs/card7a.md) | [R50-R54](../docs/spec.md#card-6d-planned-evidence-retrieval) | C6D | [RouteRecall (missed)](../docs/card7a-acceptance.md) |
 | experimental | [C7B · Opt-in witness checks](../docs/card7b.md) | [R55-R57](../docs/card7b.md) | C7A | [Proof (pass)](../docs/card7b-acceptance.md#observations) |
 | experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
@@ -36,7 +40,9 @@ Human review only. No actions or approvals.
 
 ## Release gates
 
-- [Engineering](../WORKFLOW.md) · **pending** · Local11, Review11
+- [Cloud](../docs/cloud.md#cloud-a) · **blocked** · CI12, CloudA, PDF12, Prep12, Review12, Timing12
+- [CorrectedCloud](../docs/cloud.md#corrected-engineering-acceptance) · **checked** · CorrectedA, CorrectedB, CorrectedCI, CorrectedPDF, CorrectedReview
+- [Engineering](../docs/engineering.md#pr-11-merge) · **checked** · Local11, Review11
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
@@ -51,7 +57,8 @@ Human review only. No actions or approvals.
 | [PixelReview](../docs/card8a.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
 | [PrintedRoutes](../docs/card7a.md) | experimental | [Expansion](../tools/select7a.py) | [Greenhouse](../tools/evaluate7a.py) | [RouteRecall (62505dd)](../docs/card7a-acceptance.md) |
 | [WitnessSelection](../docs/card7b.md) | experimental | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
+| [FrozenRaster](../docs/cloud.md#synthetic-scan-decision) | experimental | [Originals](../neat/fixtures.py) | [Digests](../tests/pdf_checks.py) | [CorrectedPDF (bc9bfed)](../docs/cloud.md#windows-parity) |
 | [HoldHandoff](../docs/research-index.md#card-6d-results) | deferred | [Witness](../neat/evidence.py) | [Gate6D](../tools/check_card6d.py) | [Blind6D (c6c59cd)](../docs/research-index.md#card-6d-results) |
 | [KeepDefault](../docs/card7b-acceptance.md) | implemented | [OptIn](../neat/query.py) | [Museum](../tools/evaluate7b.py) | [Proof (785fc14)](../docs/card7b-acceptance.md#observations) |
-| [RepositoryTools](../docs/engineering.md#tooling-decision) | proposed | [Trace](../tools/engineering.py) | [Index](../tests/engineering_checks.py) | [Review11 (pending)](../WORKFLOW.md) |
+| [RepositoryTools](../docs/engineering.md#tooling-decision) | implemented | [Trace](../tools/engineering.py) | [Index](../tests/engineering_checks.py) | [Review11 (aaa32d2)](../docs/engineering.md#pr-11-merge) |
 | [RequireReview](../docs/card8a-paper.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |

@@ -19,7 +19,7 @@ original pages. This branch has no client or deployment approval.
 
 | Need | Entry points |
 | --- | --- |
-| Current work | [Roadmap](docs/build-plan.md#roadmap) · [Generated board](docs/board.md) · [Handoff](WORKFLOW.md) |
+| Current work | [Roadmap](docs/build-plan.md#roadmap) · [Planned ingest and skills](docs/build-plan.md#r70-ingest-roadmap) · [Generated board](docs/board.md) · [Handoff](WORKFLOW.md) |
 | Requirements | [Goal](GOAL.md) · [Reader specification](docs/spec.md) · [Asset contract](docs/asset-contract.md) · [Engineering trace](docs/engineering.md) |
 | System design | [Local and proposed architectures](docs/architecture.md) · [Decisions and licenses](docs/decisions.md) · [Console review](docs/aws-console-checklist.md) |
 | Experiments | [Research index](docs/research-index.md) · [Asset inventory](docs/card8a.md) · [Portable registry](docs/card8a-portable.md) |
@@ -29,6 +29,15 @@ For a first check with Git, CPython 3.12 and a full checkout, run
 `python -B -S tools/engineering.py --check`. To see which tasks need
 human attention, run `python -B -S tools/engineering.py --ready`.
 Neither command requires a graph, model or cloud account.
+
+For [Cloud verification](docs/cloud.md), start in a fresh full public clone.
+Use the independently reviewed 40-character commit as `SHA`. Run
+`python3 -I -B -S tools/verify.py --offline --expect "$SHA"` for CI or
+`python3 -I -B -S tools/verify.py --expect "$SHA"` for a full Linux check.
+The [first Cloud A attempt](docs/cloud.md#cloud-a) failed. The
+[scan decision](docs/cloud.md#synthetic-scan-decision) preserved the
+original hashes. [Corrected checks](docs/cloud.md#corrected-engineering-acceptance)
+passed on `bc9bfed` for synthetic engineering only.
 
 ## Local quickstart
 

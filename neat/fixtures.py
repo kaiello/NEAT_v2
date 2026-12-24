@@ -1,11 +1,11 @@
 """Original stagecraft exercises. Render a real PDF including a raster-only leaf."""
-from contextlib import closing
 from io import BytesIO
 import json
 
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.utils import ImageReader
-import pypdfium2 as pdfium
+
+from . import scans
 
 
 def _draw(sheets, scan=None):
@@ -53,9 +53,8 @@ def sample(edition):
         ("C-1", ["Table T4: Puppet inventory.", "Blue ribbons 3", "Image I4: Stage emblem."]),
         ("7", ["Blue marker inside green tray."]),
     ])
-    with closing(pdfium.PdfDocument(_draw([sheets[-1]]))) as doc, closing(doc[0]) as page:
-        with closing(page.render(scale=3)) as bitmap, bitmap.to_pil() as image:
-            raw = _draw(sheets, image)
+    with scans.sheet(sheets[-1][0], _draw(sheets[-1:])) as image:
+        raw = _draw(sheets, image)
 
     def item(key, kind, *locations, **extra):
         parts = [{"index": p, "quote": sheets[p][1][j]} for p, j in locations]

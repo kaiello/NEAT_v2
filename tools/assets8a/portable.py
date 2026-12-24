@@ -431,6 +431,7 @@ def smoke() -> dict:
     """Optional CLI probe. Only the producer needs the research layout stack."""
     from tests.card8a_fixture import fixture
     from tests.card8a_portable import BytesStore
+    from tools.cloud_evidence import observe
     from .inventory import inventory
 
     store = BytesStore()
@@ -444,5 +445,6 @@ def smoke() -> dict:
     full = load(store, pointer, **args)
     second = load_page(store, pointer, page=2, **args)
     require(second["assets"] == full["assets"][1:])
-    return dict(pages=len(full["pages"]), assets=len(full["assets"]), relations=len(full["relations"]),
+    item = observe(full["scope"] + "/" + full["document"], full["edition"], raw)
+    return dict(input=item, pages=len(full["pages"]), assets=len(full["assets"]), relations=len(full["relations"]),
                 pointer_bytes=len(core.canonical(pointer)), validated_retry=True, single_page=True)

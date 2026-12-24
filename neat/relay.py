@@ -1,12 +1,11 @@
 """R21-R24. Original Helios relay bundle with a stamped raster page."""
-from contextlib import closing
 from io import BytesIO
 import json
 
-import pypdfium2 as pdfium
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
+from . import scans
 from .bench import _asset
 
 
@@ -23,9 +22,8 @@ def _draw(sheets, stamp=None):
         if label is not None and label == stamp:
             # Rasterize the body without a marker. Only the stamped header
             # below remains visible to native text extraction in the final PDF.
-            with closing(pdfium.PdfDocument(_draw([(None, lines)]))) as doc, closing(doc[0]) as page:
-                with closing(page.render(scale=3)) as bitmap, bitmap.to_pil() as image:
-                    pdf.drawImage(ImageReader(image), 0, 0, *SIZE)
+            with scans.sheet(label, _draw([(None, lines)])) as image:
+                pdf.drawImage(ImageReader(image), 0, 0, *SIZE)
             pdf.setFont("Helvetica", 16)
             pdf.drawString(28, 354, "Page " + label)
         else:

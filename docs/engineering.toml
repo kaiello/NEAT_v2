@@ -20,6 +20,8 @@ R58-R60 = {goal="Lookup", path="docs/card8.md"}
 R61-R66 = {goal="Lookup", path="docs/card8a.md"}
 R67 = {goal="Lookup", path="docs/card8a-portable.md#r67--registry-checks"}
 R68 = {goal="Stewardship", path="docs/engineering.md"}
+R69 = {goal="Stewardship", path="docs/cloud.md#r69-contract"}
+R70 = {goal="Stewardship", path="docs/build-plan.md#r70-ingest-roadmap"}
 
 [card]
 C0-5 = {title="Local pilot", requirements=["R01-R12"], status="implemented", path="docs/build-plan.md", needs=[], gates=[]}
@@ -36,9 +38,14 @@ C7A = {title="Printed route recall", requirements=["R50-R54"], status="experimen
 C7B = {title="Opt-in witness checks", requirements=["R55-R57"], status="experimental", path="docs/card7b.md", needs=["C7A"], gates=[]}
 C8 = {title="Reviewed aliases", requirements=["R58-R60"], status="experimental", path="docs/card8.md", needs=["C7B"], gates=[]}
 C8A = {title="Original pixels and registry", requirements=["R61-R66","R67"], status="experimental", path="docs/card8a.md", needs=["C8"], gates=[]}
-C9 = {title="Packaging and handoff", requirements=["R01-R12"], status="deferred", path="docs/build-plan.md#roadmap", needs=["C8A"], gates=[]}
-PR11 = {title="Engineering index", requirements=["R68"], status="review", path="WORKFLOW.md", needs=["C8A"], gates=["V7"]}
-PR12 = {title="Cloud-first workflow proposal", requirements=["R68"], status="proposed", path="docs/build-plan.md#roadmap", needs=["PR11"], gates=["Engineering"]}
+PR11 = {title="Engineering index", requirements=["R68"], status="implemented", path="WORKFLOW.md", needs=["C8A"], gates=["V7"]}
+PR12 = {title="Cloud verification", requirements=["R69"], status="implemented", path="docs/cloud.md", needs=["PR11"], gates=["Engineering"]}
+
+# R70 plans only. Verify the feature merge manually before integration.
+PR13 = {title="Parallel page ingest with indexes and skills", requirements=["R70"], status="proposed", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR12"], gates=["CorrectedCloud"]}
+Corpus = {title="Approved public or licensed corpus ingest", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["PR13"], gates=[]}
+NLQ = {title="Independent unseen questions and citation acceptance", requirements=["R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["Corpus"], gates=[]}
+C9 = {title="AWS packaging and console approval", requirements=["R01-R12","R70"], status="deferred", path="docs/build-plan.md#r70-ingest-roadmap", needs=["C8A","NLQ"], gates=[]}
 
 [component]
 Reader = {card="C0-5", path="neat/handlers.py"}
@@ -59,6 +66,9 @@ Regions = {card="C8A", path="tools/assets8a/preview.py"}
 Registry = {card="C8A", path="tools/assets8a/portable.py"}
 Regression = {card="C8A", path="neat/query.py"}
 Trace = {card="PR11", path="tools/engineering.py"}
+Verify = {card="PR12", path="tools/verify.py"}
+Profile = {card="PR12", path="tools/cloud_benchmark.py"}
+Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
 Pilot = {component="Reader", path="tests/test_pilot.py"}
@@ -79,6 +89,9 @@ Discovery = {component="Regression", path="tests/test_invariants.py"}
 Paper = {component="Regions", path="tests/card8a_paper.py"}
 Portable = {component="Registry", path="tests/card8a_registry_review.py"}
 Index = {component="Trace", path="tests/engineering_checks.py"}
+CloudChecks = {component="Verify", path="tests/cloud_checks.py"}
+Timing = {component="Profile", path="tools/cloud_benchmark.py"}
+Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
@@ -101,7 +114,20 @@ AssetChecks = {test="Assets", release="V7", status="pass", commit="df796f481806f
 NativeChecks = {test="Paper", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
 RegistryChecks = {test="Portable", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#linux-replay"}
 Local11 = {test="Index", release="Engineering", status="pass", commit="afcb62413686bca24874e4335b359c3a3d4b2906", path="docs/engineering.md#r68-local-replay"}
-Review11 = {test="Index", release="Engineering", status="pending", path="WORKFLOW.md"}
+Review11 = {test="Index", release="Engineering", status="pass", commit="aaa32d2cd7ea7a3ec223e43ce1aa190a5823e575", path="docs/engineering.md#pr-11-merge"}
+Timing12 = {test="Timing", release="Cloud", status="pass", commit="5a4f5514d6a568962c35fb6e29820f15d05592e7", path="docs/cloud.md#focused-checks"}
+PDF12 = {test="Digests", release="Cloud", status="error", commit="5a4f5514d6a568962c35fb6e29820f15d05592e7", path="docs/cloud.md#focused-checks"}
+Prep12 = {test="CloudChecks", release="Cloud", status="pass", commit="011bfad5a81125ea60f9dafd522c44598a64e06b", path="docs/cloud.md#preparation-receipt"}
+CloudA = {test="CloudChecks", release="Cloud", status="error", commit="61875dfa088b2f8185942e4779b1b1c7a7bf99e6", path="docs/cloud.md#cloud-a"}
+Review12 = {test="CloudChecks", release="Cloud", status="missed", commit="61875dfa088b2f8185942e4779b1b1c7a7bf99e6", path="docs/cloud.md#cloud-a"}
+CI12 = {test="CloudChecks", release="Cloud", status="pass", commit="61875dfa088b2f8185942e4779b1b1c7a7bf99e6", path="docs/cloud.md#cloud-a"}
+
+# Task B did not run on the failed attempt. The corrected checks bind to the reviewed runtime.
+CorrectedPDF = {test="Digests", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#windows-parity"}
+CorrectedA = {test="CloudChecks", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#clean-cloud-runs"}
+CorrectedB = {test="CloudChecks", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#clean-cloud-runs"}
+CorrectedReview = {test="CloudChecks", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#independent-review-and-ci"}
+CorrectedCI = {test="CloudChecks", release="CorrectedCloud", status="pass", commit="bc9bfed2d8097339f08416353cbc598204761380", path="docs/cloud.md#independent-review-and-ci"}
 
 [release]
 Local = {status="checked", path="docs/research-index.md#development-checkpoints"}
@@ -109,7 +135,9 @@ Project = {status="blocked", path="docs/acceptance.md"}
 Handoff = {status="blocked", path="docs/research-index.md#independent-retrieval"}
 Linux = {status="blocked", path="docs/card8a-paper.md#linux-replay"}
 V7 = {status="checked", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
-Engineering = {status="pending", path="WORKFLOW.md"}
+Engineering = {status="checked", path="docs/engineering.md#pr-11-merge"}
+Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
+CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
 PrintedRoutes = {result="RouteRecall", status="experimental", path="docs/card7a.md"}
@@ -121,4 +149,5 @@ PixelReview = {result="NativeChecks", status="experimental", path="docs/card8a.m
 KeepDefault = {result="Proof", status="implemented", path="docs/card7b-acceptance.md"}
 RequireReview = {result="NativeChecks", status="experimental", path="docs/card8a-paper.md"}
 HoldHandoff = {result="Blind6D", status="deferred", path="docs/research-index.md#card-6d-results"}
-RepositoryTools = {result="Review11", status="proposed", path="docs/engineering.md#tooling-decision"}
+RepositoryTools = {result="Review11", status="implemented", path="docs/engineering.md#tooling-decision"}
+FrozenRaster = {result="CorrectedPDF", status="experimental", path="docs/cloud.md#synthetic-scan-decision"}

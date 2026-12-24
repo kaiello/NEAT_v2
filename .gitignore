@@ -60,3 +60,15 @@
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/engineering.yml
+
+# R69. Only the reviewed local verification procedure.
+!/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/verify/
+/.agents/skills/verify/*
+!/.agents/skills/verify/SKILL.md
+
+# R69. Only the approved four-sheet synthetic raster stream.
+!/tests/fixtures/scan-sheets.bin

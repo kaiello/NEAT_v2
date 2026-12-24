@@ -1,7 +1,8 @@
-"""R68. Check the repository engineering index and render its human views offline."""
+"""R68–R70. Check the repository engineering index and render its human views offline."""
 import argparse
 from functools import cache
 from graphlib import TopologicalSorter
+import os
 from pathlib import Path
 import posixpath
 import re
@@ -13,6 +14,10 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs/engineering.toml"
 BOARD = ROOT / "docs/board.md"
+REVIEWED = "a753baa77ce398439220dfde581f9cf37294eeae"
+FIRST_CLOUD = "61875dfa088b2f8185942e4779b1b1c7a7bf99e6"
+# First integrated verifier with the restored source bytes and strict evidence checks.
+CORRECTED_RUNTIME = "73cb8a07d08669e60afe29ed533e3d469fff11b4"
 # Each record has a path. Singular relations point to the named table.
 FIELDS = {
     "goal": "", "requirement": "goal", "card": "requirements title status needs gates",
@@ -29,14 +34,36 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def git(*args):
+    env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1", GIT_ALLOW_PROTOCOL="")
+    return subprocess.check_output(["git", *args], cwd=ROOT, env=env).decode("utf-8")
+
+
 @cache
 def git_files(*args):
-    return set(subprocess.check_output(["git", *args], cwd=ROOT).decode().splitlines())
+    return set(git(*args).splitlines())
 
 
 @cache
 def document(name):
     return (ROOT / name).read_text(encoding="utf-8")
+
+
+@cache
+def prose(text):
+    """Exclude fenced examples from both ends of local Markdown links."""
+    lines = []
+    fence = ""
+    for line in text.splitlines():
+        marker = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+        elif marker and (marker[1][0] == "~" or "`" not in marker[2]):
+            fence = marker[1]
+        else:
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def reference(target, source=""):
@@ -48,7 +75,7 @@ def reference(target, source=""):
     require(name in git_files("ls-files") and path.resolve() == path and path.is_file(),
             f"{source or 'manifest'}: invalid repository file {target}")
     if sep:
-        headings = re.findall(r"^#{1,6} (.+)$", document(name), re.M) if name.endswith(".md") else []
+        headings = re.findall(r"^#{1,6} (.+)$", prose(document(name)), re.M) if name.endswith(".md") else []
         require(fragment and any(re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") == fragment
                                  for h in headings), f"{source or 'manifest'}: missing heading {target}")
     return name
@@ -58,10 +85,9 @@ def check_docs():
     for name in sorted(git_files("ls-files", "*.md")):
         reference(name)
         # Repository convention: inline links outside fenced examples.
-        for block in document(name).split("```")[::2]:
-            for target in re.findall(r"\]\(([^)\n]*)\)", block):
-                if not target.startswith(("https://", "http://")):
-                    reference(target, name)
+        for target in re.findall(r"\]\(([^)\n]*)\)", prose(document(name))):
+            if not target.startswith(("https://", "http://")):
+                reference(target, name)
 
 
 def rows(data):
@@ -100,6 +126,45 @@ def check_result(data, key, result):
         require(item["path"] in files, f"{key}: {item['path']} absent at {sha}")
 
 
+@cache
+def reviewed_manifest(revision):
+    return tomllib.loads(git("show", f"{revision}:docs/engineering.toml"))
+
+
+def check_history(data, revision):
+    """Keep every measurement and its source bindings. New runs need new IDs."""
+    reviewed = reviewed_manifest(revision)
+    for key, result in reviewed["result"].items():
+        if result["status"] == "pending":
+            continue
+        test = result["test"]
+        component = reviewed["test"][test]["component"]
+        for table, name in (("result", key), ("test", test), ("component", component)):
+            require(data[table].get(name) == reviewed[table][name],
+                    f"{key}: preserve historical {table} {name}")
+
+
+def check_cloud(results):
+    # These outcomes were measured after the first candidate's own manifest froze.
+    for key, status in (("CloudA", "error"), ("Review12", "missed"), ("CI12", "pass")):
+        require(results.get(key) == dict(test="CloudChecks", release="Cloud", status=status,
+                                         commit=FIRST_CLOUD, path="docs/cloud.md#cloud-a"),
+                f"{key}: preserve the first Cloud attempt")
+
+    passes = set()
+    for key in ("CorrectedPDF", "CorrectedA", "CorrectedB", "CorrectedReview", "CorrectedCI"):
+        row = results.get(key)
+        test = "Digests" if key == "CorrectedPDF" else "CloudChecks"
+        require(row and row["test"] == test and row["release"] == "CorrectedCloud",
+                f"{key}: missing or misdirected Cloud result")
+        if row["status"] == "pass":
+            passes.add(row["commit"])
+    require(len(passes) <= 1, "corrected Cloud passes must share one revision")
+    for sha in passes:
+        require(CORRECTED_RUNTIME in git_files("rev-list", sha),
+                "corrected Cloud passes need the corrected runtime")
+
+
 def validate(data):
     records = list(rows(data))
     linked = set()
@@ -133,8 +198,12 @@ def validate(data):
             require(row["status"] in COLUMNS and row["status"] != "review", f"{key}: invalid status")
             if row["status"] == "implemented":
                 require(data["result"][row["result"]]["status"] == "pass", f"{key}: missing evidence")
-    require(numbers == set(range(1, 69)), "expected R01 through R68")
+    require(numbers == set(range(1, 71)), "expected R01 through R70")
     cards = data["card"]
+    require("PR13" in cards and "PR12" in cards["PR13"]["needs"]
+            and "CorrectedCloud" in cards["PR13"]["gates"]
+            and cards["PR12"]["status"] in ("review", "implemented"),
+            "PR13 requires completed PR12 and corrected Cloud verification")
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
         if kind == "card":
@@ -144,18 +213,12 @@ def validate(data):
         elif kind not in ("experiment", "decision"):
             require(key in linked, f"{key}: orphan {kind}")
     results = data["result"]
-    # Regression constraints. A new run needs a new ID, even if the aggregate stays red.
-    for key, suffix, sha, section in (
-        ("Blind6C", "6C", "168275d8489e04bb3a1ae1f03e2abe89edcea460", "independent-retrieval"),
-        ("Blind6D", "6D", "c6c59cd9625159cec491b80b9c715cda3aaa6935", "card-6d-results"),
-    ):
-        require(results.get(key) == dict(test="Gate" + suffix, status="missed", release="Handoff",
-                                         commit=sha, path="docs/research-index.md#" + section),
-                f"preserve the {suffix} miss")
-    require(results.get("LinuxDiscovery") == dict(
-        test="Discovery", status="error", release="Linux", commit="df796f481806f66feda3a38fbc1d7b9393b92fed",
-        path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"),
-        "preserve the Linux discovery error")
+    check_history(data, REVIEWED)
+    check_history(data, FIRST_CLOUD)
+    check_cloud(results)
+    if cards["PR12"]["status"] == "implemented":
+        require(data["release"]["CorrectedCloud"]["status"] == "checked",
+                "PR12: missing corrected Cloud acceptance")
     for key, release in data["release"].items():
         outcomes = {r["status"] for r in results.values() if r["release"] == key}
         require(outcomes, f"{key}: no gate evidence")
@@ -247,12 +310,16 @@ def sync(path, text, *, write):
 
 
 def main():
+    sys.path.insert(0, str(ROOT))
+    from tools.verify import preflight
+
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--check", action="store_true", help="validate the checkout (default)")
     modes.add_argument("--write", action="store_true", help="refresh docs/board.md only")
     modes.add_argument("--ready", action="store_true", help="print the human review queue only")
     args = parser.parse_args()
+    preflight(ROOT)
     data = tomllib.loads(document(reference(MANIFEST.relative_to(ROOT).as_posix())))
     validate(data)
     sync(BOARD, render(data), write=args.write)
