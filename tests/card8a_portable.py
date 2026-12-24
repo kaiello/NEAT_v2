@@ -75,6 +75,20 @@ class Portable(unittest.TestCase):
         self.assertNotEqual(second["root"]["version"], replay["root"]["version"])
         self.assertEqual(self.load(second), self.load(replay))
 
+    def test_one_page_reads_only_the_pinned_shard(self):
+        first, second = self.root()["shards"]
+        self.store.objects[first["ref"]["key"], first["ref"]["version"]] = b"broken"
+        reads = self.store.reads
+        args = dict(scope="pavilion", original=self.source)
+        shard = portable.load_page(self.store, self.pointer, page=2, **args)
+        self.assertEqual(self.store.reads - reads, 3)
+        self.assertEqual(shard, core.decode(self.store.get(second["ref"])))
+        for page in (1, 3, True):
+            with self.assertRaises(ValueError):
+                portable.load_page(self.store, self.pointer, page=page, **args)
+        with self.assertRaises(ValueError):
+            self.load()
+
     def test_wrong_scope_or_invocation_rejected_before_io(self):
         reads = self.store.reads
         for extra in ({"unexpected": "value"}, {"scope": "other"}, {"package_id": "bad"},
@@ -130,6 +144,10 @@ class Portable(unittest.TestCase):
                        lambda m: m["assets"][0].update(caption="missing"),
                        lambda m: m["pages"][1].update(index=0),
                        lambda m: m["relations"].pop(),
+                       lambda m: m["relations"].append(dict(kind="caption", source="0"*64, target="orphan")),
+                       lambda m: m["relations"].reverse(),
+                       lambda m: m["assets"].reverse(),
+                       lambda m: m["assets"][0].update(status="unresolved", reason="missing_predecessor"),
                        lambda m: m["relations"][-1].update(target=m["assets"][1]["id"]),
                        lambda m: m["pages"][0]["lines"][0].update(text="x" * (2 * 1024 * 1024))):
             altered = deepcopy(self.manifest)
@@ -137,3 +155,13 @@ class Portable(unittest.TestCase):
             with self.assertRaises(ValueError):
                 portable.export(self.store, altered, self.source)
         self.assertEqual(self.store.objects, before)
+
+    def test_invalid_write_receipt_cannot_publish_a_root(self):
+        saved = self.store.put
+        self.store.put = lambda key, raw: dict(saved(key, raw), sha256="0" * 64)
+        before = len(self.store.objects)
+        with self.assertRaises(ValueError):
+            portable.export(self.store, self.manifest, self.source)
+        writes = list(self.store.objects)[before:]
+        self.assertEqual(len(writes), 1)
+        self.assertTrue(writes[0][0].endswith("/pages/0001.json"))

@@ -26,7 +26,7 @@ def _write(path: Path, data: bytes) -> None:
 def _arguments():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(required=True, dest="command")
-    for command in ("inventory", "preview", "fixture", "synthetic", "reader", "public"):
+    for command in ("inventory", "preview", "fixture", "synthetic", "reader", "public", "portable"):
         p = commands.add_parser(command, allow_abbrev=False)
         if command in ("inventory", "preview", "fixture"):
             p.add_argument("--output", required=True, type=Path)
@@ -124,6 +124,9 @@ def main() -> int:
             code = 0
             if args.command in ("synthetic", "public"):
                 report, code = _comparison(args)
+            elif args.command == "portable":
+                from .portable import smoke
+                report = smoke()
             elif args.command == "reader":
                 from .guard import smoke
                 report = smoke(args.model_dir)

@@ -37,6 +37,13 @@ a scope or switch the publication.
   that a publisher's observations match the source pixels. Keep extraction,
   manual review, grant checks and original access under their existing gates.
 
+After a full validation and a trusted choice of root, use
+`load_page(store, invocation, scope=trusted_scope, original=trusted_original, page=n)`
+for one physical page. It verifies the root, original and one shard only.
+It leaves cross-page targets as opaque IDs. It cannot recompute the logical
+package ID from one shard, establish completeness or authorize a preview.
+Use the full `load` for promotion and all cross-page validation.
+
 ## Storage and conditional publication
 
 A future trusted S3 adapter would use a fixed private versioned bucket. The
