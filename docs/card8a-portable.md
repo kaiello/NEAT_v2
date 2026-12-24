@@ -62,7 +62,10 @@ fields, frame and box bounds, text lines and placement links. Preserve raw
 off-page or subpixel placements with null pixels as unselectable. Require
 each vector's component bounds to span its box. A foreground placement
 references one earlier carrier and may list distinct subordinate vector
-members. A selected placement belongs to only one caption.
+members. A selected placement belongs to only one caption. Compare each
+pixel edge to the recorded page transform within one device pixel. Match
+PDFium's single-precision page extents before rounding up the frame size.
+These checks cannot rediscover visible ink or authorize a crop.
 
 Check each literal caption against its parsed identifier, continuation,
 zero-based page-local caption ordinal and occurrence-bound ID. Check text
