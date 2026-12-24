@@ -26,7 +26,7 @@ class Invocation(TypedDict):
 
 
 SCHEMA = "portable8a/v1"
-DEFAULT_PROFILE = "docling47-pdfium430-en240-v1"
+DEFAULT_PROFILE = "docling47-pdfium430-en240-v2"
 ROOT_LIMIT = 64 * 1024
 PAGE_LIMIT = 2 * 1024 * 1024
 PINS = "schema scope edition document version sha256 profile"
@@ -109,12 +109,15 @@ def _registry(head: dict, shard: dict, previous: dict | None) -> None:
         # Same portable identity as R61, without importing the layout engine.
         stable = {k: a[k] for k in STABLE.split()}
         require(a["id"] == core.identify("original-asset-v1", pins, stable))
-        if a["status"] == "candidate":
+        if a["box"] is not None:
             i = a["placement"]
-            require(a["reason"] == "unique" and type(i) is int and 0 <= i < len(page["placements"])
+            require(type(i) is int and 0 <= i < len(page["placements"])
                     and a["box"] and a["box"] == page["placements"][i]["box"])
+        if a["status"] == "candidate":
+            require(a["reason"] == "unique" and a["box"])
         else:
-            require(a["status"] == "unresolved" and a["box"] is None and a["reason"] in
+            require(a["box"] is None or a["reason"] == "missing_predecessor")
+            require(a["status"] == "unresolved" and a["reason"] in
                     ("shared_placement", "duplicate_caption", "ambiguous", "unlocated", "missing_predecessor"))
         expected.append(dict(kind="caption", source=a["id"], target=a["caption_ref"]))
         slot = (n-1, a["kind"], a["name"])

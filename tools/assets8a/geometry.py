@@ -1,7 +1,6 @@
 """R61/R62. Native PDF coordinates and the actual PDFium display transform."""
 from contextlib import closing
 from ctypes import c_int
-from hashlib import sha256
 from io import BytesIO
 from math import ceil, isfinite
 
@@ -64,21 +63,12 @@ def geometry(page) -> dict:
                                ((x, y), (right, y), (right, top), (x, top))])
 
 
-def render(page, rect: tuple[int, int, int, int] | None = None) -> bytes:
+def render(page) -> bytes:
     expected = size(page)
     with closing(page.render(scale=SCALE, draw_annots=False, may_draw_forms=False)) as bitmap:
         with bitmap.to_pil() as original:
             require(original.size == expected)
             out = BytesIO()
             with original.convert("RGB") as rgb:
-                if rect is not None:
-                    require(inside(list(rect), [0, 0, *expected]))
-                    with rgb.crop(rect) as region:
-                        region.save(out, format="PNG")
-                else:
-                    rgb.save(out, format="PNG")
+                rgb.save(out, format="PNG")
             return out.getvalue()
-
-
-def page_digest(page) -> str:
-    return sha256(render(page)).hexdigest()

@@ -3,7 +3,6 @@ from contextlib import closing
 from hashlib import sha256
 from io import BytesIO
 from itertools import islice
-from math import ceil
 import re
 
 from docling_core.types.doc import DoclingDocument, TableData
@@ -13,12 +12,13 @@ from docling_core.types.doc.labels import DocItemLabel
 from docling_parse.pdf_parser import DoclingPdfParser
 import pypdfium2 as pdfium
 
-from neat import core, extract
+from neat import core
 from neat.core import require
-from .geometry import Box, envelope, geometry, inside, page_digest, pixels
+from .geometry import Box, envelope, geometry, inside, pixels, render
+from .layout import footer, ocr_lines, visible_band
 
 
-PROFILE = "docling47-pdfium430-en240-v1"
+PROFILE = "docling47-pdfium430-en240-v2"
 SCHEMA = "assets8a/v1"
 CAPTION = re.compile(r"^(Figure|Fig\.|Table)\s+([A-Za-z]*\d+(?:[.\-]\d+)*[A-Za-z]?)"
                      r"(\s+\(continued\))?(?:\s*[:.\u2013\u2014-]\s*|\s+)(\S.*)$", re.I)
@@ -96,40 +96,49 @@ def _adjacent(page, line: dict, shapes: list[dict]) -> list[int]:
     if not line["box"] or not inside(line["box"], page.get_bbox()):
         return []
     l, t, r, b = pixels(page, line["box"])
-    candidates = []
+    candidates, weak = [], []
     for i, shape in enumerate(shapes):
         if not shape["pixels"]:
             continue
         left, top, right, bottom = shape["pixels"]
         overlap = min(right, r) - max(left, l)
         gap = max(t-bottom, top-b)
-        if (min(right-left, bottom-top) >= 48 and 0 <= gap <= 112
-                and overlap >= .5 * min(r-l, right-left)):
-            candidates.append(i)
-    return candidates
+        if min(right-left, bottom-top) >= 48 and 0 <= gap <= 112 and overlap > 0:
+            weak.append(i)
+            if overlap >= .5 * min(r-l, right-left):
+                candidates.append(i)
+    return weak if len(weak) > 1 else candidates
+
+
+def _fold(text: str) -> str:
+    return " ".join(text.replace("\u2010", "-").replace("\u2011", "-").split())
 
 
 def _lines(page, parsed) -> tuple[str, list[dict]]:
     texts = [c.text.strip() for c in parsed.textline_cells if c.text.strip()]
     if not texts or all(LABEL.fullmatch(t) for t in texts):
-        w, h = (ceil(x*extract.SCALE) for x in page.get_size())
-        require(max(w, h) <= 4800 and w*h <= 16_000_000)
-        # OCR text has no independently established region.
-        return "ocr", [dict(text=s, box=None) for s in extract._ocr(page)]
+        return "ocr", ocr_lines(page)
     require(len(texts) <= 2048 and sum(map(len, texts)) <= 64000)
     with closing(page.get_textpage()) as tp:
-        return "native", [dict(text=t, box=_text_box(tp, t)) for t in texts]
+        require(tp.count_chars() <= 128000)
+        literal = {}
+        for original in tp.get_text_bounded().splitlines():
+            literal.setdefault(_fold(original), []).append(original.strip())
+        lines = []
+        for text in texts:
+            folded = _fold(text)
+            matches = literal.get(folded, [])
+            if CAPTION.fullmatch(folded) and len(matches) == 1:
+                text = matches[0]
+            lines.append(dict(text=text, box=_text_box(tp, text)))
+        return "native", lines
 
 
 def _folio(page, lines: list[dict]) -> str | None:
     labels = [m[1] for line in lines if (m := LABEL.fullmatch(line["text"]))]
-    if not labels:
-        for line in lines:
-            box = line["box"]
-            if box and line["text"].isdigit() and inside(box, page.get_bbox()):
-                if pixels(page, box)[1] >= .9 * page.get_height() * 2:
-                    labels.append(line["text"])
-    return labels[0] if len(labels) == 1 else None
+    if labels:
+        return labels[0] if len(labels) == 1 else None
+    return footer(page)
 
 
 def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, list[dict]]:
@@ -138,13 +147,14 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
     shapes = _objects(page)
     method, lines = _lines(page, parsed)
     folio = _folio(page, lines)
+    png = render(page)
     info = dict(page=number, index=number-1, label=folio, method=method, geometry=geo,
-                png_sha256=page_digest(page), lines=lines, placements=shapes,
+                png_sha256=sha256(png).hexdigest(), lines=lines, placements=shapes,
                 docling_bitmaps=len(parsed.bitmap_resources), docling_paths=len(parsed.lines))
     candidates = []
     for line in lines:
         text = line["text"]
-        match = CAPTION.fullmatch(text)
+        match = CAPTION.fullmatch(_fold(text))
         heading = text.isupper() or re.match(r"^\d+(?:\.\d+)+\s+\D", text)
         tag = DocItemLabel.CAPTION if match else DocItemLabel.SECTION_HEADER if heading else DocItemLabel.TEXT
         prov = _prov(number, line["box"], len(text)) if line["box"] else None
@@ -157,6 +167,16 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
         candidates.append(dict(page=number, label=folio, kind=kind, name=match[2], caption=text,
                                caption_ref=ref.self_ref, caption_box=line["box"], continued=bool(match[3]),
                                geometry=geo, options=options))
+    if len(candidates) == 1 and candidates[0]["kind"] == "figure":
+        only, = candidates
+        band = visible_band(page, png, shapes, method == "ocr")
+        if band:
+            adjacent = _adjacent(page, {"box": only["caption_box"]}, [band])
+            contained = inside(band["box"], shapes[band["carrier"]]["box"])
+            if ((not only["options"] and adjacent)
+                    or (only["options"] == [band["carrier"]] and (contained or adjacent))):
+                only["options"] = [len(shapes)]
+                shapes.append(band)
     for item in candidates:
         options = item.pop("options")
         unique = len(options) == 1
@@ -185,8 +205,8 @@ def _append(manifest: dict, item: dict) -> None:
                     and a["kind"] == item["kind"] and a["page"]+1 == item["page"]
                     and a["reason"] not in ("missing_predecessor", "duplicate_caption")]
         if len(previous) != 1:
-            item.update(reason="missing_predecessor", box=None)
-    item["status"] = "candidate" if item["box"] else "unresolved"
+            item.update(reason="missing_predecessor")
+    item["status"] = "candidate" if item["box"] and item["reason"] == "unique" else "unresolved"
     item["id"] = identity(manifest, item)
     manifest["assets"].append(item)
     manifest["relations"].append(dict(kind="caption", source=item["id"], target=item["caption_ref"]))
