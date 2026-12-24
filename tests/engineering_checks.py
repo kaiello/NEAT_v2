@@ -191,6 +191,9 @@ class Trace(unittest.TestCase):
         self.assertEqual(self.data["release"]["Cloud"]["status"], "blocked")
         self.assertEqual(self.data["result"]["CloudA"]["status"], "error")
         self.assertEqual(self.data["result"]["PDF12"]["status"], "error")
+        self.data["result"]["CorrectedPDF"]["status"] = "error"
+        self.data["release"]["CorrectedCloud"]["status"] = "blocked"
+        self.reject()
 
     def test_corrected_cloud_requires_all_five_bound_results(self):
         for key in CORRECTED:
