@@ -15,15 +15,23 @@ from .graph import NeoGraph
 IMAGE = "docker.io/library/neo4j@sha256:b944bf395bc785d9f3f270a7f0dc3ff0b25c5f4268d01d63b727485fda5587d2"
 
 
+def engine() -> str:
+    name = os.environ.get("NEAT_LOCAL_ENGINE", "podman")
+    if name not in ("podman", "docker"):
+        raise ValueError("unsupported local engine")
+    return name
+
+
 def pod(*args, env=None):
-    return subprocess.check_output(["podman", *args], text=True, env=env).strip()
+    return subprocess.check_output(args, text=True, env=env).strip()
 
 
 @contextmanager
 def sandbox():
     logging.getLogger("neo4j.notifications").setLevel(logging.WARNING)
     password = secrets.token_hex(24)
-    cid = pod("run", "-d", "--pull=never", "--rm", "--name", "neat-test-" + uuid4().hex,
+    runtime = engine()
+    cid = pod(runtime, "run", "-d", "--pull=never", "--rm", "--name", "neat-test-" + uuid4().hex,
               "--publish", "127.0.0.1::7687", "-e", "NEO4J_AUTH",
               "-e", "NEO4J_server_memory_heap_initial__size=256m",
               "-e", "NEO4J_server_memory_heap_max__size=512m",
@@ -33,7 +41,7 @@ def sandbox():
     if not re.fullmatch("[0-9a-f]{64}", cid):
         raise RuntimeError("unexpected container ID")
     try:
-        addresses = {line.strip() for line in pod("port", cid, "7687/tcp").splitlines() if line.strip()}
+        addresses = {line.strip() for line in pod(runtime, "port", cid, "7687/tcp").splitlines() if line.strip()}
         if len(addresses) != 1:
             raise RuntimeError("expected a single loopback port")
         address = addresses.pop()
@@ -52,5 +60,6 @@ def sandbox():
                 raise RuntimeError("Neo4j startup failed")
             yield NeoGraph(driver)
     finally:
-        subprocess.run(["podman", "rm", "--force", "--ignore", "-t", "20", cid],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        options = ["--ignore", "-t", "20"] if runtime == "podman" else ["--volumes"]
+        subprocess.run([runtime, "rm", "--force", *options, cid],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=runtime == "docker")
