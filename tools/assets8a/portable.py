@@ -20,6 +20,7 @@ class Store(Protocol):
 class Invocation(TypedDict):
     schema: str
     scope: str
+    profile: str
     package_id: str
     root: Ref
 
@@ -61,13 +62,16 @@ def _write(store: Store, key: str, raw: bytes) -> Ref:
     return dict(ref)
 
 
-def _header(store: Store, head: dict, scope: str, original: Ref, profile: str) -> None:
+def _header(head: dict, scope: str, original: Ref, profile: str) -> None:
     core.shape(head, HEADER)
     require(head["schema"] == "assets8a/v1" and head["scope"] == scope and head["profile"] == profile)
     require(all(core.matches(core.SLUG, head[k]) for k in ("scope", "edition", "document", "profile")))
     require(type(head["page_count"]) is int and 1 <= head["page_count"] <= 1024)
     _ref(original, f"sources/{scope}/{head['edition']}/{head['document']}.pdf")
     require(all(original[k] == head[k] for k in ("version", "sha256")))
+
+
+def _verify_pdf(store: Store, original: Ref) -> None:
     raw = _read(store, original, 64 * 1024 * 1024)
     require(raw.startswith(b"%PDF-") and raw.rstrip().endswith(b"%%EOF"))
 
@@ -170,26 +174,28 @@ def export(store: Store, manifest: dict, original: Ref, *, previous: Invocation 
     core.shape(doc, HEADER + " pages assets relations")
     head = {k: doc[k] for k in HEADER.split()}
     scope = head["scope"]
-    _header(store, head, scope, original, profile)
+    _header(head, scope, original, profile)
     package = core.identify(SCHEMA, original, doc)
     prefix = _prefix(scope, package)
     if previous is not None:
         require(load(store, previous, scope=scope, original=original, profile=profile) == doc
                 and previous["package_id"] == package)
         return core.decode(core.canonical(previous))
+    _verify_pdf(store, original)
     parts = _split(doc, head, package)
     shards = [dict(page=n, ref=_write(store, f"{prefix}/pages/{n:04}.json", raw)) for n, raw in parts]
     root = core.canonical(dict(schema=SCHEMA, package_id=package, original=original, header=head, shards=shards))
     require(len(root) <= ROOT_LIMIT)
-    pointer = Invocation(schema=SCHEMA, scope=scope, package_id=package,
+    pointer = Invocation(schema=SCHEMA, scope=scope, profile=head["profile"], package_id=package,
                          root=_write(store, prefix + "/root.json", root))
     require(load(store, pointer, scope=scope, original=original, profile=profile) == doc)
     return pointer
 
 
 def _open(store: Store, invocation: Invocation, scope: str, original: Ref, profile: str) -> dict:
-    core.shape(invocation, "schema scope package_id root")
+    core.shape(invocation, "schema scope profile package_id root")
     require(invocation["schema"] == SCHEMA and invocation["scope"] == scope)
+    require(core.matches(core.SLUG, invocation["profile"]) and invocation["profile"] == profile)
     package = invocation["package_id"]
     prefix = _prefix(scope, package)
     _ref(invocation["root"], prefix + "/root.json")
@@ -198,7 +204,8 @@ def _open(store: Store, invocation: Invocation, scope: str, original: Ref, profi
     core.shape(root, "schema package_id original header shards")
     require(root["schema"] == SCHEMA and root["package_id"] == package and root["original"] == original)
     head = root["header"]
-    _header(store, head, scope, original, profile)
+    _header(head, scope, original, profile)
+    _verify_pdf(store, original)
     require(type(root["shards"]) is list)
     _numbers([s["page"] for s in root["shards"]], head)
     for s in root["shards"]:

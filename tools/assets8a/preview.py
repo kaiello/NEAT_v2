@@ -2,7 +2,9 @@
 from contextlib import closing
 from dataclasses import dataclass
 from hashlib import sha256
+from io import BytesIO
 
+from PIL import Image
 import pypdfium2 as pdfium
 
 from neat import core
@@ -78,6 +80,11 @@ def preview(raw: bytes, manifest: dict, pin: str, asset_id: str,
             if approved and asset_id in approved.ids:
                 rect = pixels(page, item["box"])
                 require(list(rect) == row["placements"][item["placement"]]["pixels"])
-                data = render(page, rect)
+                # Crop only the exact page frame whose digest passed above.
+                with Image.open(BytesIO(data), formats=("PNG",)) as frame:
+                    require(frame.mode == "RGB" and frame.size == tuple(geo["pixel_size"]))
+                    with frame.crop(rect) as region, BytesIO() as out:
+                        region.save(out, format="PNG")
+                        data = out.getvalue()
                 mode = "region"
             return Preview(asset_id, n, mode, rect, sha256(data).hexdigest(), data)
