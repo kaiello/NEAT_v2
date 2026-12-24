@@ -154,3 +154,39 @@ class Proposals(unittest.TestCase):
         self.assertEqual(result, ("abstained", []))
         with self.assertRaises(ValueError):
             Probe("invalid")("Find the green dots figure", copies, None)
+
+
+class DescriptiveNavigation(unittest.TestCase):
+    """R52. Alternate vocabulary and article contrasts outside the measured set."""
+
+    def setUp(self):
+        self.assets = [
+            dict(key="R8", document="atlas", kind="figure",
+                 parts=[dict(page=1, quote="Figure R8: Orange paper crate.")]),
+            dict(key="R9", document="atlas", kind="figure",
+                 parts=[dict(page=2, quote="Figure R9: Orange metal crate.")]),
+            dict(key="loading desk", document="desk", kind="definition", see="R8",
+                 parts=[dict(page=1, quote="loading desk: See R8.")]),
+        ]
+
+    def test_article_invariance_without_dropping_material(self):
+        from tools.select7a import Probe
+        for article in ("a", "the", ""):
+            q = f"Which desk entry points to {article} paper crate?"
+            with self.subTest(article=article):
+                _, found = Probe("expanded")(q, self.assets, None)
+                self.assertEqual(found, ("candidates", [("loading desk", "lexical")]))
+        for article in ("an", "the", ""):
+            q = f"Which figure caption mentions {article} orange crate?"
+            with self.subTest(article=article):
+                _, found = Probe("expanded")(q, self.assets, None)
+                self.assertEqual(found, ("ambiguous", ["R8", "R9"]))
+
+    def test_no_unprinted_attribute_or_swapped_destination(self):
+        from tools.select7a import Probe
+        for q in ("Which desk entry points to a metal crate?",
+                  "Which figure caption mentions an orange wooden crate?",
+                  "Which desk entry points to a paper crate in desk?"):
+            with self.subTest(question=q):
+                _, found = Probe("expanded")(q, self.assets, None)
+                self.assertEqual(found, ("abstained", []))

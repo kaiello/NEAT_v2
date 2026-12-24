@@ -79,3 +79,12 @@ The new checks supplement the old suite without editing its tests, floors
 or allow-list. Record actual graph provisioning, platform, omitted gates
 and commands in a separate acceptance log. No cloud calls, package changes,
 new operator pack, prior pack access, publication to GitHub or merge.
+
+### Public review control before a small correction
+
+The first comparison improved candidate recall without increasing complete
+support. A separate paper-crate control reproduces an avoidable rejection
+when the reader treats an indefinite article as a required caption word.
+Require the same decision with a definite, indefinite or omitted article.
+Preserve material and location constraints and all frozen greenhouse
+expectations. The first and subsequent measurements both belong in the log.
