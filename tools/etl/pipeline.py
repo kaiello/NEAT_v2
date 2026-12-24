@@ -81,6 +81,16 @@ def _fixture(edition: str) -> dict:
     return originals
 
 
+def _completion(store: Objects, run: str, build: str) -> dict | None:
+    """Refuse inconsistent state before planning retries as well as at finalization."""
+    state = store.read("SEAL#" + run)
+    require(state == store.read("REGISTRY#" + build))
+    if state is None:
+        head = store.read("HEAD#" + SCOPE)
+        require((head is None or head["build"] != build) and store.read("PRIOR#" + build) is None)
+    return state
+
+
 def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, write: bool) -> Ref:
     require(core.matches(core.SLUG, run) and edition in ("r1", "r2") and type(e5) is bool)
     require(type(expected) is int and 0 <= expected < 2**63-1)
@@ -98,7 +108,7 @@ def _pin(store: Objects, run: str, edition: str, expected: int, e5: bool, *, wri
     # A run gets its own immutable manifest version, hence its own reader build.
     manifest = _object(store, f"manifests/{SCOPE}/{edition}.json", raw, write,
                        version=core.identify("etl-manifest", meta, doc))
-    core._header(doc, manifest, SCOPE)
+    _completion(store, run, core._header(doc, manifest, SCOPE))
     return _object(store, f"etl/{run}/plan.json", canonical(dict(meta, pages=pages, manifest=manifest)), write)
 
 
@@ -345,8 +355,7 @@ def _build(store: Objects, run: str, submitted: list[Ref] | None, *, replay: boo
     info = _open(store, pin)
     doc = core._manifest(store, SCOPE, info["manifest"])
     build = core._header(doc, info["manifest"], SCOPE)
-    completion = store.read("SEAL#" + run)
-    require(completion == store.read("REGISTRY#" + build))
+    completion = _completion(store, run, build)
     write = submitted is not None and completion is None
     parts, refs, counts, passages = _collect(store, pin, doc, info["e5"] is not None, replay)
     require(submitted is None or canonical(refs) == canonical(submitted))

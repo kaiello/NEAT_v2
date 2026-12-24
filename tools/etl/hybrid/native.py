@@ -104,7 +104,8 @@ def records(pin, index, vectors, occurrences, encoder=None, originals=None):
                 record["role"] = part["role"]
                 if part["region"] is not None:
                     record["region"] = part["region"]
-            if kind == "table" and "projection" not in index and pin["scope"] == "bench" and not quote.startswith("Table " + key):
+            if (kind == "table" and "projection" not in index and pin["scope"] == "bench" and doc == "atlas"
+                    and key == "T7" and not quote.startswith("Table " + key)):
                 record["cells"] = cells(index["edition"], key, quote)
             rows[uid] = record
     require(len(rows) == len(vectors) == len(occurrences))

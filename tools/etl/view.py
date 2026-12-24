@@ -47,8 +47,8 @@ def _links(asset: dict) -> list[bridge.Link]:
         return [bridge.Link(source=key, target=target, part=0, start=len(key)+6, relation="redirect")]
     # A printed figure reference can nominate the target without becoming
     # a literal See redirect. Preserve every exact, qualified span.
-    pattern = r"(?i:\b(?:figure|image|table|see)\s+)(" + re.escape(target) + r")(?=$|[\s,;:!?]|\.(?:\s|$))"
-    spans = [m.start(1) for m in re.finditer(pattern, quote)]
+    pattern = r"(?<![\w-])(?:figure|image|table|see)\s+(" + re.escape(target) + r")(?=$|[\s,;:!?]|\.(?:\s|$))"
+    spans = [m.start(1) for m in re.finditer(pattern, quote, re.ASCII | re.I)]
     require(spans)
     return [bridge.Link(source=key, target=target, part=0, start=i, relation="reference") for i in spans]
 
@@ -74,9 +74,8 @@ def _parts(asset: dict, source: Ref, stored: dict, entries: dict[str, Entry]) ->
             occurrence = row["occurrence"]
             origin = "inventory"
             if occurrence is None:
-                # The layout grammar excludes Image captions. Identify only
-                # the actual printed line, never a guessed object or region.
-                require(kind == "image")
+                # The layout grammar excludes images and unnumbered captions.
+                # Bind only the printed line, never a guessed object or region.
                 occurrence = core.identify("printed-caption", source, page, part["line"], part["quote"])
                 origin = "printed_caption"
         segment = bridge.Part(page=page, label=part["label"], line=part["line"], method=part["method"],

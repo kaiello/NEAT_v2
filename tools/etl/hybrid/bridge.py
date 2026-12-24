@@ -112,7 +112,7 @@ def _assets(doc: dict, build: str, document: str, typed: bool, seen: set[str]) -
     return assets, occurrences
 
 
-def _edges(assets: dict, links: list[dict]) -> list[dict]:
+def _edges(assets: dict, links: list[dict], *, bundle: bool = False) -> list[dict]:
     edges, spans, redirects = [], [], {}
     for link in links:
         core.shape(link, "source target relation part start")
@@ -123,7 +123,10 @@ def _edges(assets: dict, links: list[dict]) -> list[dict]:
         require(type(i) is int and 0 <= i < len(parts) and type(start) is int and start >= 0)
         q, eid = parts[i]["quote"], parts[i]["id"]
         end = start + len(target)
-        require(q[start:end] == target and not re.search(r"[\w-]$|\w\.$", q[:start])
+        printed = q[start:end]
+        variant = (bundle and role == "reference" and printed.isascii() and target.isascii()
+                   and printed.lower() == target.lower())
+        require((printed == target or variant) and not re.search(r"[\w-]$|\w\.$", q[:start])
                 and not re.match(r"[\w(-]|\.\w", q[end:]))
         spans.append((eid, start, end))
         require(role in ("redirect", "see_also", "reference"))
@@ -180,7 +183,7 @@ def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool]) ->
         assets.update(group)
         occurrences.update(parts)
     require(len({normalize("NFC", key).casefold() for key in assets}) == len(assets))
-    edges = _edges(assets, doc["links"])
+    edges = _edges(assets, doc["links"], bundle=doc["schema"] == "qualified/v2")
     require(verify(doc) is True and core.canonical(doc) == raw)
     index = dict(scope=scope, edition=edition, build=build, sources=sources, assets=list(assets.values()))
     index["projection"] = core.identify("qualified-route", index, edges)
