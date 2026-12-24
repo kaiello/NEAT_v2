@@ -97,3 +97,25 @@ a reproducible build and rollback rehearsal, the [console review](aws-console-ch
 and explicit owner approval of the exact artifact and target environment.
 A future design could promote immutable versions with separate human
 approval, health checks and rollback. This workflow has no deployment job.
+
+## R68 local replay
+
+Contract and first controls at `e91453acac7b303138e2974cfde965862c4d84a5`
+preceded the tool. The initial import failed as expected. Extra controls
+then exposed gaps in receipt identity, path roles, dependencies and
+pending work. The following figures use a fresh worktree at
+`afcb62413686bca24874e4335b359c3a3d4b2906`, tree
+`a3179d1cb686e29b89966462edadda6df9db38d4`, before adding this receipt
+to the manifest.
+
+On Linux, CPython 3.12.14 and Git 2.56.1, all four [local commands](#local-checks)
+exited zero. The index had 17 cards and 19 results. The engineering suite
+passed 23/23 normally and 23/23 with optimization. The unchanged offline
+subset passed 22/22. No skips. Both modes reproduced the board byte for
+byte with `--write`. In a disposable checkout a stale board blocked both
+`--check` and `--ready`. A missing heading and duplicate TOML declaration
+each failed validation. All eight negative invocations exited 1.
+
+The YAML command list matched the guide. Hosted CI, independent review
+and owner disposition remain pending. No product, graph, model, packaging,
+blind evaluation or deployment gate was rerun.

@@ -16,7 +16,7 @@ Human review only. No actions or approvals.
 
 | Stage | Card | Requirements | Needs | Results |
 | --- | --- | --- | --- | --- |
-| review | [PR11 · Engineering index](../WORKFLOW.md) | [R68](../docs/engineering.md) | C8A, V7 | [Review11 (pending)](../WORKFLOW.md) |
+| review | [PR11 · Engineering index](../WORKFLOW.md) | [R68](../docs/engineering.md) | C8A, V7 | [Local11 (pass)](../docs/engineering.md#r68-local-replay), [Review11 (pending)](../WORKFLOW.md) |
 | proposed | [PR12 · Cloud-first workflow proposal](../docs/build-plan.md#roadmap) | [R68](../docs/engineering.md) | Engineering, PR11 | — |
 | deferred | [C9 · Packaging and handoff](../docs/build-plan.md#roadmap) | [R01-R12](../docs/spec.md) | C8A | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
@@ -36,7 +36,7 @@ Human review only. No actions or approvals.
 
 ## Release gates
 
-- [Engineering](../WORKFLOW.md) · **pending** · Review11
+- [Engineering](../WORKFLOW.md) · **pending** · Local11, Review11
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve

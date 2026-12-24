@@ -100,6 +100,7 @@ LinuxDiscovery = {test="Discovery", release="Linux", status="error", commit="df7
 AssetChecks = {test="Assets", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#linux-replay"}
 NativeChecks = {test="Paper", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#independent-engineering-review-and-final-native-replay"}
 RegistryChecks = {test="Portable", release="V7", status="pass", commit="df796f481806f66feda3a38fbc1d7b9393b92fed", path="docs/card8a-paper.md#linux-replay"}
+Local11 = {test="Index", release="Engineering", status="pass", commit="afcb62413686bca24874e4335b359c3a3d4b2906", path="docs/engineering.md#r68-local-replay"}
 Review11 = {test="Index", release="Engineering", status="pending", path="WORKFLOW.md"}
 
 [release]
