@@ -109,3 +109,34 @@ class Search(unittest.TestCase):
         for invalid in ("", " ", "word " * 515):
             with self.assertRaises(ValueError):
                 embeddings.query_vector(invalid)
+
+    def test_missing_or_bad_passage(self):
+        from .test_import import fixture, project
+        index, occurrences, _ = project(fixture())
+        pin = dict(scope="test", edition="r1", ticket="0"*64, build=index["build"])
+        vectors = {eid: [1.] + [0.]*383 for eid in occurrences}
+        rows, pages = native.records(pin, index, vectors, occurrences)
+        self.assertEqual((len(rows), len(pages)), (4, 1))
+        self.assertEqual(len({r["occurrence"] for r in rows.values() if "occurrence" in r}), 2)
+        for v in ([], [0.] * 384, [float("nan")] + [0.]*383):
+            vectors[next(iter(vectors))] = v
+            with self.assertRaises(ValueError):
+                native.records(pin, index, vectors, occurrences)
+        with self.assertRaises((KeyError, ValueError)):
+            native.records(pin, index, {}, occurrences)
+
+    def test_wrong_revision_rejected_before_ranking(self):
+        from unittest.mock import patch, MagicMock
+        from neat import core
+        from .test_import import fixture, project
+
+        index, occurrences, _ = project(fixture())
+        head = dict(scope=index["scope"], edition=index["edition"], build=index["build"], generation=1,
+                    access=dict(read=["reader"], source=["reader"]))
+        head["ticket"] = core.identify("ticket", head)
+        vectors = {eid: [1.] + [0.]*383 for eid in occurrences}
+        engine = native.Native(MagicMock(), lambda who: head, head, index, vectors, occurrences)
+        profile = dict(embeddings.profile(), revision="another")
+        with patch.object(embeddings, "profile", return_value=profile), self.assertRaises(ValueError):
+            engine.compare("reader", "A1", edition="r1", generation=1)
+        engine.driver.session.assert_not_called()

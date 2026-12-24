@@ -56,3 +56,23 @@ class Import(unittest.TestCase):
             bridge.project(raw, sha256(raw).hexdigest(), lambda m: False)
         with self.assertRaises(ValueError):
             bridge.project(raw, "0"*64, lambda m: True)
+
+    def test_single_suggestion_does_not_redirect(self):
+        doc = fixture()
+        doc["links"] = doc["links"][:1]
+        doc["assets"][0]["parts"][0]["quote"] = "switch: See Also A1."
+        raw = core.canonical(doc)
+        index, _, edges = bridge.project(raw, sha256(raw).hexdigest(), lambda m: m == doc)
+        self.assertEqual(bridge.route(index, edges, "switch"), ("direct", ["switch"]))
+        edges[0]["target"] = "A2"
+        with self.assertRaises(ValueError):
+            bridge.route(index, edges, "switch")
+
+    def test_denied_before_manifest_or_vector_work(self):
+        from . import qualified
+
+        def deny(who):
+            raise ValueError("denied")
+
+        with self.assertRaises(ValueError):
+            qualified.load(None, deny, "reader", "0"*64, lambda: self.fail("manifest"), lambda m: False)
