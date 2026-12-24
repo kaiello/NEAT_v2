@@ -127,3 +127,17 @@ python -B tools/evaluate6d.py
 ```
 
 All 40 targeted checks passed on the cloud Linux graph adapter. Native Windows/Podman replay at 95b3d2c subsequently passed 40/40 in each mode, all three public evaluators and 294/294 full public discovery with zero skips. See the [native completion receipt](https://github.com/kaiello/NEAT_v2/blob/research/card8-governed-aliases/docs/card8-acceptance.md#native-windows-completion). The independent final gate remains unpassed and is not part of this development checkpoint.
+
+## Card 8A asset inventory and portable registry
+
+Follow the [Card 8A acceptance and native replay procedure](https://github.com/kaiello/NEAT_v2/blob/research/card8a-asset-inventory/docs/card8a-acceptance.md)
+for dependencies, scope, exact source and commands. The 2026-12-24 UTC
+native Windows run at a26443b031885e9f8c16ca8513045c2c5901e3bb passed
+42/42 native targeted checks and 40/40 prior Card 7-8 checks in each of
+normal and optimized Python, plus synthetic, reader and portable CLI
+checks in each mode. Full public discovery 294/294, zero skips. The eight
+POSIX OCR tests and bounded official NASA-original rehearsal were
+measured separately on Linux; no Windows OCR or NASA reprocessing claim.
+Use only the stated fixtures and official public originals in an approved
+local environment; preserve exact page locators and never regenerate pins.
+The independent acceptance requirement remains open.

@@ -121,3 +121,28 @@ Separate semantic expansion research (exact Card 6d base, head `4c1050819cc762a4
 ## Native Windows completion
 
 2026-12-24 UTC, tested commit 95b3d2cee2608d71d43b9bac779a4ef2b1d68f6a: 40/40 targeted tests in normal and optimized modes, museum 16/16, governed aliases 16/16 and public loom 36/36 in both lexical and E5 lanes, zero extra links. All three evaluators checked authorization and revocation. Full public discovery: 294/294 with zero skips. The earlier Linux and first Windows failures remain historical findings. See the [Card 8 native completion receipt](https://github.com/kaiello/NEAT_v2/blob/research/card8-governed-aliases/docs/card8-acceptance.md#native-windows-completion). Synthetic development only; no independent evaluation, packaging, AWS deployment or Card 9.
+
+## Card 8A asset inventory and portable registry
+
+[Draft PR #10](https://github.com/kaiello/NEAT_v2/pull/10) stacks on #9.
+[Specification and architecture](https://github.com/kaiello/NEAT_v2/blob/research/card8a-asset-inventory/docs/card8a.md),
+[acceptance](https://github.com/kaiello/NEAT_v2/blob/research/card8a-asset-inventory/docs/card8a-acceptance.md),
+[portable package contract](https://github.com/kaiello/NEAT_v2/blob/research/card8a-asset-inventory/docs/card8a-portable.md),
+[catalog](https://github.com/kaiello/NEAT_v2/blob/research/card8a-asset-inventory/docs/card8a-catalog.md)
+and [OCR comparison](https://github.com/kaiello/NEAT_v2/blob/research/card8a-asset-inventory/docs/card8a-ocr.md).
+
+Tested source 10a7cc70766249a69bb436909ab925f9d5fbfa24; tested
+documentation handoff a26443b031885e9f8c16ca8513045c2c5901e3bb.
+Synthetic: 22/22 named assets, 19/19 original pages, 18/18 eligible crops
+and four expected page fallbacks. Public NASA two-edition anchor: 2/2
+graph projection readbacks, 8/8 wrong lookups denied, verified IoU
+.9976/.9977; not exhaustive handbook ingestion. Mixed OCR 2/3 native vs
+3/3 OCRmyPDF phrases, 9/9 page maps. Portable registry simulated two
+immutable versions and rejected promotion preserved the active release;
+OpenMetadata fake transport only. Linux 50/50 focused and 40/40 prior
+checks passed in both modes. Native Windows 42/42 new and 40/40 prior
+targeted tests plus all synthetic/reader/portable CLIs passed in both modes.
+Unchanged full native discovery 294/294, zero skips. Earlier Linux
+digest failures and first public misses remain documented. No independent
+acceptance, public corpus-wide coverage, client data, actual cloud
+deployment or Card 9 work.
