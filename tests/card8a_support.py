@@ -143,3 +143,21 @@ class Support(unittest.TestCase):
         item, = doc["assets"]
         self.assertEqual(item["name"], "F1")
         self.page_only(raw, doc, item)
+
+    def test_single_letter_spanning_the_rectangle_is_still_text(self):
+        # A capital H covers every row and column of the white rectangle.
+        out = BytesIO()
+        pdf = Canvas(out, pagesize=(500, 500), invariant=1)
+        pdf.setFillColor("white")
+        pdf.rect(106, 110, 55, 71, fill=1, stroke=0)
+        pdf.setFillColor("black")
+        pdf.setFont("Helvetica", 100)
+        pdf.drawString(97, 110, "H")
+        pdf.setFont("Helvetica", 12)
+        pdf.drawString(100, 85, "Figure H1: Glyph.")
+        pdf.showPage()
+        pdf.save()
+        raw = out.getvalue()
+        doc = self.round_trip(raw, 1)
+        item, = doc["assets"]
+        self.page_only(raw, doc, item)
