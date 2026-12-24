@@ -10,7 +10,8 @@ import pypdfium2 as pdfium
 
 from neat import extract
 from neat.core import require
-from .geometry import Box, inside, pixels
+from .contract import parse
+from .geometry import Box, inside, pixels, size
 
 
 def _native(page, width, height, rect) -> Box:
@@ -25,6 +26,26 @@ def _native(page, width, height, rect) -> Box:
     box = [min(xs), min(ys), max(xs), max(ys)]
     require(inside(box, page.get_bbox()))
     return box
+
+
+def _columns(words):
+    """Split repeated caption starts only across a clear gap in the OCR line."""
+    starts = [i for i, (word, _) in enumerate(words)
+              if word.casefold() in ("figure", "fig.", "table")]
+    if len(starts) < 2 or starts[0] != 0:
+        return [words]
+    columns, right = [], None
+    for i, end in zip(starts, starts[1:] + [len(words)]):
+        column = words[i:end]
+        if not parse(" ".join(word for word, _ in column)):
+            return None
+        left = min(rect[0] for _, rect in column)
+        height = max(rect[3]-rect[1] for _, rect in column)
+        if right is not None and left - right < 2*height:
+            return None
+        right = max(rect[2] for _, rect in column)
+        columns.append(column)
+    return columns
 
 
 def ocr_lines(page) -> list[dict]:
@@ -54,9 +75,14 @@ def ocr_lines(page) -> list[dict]:
         lines.setdefault(tuple(cells[2:5]), []).append((cells[-1].strip(), rect))
     out = []
     for words in lines.values():
-        a, b, c, d = zip(*(rect for _, rect in words))
-        box = _native(page, *expected, [min(a), min(b), max(c), max(d)])
-        out.append(dict(text=" ".join(word for word, _ in words), box=box))
+        columns = _columns(words)
+        if columns is None:
+            out.append(dict(text=" ".join(word for word, _ in words), box=None))
+            continue
+        for column in columns:
+            a, b, c, d = zip(*(rect for _, rect in column))
+            box = _native(page, *expected, [min(a), min(b), max(c), max(d)])
+            out.append(dict(text=" ".join(word for word, _ in column), box=box))
     require(len(out) <= 2048 and sum(len(x["text"]) for x in out) <= 64000)
     return out
 
@@ -113,19 +139,62 @@ def _bands(image):
                     yield [l, top, r, bottom]
 
 
+def _carrier(shapes, kind, w, h):
+    indices = [i for i, s in enumerate(shapes)
+               if s["kind"] == kind and s["pixels"]
+               and s["pixels"][2]-s["pixels"][0] >= w*.40
+               and s["pixels"][3]-s["pixels"][1] >= h*.20]
+    return indices[0] if len(indices) == 1 else None
+
+
+def competing(page, png: bytes, shapes: list[dict], options: list[int]) -> bool:
+    """A common background cannot turn substantial separate bodies into one plate."""
+    def area(box):
+        return (box[2]-box[0]) * (box[3]-box[1])
+
+    if any(shapes[i]["kind"] != "vector" for i in options):
+        return False
+    # Check only the direct neighbor or the one possible visible-band carrier.
+    index = options[0] if len(options) == 1 else _carrier(shapes, "vector", *size(page))
+    if index is None:
+        return len(options) > 1
+    group = shapes[index]
+    if len(options) > 1:
+        # Only small neighbors can still qualify under subordinate().
+        if any(area(shapes[i]["pixels"]) > .25*area(group["pixels"]) for i in options):
+            return True
+    parts = [b for b in group["components"] if b != group["box"]
+             and min(b[2]-b[0], b[3]-b[1]) >= 24]
+    if len(parts) < 2:
+        return False
+    largest = max(map(area, parts))
+    bodies = [b for b in parts if area(b) > .25*largest]
+    # Opposing edges suffice to find a separated pair in linear time.
+    for axis in (0, 1):
+        first = min(bodies, key=lambda b: b[axis+2])
+        last = max(bodies, key=lambda b: b[axis])
+        if last[axis] - first[axis+2] <= 1:
+            continue
+        with Image.open(BytesIO(png)) as image, image.convert("L") as grey:
+            for box in (first, last):
+                with grey.crop(pixels(page, box)) as body:
+                    if body.getextrema()[0] >= 248:
+                        break
+            else:
+                return True
+    return False
+
+
 def visible_band(page, png: bytes, shapes: list[dict], scan: bool) -> dict | None:
     """Propose an ink extent only when it has a unique, dominant carrier."""
     if page.get_rotation():
         return None
     with Image.open(BytesIO(png)) as image:
         w, h = image.size
-        carriers = [(i, s["pixels"]) for i, s in enumerate(shapes)
-                    if s["kind"] == ("raster" if scan else "vector") and s["pixels"]
-                    and s["pixels"][2]-s["pixels"][0] >= w*.40
-                    and s["pixels"][3]-s["pixels"][1] >= h*.20]
-        if len(carriers) != 1:
+        index = _carrier(shapes, "raster" if scan else "vector", w, h)
+        if index is None:
             return None
-        index, (x, y, right, bottom) = carriers[0]
+        x, y, right, bottom = shapes[index]["pixels"]
         bands = [rect for rect in _bands(image)
                  if min(rect[2], right)-max(rect[0], x) >= .8*(rect[2]-rect[0])
                  and min(rect[3], bottom)-max(rect[1], y) >= .65*(rect[3]-rect[1])]

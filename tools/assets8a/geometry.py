@@ -43,13 +43,33 @@ def point(page, x: float, y: float) -> tuple[int, int]:
     return left.value, top.value
 
 
-def pixels(page, box: Box) -> tuple[int, int, int, int]:
-    require(inside(box, page.get_bbox()))
+def observation_pixels(page, box: Box) -> tuple[int, int, int, int] | None:
+    if not inside(box, page.get_bbox()):
+        return None
     points = [point(page, x, y) for x in (box[0], box[2]) for y in (box[1], box[3])]
     xs, ys = zip(*points)
     rect = [min(xs), min(ys), max(xs), max(ys)]
+    if rect[0] == rect[2] or rect[1] == rect[3]:
+        return None
     require(inside(rect, [0, 0, *size(page)]))
     return tuple(rect)
+
+
+def pixels(page, box: Box) -> tuple[int, int, int, int]:
+    rect = observation_pixels(page, box)
+    require(rect is not None)
+    return rect
+
+
+def display_box(page, box: Box) -> Box:
+    """Docling's page has displayed dimensions and a local bottom-left origin."""
+    l, b, r, t = page.get_bbox()
+    require(inside(box, [l, b, r, t]))
+    rotation = page.get_rotation()
+    corners = [{0: (x-l, y-b), 90: (y-b, r-x), 180: (r-x, t-y), 270: (t-y, x-l)}[rotation]
+               for x, y in (box[:2], box[2:])]
+    xs, ys = zip(*corners)
+    return [min(xs), min(ys), max(xs), max(ys)]
 
 
 def geometry(page) -> dict:

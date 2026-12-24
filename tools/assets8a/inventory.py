@@ -14,23 +14,12 @@ import pypdfium2 as pdfium
 
 from neat import core
 from neat.core import require
-from .geometry import Box, envelope, geometry, inside, pixels, render
-from .layout import footer, ocr_lines, subordinate, visible_band
+from .contract import PROFILE, SCHEMA, fold, identity, parse, predecessor
+from .geometry import Box, display_box, envelope, geometry, inside, observation_pixels, render
+from .layout import competing, footer, ocr_lines, subordinate, visible_band
 
 
-PROFILE = "docling47-pdfium430-en240-v3"
-SCHEMA = "assets8a/v1"
-CAPTION = re.compile(r"^(Figure|Fig\.|Table)\s+([A-Za-z]*\d+(?:[.\-]\d+)*[A-Za-z]?)"
-                     r"(\s+\(continued\))?(?:\s*[:.\u2013\u2014-]\s*|\s+)(\S.*)$", re.I)
 LABEL = re.compile(r"Page ([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)", re.I)
-
-
-def identity(manifest: dict, item: dict) -> str:
-    pins = {k: manifest[k] for k in ("schema", "scope", "edition", "document", "version",
-                                     "sha256", "profile")}
-    # Docling self references use window-local indices. They are links, not identity.
-    stable = ("page", "label", "kind", "name", "caption", "caption_box", "continued", "geometry", "box")
-    return core.identify("original-asset-v1", pins, {k: item[k] for k in stable})
 
 
 def _union(boxes: list[Box]) -> Box:
@@ -76,26 +65,28 @@ def _objects(page) -> list[dict]:
     # remain in the placement inventory even if unusable as a region.
     groups = []
     for box in vectors:
-        keep = []
-        for other in groups:
+        parts, keep = [box], []
+        for other, components in groups:
             if (max(box[0], other[0]) <= min(box[2], other[2]) + 1 and
                     max(box[1], other[1]) <= min(box[3], other[3]) + 1):
                 box = _union([box, other])
+                parts.extend(components)
             else:
-                keep.append(other)
-        groups = keep + [box]
+                keep.append((other, components))
+        groups = keep + [(box, parts)]
         require(len(groups) <= 512)
-    shapes.extend(dict(kind="vector", box=b) for b in groups)
+    shapes.extend(dict(kind="vector", box=b, components=parts) for b, parts in groups)
     for s in shapes:
-        box = s["box"]
-        s["pixels"] = list(pixels(page, box)) if inside(box, page.get_bbox()) else None
+        rect = observation_pixels(page, s["box"])
+        s["pixels"] = list(rect) if rect else None
     return shapes
 
 
 def _adjacent(page, line: dict, shapes: list[dict]) -> list[int]:
-    if not line["box"] or not inside(line["box"], page.get_bbox()):
+    rect = observation_pixels(page, line["box"]) if line["box"] else None
+    if rect is None:
         return []
-    l, t, r, b = pixels(page, line["box"])
+    l, t, r, b = rect
     candidates, weak = [], []
     for i, shape in enumerate(shapes):
         if not shape["pixels"]:
@@ -110,10 +101,6 @@ def _adjacent(page, line: dict, shapes: list[dict]) -> list[int]:
     return weak if len(weak) > 1 else candidates
 
 
-def _fold(text: str) -> str:
-    return " ".join(text.replace("\u2010", "-").replace("\u2011", "-").split())
-
-
 def _lines(page, parsed) -> tuple[str, list[dict]]:
     texts = [c.text.strip() for c in parsed.textline_cells if c.text.strip()]
     if not texts or all(LABEL.fullmatch(t) for t in texts):
@@ -123,14 +110,17 @@ def _lines(page, parsed) -> tuple[str, list[dict]]:
         require(tp.count_chars() <= 128000)
         literal = {}
         for original in tp.get_text_bounded().splitlines():
-            literal.setdefault(_fold(original), []).append(original.strip())
+            literal.setdefault(fold(original), []).append(original.strip())
         lines = []
         for text in texts:
-            folded = _fold(text)
+            folded = fold(text)
             matches = literal.get(folded, [])
-            if CAPTION.fullmatch(folded) and len(matches) == 1:
+            if parse(text) and len(matches) == 1:
                 text = matches[0]
-            lines.append(dict(text=text, box=_text_box(tp, text)))
+            box = _text_box(tp, text)
+            if box and (box[0] >= box[2] or box[1] >= box[3] or not inside(box, page.get_bbox())):
+                box = None
+            lines.append(dict(text=text, box=box))
         return "native", lines
 
 
@@ -154,20 +144,29 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
     candidates = []
     for line in lines:
         text = line["text"]
-        match = CAPTION.fullmatch(_fold(text))
+        match = parse(text)
         heading = text.isupper() or re.match(r"^\d+(?:\.\d+)+\s+\D", text)
         tag = DocItemLabel.CAPTION if match else DocItemLabel.SECTION_HEADER if heading else DocItemLabel.TEXT
-        prov = _prov(number, line["box"], len(text)) if line["box"] else None
+        prov = _prov(number, display_box(page, line["box"]), len(text)) if line["box"] else None
         ref = layout.add_text(label=tag, text=text, prov=prov)
         line.update(kind=tag.value, ref=ref.self_ref)
         if not match:
             continue
         options = _adjacent(page, line, shapes)
-        kind = "table" if match[1].lower() == "table" else "figure"
-        candidates.append(dict(page=number, label=folio, kind=kind, name=match[2], caption=text,
-                               caption_ref=ref.self_ref, caption_box=line["box"], continued=bool(match[3]),
-                               geometry=geo, options=options))
-    if len(candidates) == 1 and candidates[0]["kind"] == "figure":
+        kind, name, continued = match
+        candidates.append(dict(page=number, label=folio, kind=kind, name=name, caption=text,
+                               caption_ref=ref.self_ref, caption_box=line["box"], continued=continued,
+                               occurrence=len(candidates), geometry=geo, options=options))
+    conflicts = {}
+    for item in candidates:
+        options = tuple(item["options"])
+        check = (item["kind"] == "figure" and item["caption_box"] is not None
+                 and (len(candidates) == 1 or len(options) == 1))
+        if check and options not in conflicts:
+            conflicts[options] = competing(page, png, shapes, item["options"])
+        item["competing"] = check and conflicts[options]
+    if (len(candidates) == 1 and candidates[0]["kind"] == "figure"
+            and candidates[0]["caption_box"] and not candidates[0]["competing"]):
         only, = candidates
         band = visible_band(page, png, shapes, method == "ocr")
         if band:
@@ -181,9 +180,10 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
                 shapes.append(band)
     for item in candidates:
         options = item.pop("options")
-        unique = len(options) == 1
+        conflict = item.pop("competing")
+        unique = len(options) == 1 and not conflict
         item.update(placement=options[0] if unique else None,
-                    reason="unique" if unique else "ambiguous" if options else "unlocated")
+                    reason="unique" if unique else "ambiguous" if options or conflict else "unlocated")
     for item in candidates:
         i = item["placement"]
         if i is not None and sum(c["placement"] == i for c in candidates) != 1:
@@ -193,7 +193,7 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
         item["box"] = shapes[i]["box"] if item["reason"] == "unique" else None
         if item["box"]:
             caption = layout.texts[int(item["caption_ref"].split("/")[-1])]
-            kwargs = dict(prov=_prov(number, item["box"]), caption=caption)
+            kwargs = dict(prov=_prov(number, display_box(page, item["box"])), caption=caption)
             obj = (layout.add_table(data=TableData(), **kwargs) if item["kind"] == "table"
                    else layout.add_picture(**kwargs))
             item["layout_ref"] = obj.self_ref
@@ -201,19 +201,15 @@ def _page(page, parsed, number: int, layout: DoclingDocument) -> tuple[dict, lis
 
 
 def _append(manifest: dict, item: dict) -> None:
-    previous = []
-    if item["continued"]:
-        previous = [a for a in manifest["assets"] if a["name"] == item["name"]
-                    and a["kind"] == item["kind"] and a["page"]+1 == item["page"]
-                    and a["reason"] not in ("missing_predecessor", "duplicate_caption")]
-        if len(previous) != 1:
-            item.update(reason="missing_predecessor")
+    previous = predecessor(manifest["assets"], item)
+    if item["continued"] and item["reason"] == "unique" and not previous:
+        item.update(reason="missing_predecessor")
     item["status"] = "candidate" if item["box"] and item["reason"] == "unique" else "unresolved"
     item["id"] = identity(manifest, item)
     manifest["assets"].append(item)
     manifest["relations"].append(dict(kind="caption", source=item["id"], target=item["caption_ref"]))
-    if len(previous) == 1:
-        manifest["relations"].append(dict(kind="continues", source=item["id"], target=previous[0]["id"]))
+    if previous:
+        manifest["relations"].append(dict(kind="continues", source=item["id"], target=previous["id"]))
 
 
 def inventory(raw: bytes, scope: str, edition: str, document: str, version: str,
@@ -234,6 +230,7 @@ def inventory(raw: bytes, scope: str, edition: str, document: str, version: str,
                 and all(type(p) is int and 1 <= p <= count for p in pages)
                 and pages == sorted(set(pages)))
         manifest["page_count"] = count
+        manifest["plan"] = dict(page_count=count, pages=list(pages))
         parser = DoclingPdfParser().load(BytesIO(raw))
         try:
             require(parser.number_of_pages() == count)
