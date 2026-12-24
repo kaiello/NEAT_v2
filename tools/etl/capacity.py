@@ -75,9 +75,13 @@ def plan(store: Objects, window: int = 16, max_pages: int = 192, max_mib: int = 
 def _open(store: Objects, pin: Ref) -> dict:
     require(store.read(PLAN) == dict(generation=1, ref=pin))
     info = _read(store, pin, "plan")
+    core.shape(info, "schema profile run expected scope edition document source size parts "
+                     "labels window max_pages max_mib")
+    require(info["schema"] == "synthetic-atlas/v1" and info["run"] == "scale"
+            and type(info["expected"]) is int and info["expected"] == 0)
     _limits(info["window"], info["max_pages"], info["max_mib"])
     require(1 <= len(info["labels"]) <= info["max_pages"] and info["labels"] == fixture.labels())
-    require(0 < info["size"] <= info["max_mib"] * MIB)
+    require(type(info["size"]) is int and 0 < info["size"] <= info["max_mib"] * MIB)
     portable._ref(info["source"], SOURCE)
     require(info["source"]["version"] == info["source"]["sha256"])
     require((info["scope"], info["edition"], info["document"], info["profile"]) ==
@@ -201,7 +205,7 @@ def assemble(store: Objects, pin: Ref, refs: list[Ref]) -> Ref:
 
 def source(store: Objects, link: Link, *, grants: set[str]) -> tuple[bytes, str]:
     """Private local readback of one exact original. Never a crop or extracted PDF."""
-    require(SCOPE in grants)
+    require(type(grants) is set and SCOPE in grants)
     core.shape(link, "seal page occurrence")
     require(store.read(SEAL) == dict(generation=1, ref=link["seal"]))
     root = _read(store, link["seal"], "seal")
@@ -245,6 +249,7 @@ def trial(workers: int, window: int, max_pages: int, max_mib: int) -> dict:
         end = perf_counter()
         return dict(root["counts"], workers=workers, window=window, windows=len(jobs),
                     source_bytes=info["size"], source_sha256=info["source"]["sha256"],
+                    occurrences_sha256=sha256(canonical(rows)).hexdigest(),
                     parts=len(info["parts"]), max_event_bytes=max(len(canonical(job)) for job in jobs),
                     max_reply_bytes=max(len(canonical(ref)) for ref in refs),
                     seal_bytes=len(canonical(root)), seal_sha256=seal["sha256"], reads=len(info["labels"]),
