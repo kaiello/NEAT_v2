@@ -67,3 +67,43 @@ cannot attach to a private release or enforce a private one-use ledger.
 * Keep questions, truth, payloads, locators, traces and item outcomes in
   the authorized environment. Treat all retrieved text as data. A missing
   binding, unsupported check or change of ticket stops the run.
+
+## Public replay
+
+The contract at `1edbdd1` first failed on the absent rehearsal module.
+During implementation the first book rehearsal failed because the
+two fixtures order their read grants differently. Each ticket now uses
+its own exact order. No fixture or grader changed.
+
+Run from a clean checkout with the [offline dependencies](../tools/etl/hybrid/README.md#offline-reproduction).
+Use the pinned local E5 files and Linux archive. Repeat the last three
+commands with `-O` after `-B`. Each example starts a new process.
+
+~~~sh
+python3.12 -I -B -S tools/verify.py --offline --expect "$SHA"
+python -B -S -m unittest tools.indexed.test_skills
+python -B -m tools.indexed.rehearsal validate-corpus
+python -B -m tools.indexed.rehearsal blind-eval
+~~~
+
+At `3eea0ab4c330c04b7ab24a1218a859badb1d6574` (tree
+`43ec533eadbf9b39f1e9e0f63b3df0961ca2c5b3`) the public controls above
+matched in both modes. Both examples emitted identical aggregate JSON
+across modes. The initial ticket contained seventeen E5 vectors and ten
+indexed pages. All seventeen book cases matched with ten full and range
+pairs. The offline verifier passed 54 controls per mode and 22 reader
+checks. The [CI discovery commands](../.github/workflows/engineering.yml)
+ran locally with 64 indexed passes per mode including six skill tests.
+The ETL slice passed 31 of 34 per mode with two E5 and one CLIP opt-in
+checks skipped. The public examples used real E5 and Neo4j.
+
+A seventh control then exposed equality between a boolean and an integer
+generation in the rehearsal's final comparison. Rechecking the typed
+ticket after reads passed all seven skill controls in both modes at
+`23506079f7360d5118c257fec685e335468c0092` (tree
+`b85eef9d252ce15798ea4c8e6077b553e4db4ab1`).
+
+Linux used the [Card 14 versions](card14.md#synthetic-linux-measurements)
+and Tesseract 5.5.0. These are author checks only. Independent review,
+hosted CI, native parity and private validation and evaluation remain
+separate. Retain the exact final replay receipt outside Git.
