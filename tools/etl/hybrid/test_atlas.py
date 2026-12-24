@@ -1,10 +1,12 @@
 """R01–R04/R11. Independent synthetic atlas downstream expectations."""
+from hashlib import sha256
 from tempfile import TemporaryDirectory
 import unittest
 
+from neat import core
 from tools.etl import capacity as cap
 from tools.etl.pipeline import Objects
-from . import atlas
+from . import atlas, bridge
 
 
 # Exact synthetic keys, original physical pages, printed labels and kinds.
@@ -42,6 +44,22 @@ class Atlas(unittest.TestCase):
         self.assertEqual([p["line"] for p in assets[-1]["parts"]], [2, 2])
         with self.assertRaises(ValueError):
             atlas._assets("a" * 64, pages, [None, None, "G-1"], {2: "first"})
+
+    def test_normalized_round_trip(self):
+        pages = [dict(method="ocr", lines=["SAMPLE ATLAS"]),
+                 dict(method="native", lines=["Lumet 0001: One.", "Figure F5: Exposure."])]
+        ref = dict(key=cap.SOURCE, version="v1", sha256="b"*64)
+        assets, occurrences = atlas._assets("a"*64, pages, [None, None], {2: "c"*64})
+        doc = atlas._normalized(ref, len(pages), assets, occurrences)
+        raw = core.canonical(doc)
+        digest = sha256(raw).hexdigest()
+        index, anchors, edges = bridge.project(raw, digest, lambda m: m == doc)
+        self.assertEqual(index["sources"][cap.DOCUMENT], ref)
+        self.assertEqual(index["build"], core.identify("qualified/v1", digest))
+        self.assertEqual(list(anchors.values()), [None, None, "c"*64])
+        self.assertEqual(edges, [])
+        self.assertEqual([(p["page"], p["line"], p["quote"]) for a in index["assets"] for p in a["parts"]],
+                         [(1, 1, "SAMPLE ATLAS"), (2, 1, "Lumet 0001: One."), (2, 2, "Figure F5: Exposure.")])
 
     def test_capacity_checkpoint_alone_never_authorizes_a_read(self):
         with TemporaryDirectory() as folder:
