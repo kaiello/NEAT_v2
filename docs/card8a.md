@@ -316,3 +316,24 @@ and the v2 occurrence identity construction.
 
 Exercise both Python modes and the actual inventory and preview CLI.
 Keep the original reader, corpus limits and pending coverage gates.
+
+## R61, R62 and R67 · Visible support before selection
+
+Under `docling47-pdfium430-en240-v6`, keep the original page and
+caption when graphic support is uncertain. Require the original frame
+to show ink across the proposed width and height after discounting
+native text. Allow one outer pixel per side for PDFium stroke bounds.
+For an explicitly split drawing check its carrier and each named
+subordinate placement. Preserve the existing competition, outline,
+perimeter, approval and source checks. This is a veto only. Do not infer
+a new location from the discounted image. Always return original pixels.
+
+Freeze [paired controls](../tests/card8a_support.py) before changing
+behavior. An invisible inset on a common white carrier must leave two
+competing panels or grids page-only. Ordinary lettering over a covered
+shape cannot create a region or predecessor. Check both pages and
+the entire registry with an independent selection plan. Verify pixel
+support again before an approved crop. Keep a detailed positive pair
+and record the separate cost of withholding a real disconnected path.
+Preserve all prior gold, thresholds and results. Re-extract and review
+from the original under v6. Earlier roots and decisions remain historical.
