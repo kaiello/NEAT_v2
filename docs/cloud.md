@@ -221,3 +221,36 @@ separate evidence on the final candidate. Record those external results
 against their exact tested revisions after execution. Candidate receipts
 stay outside their own source tree. Neither PR #12 nor this procedure
 authorizes live data, packaging, a held evaluation or release.
+
+## Cloud A
+
+At `61875dfa088b2f8185942e4779b1b1c7a7bf99e6`, tree
+`c3a36acb83e83c3cde731eb019cb9af4ebb166e8`, one clean verification
+attempt exited 1 after 1037.753 seconds. The 76.693-second bootstrap used
+a new venv, wheel and E5 directories and an existing pinned Docker image.
+The board, 34 controls per mode, 22 offline checks, smoke and both
+149-test groups passed. Each mode passed synthetic, portable and reader
+CLI commands, including five denials and six readbacks per lane.
+All eight raster PDF comparisons failed. Discovery passed 291/294 with
+errors in `test_graph_sample` and `test_selectors` and the Windows skip.
+Independent acceptance review returned **no-go**. The Stage benchmark
+on this head and the earlier timing sample are provisional because
+neither verified the independent Stage byte pin. Preserve those results.
+
+## Review corrections
+
+R69 follow-up on the published draft. Stop before another expensive
+replay. Keep all historical outcomes, inputs, hashes and retrieval
+unchanged. Test each of these corrections independently before integration.
+
+* Fail before checkout imports or network access for missing, shallow,
+  partial, dirty or mismatched source. Require an independently supplied
+  exact SHA for setup and runtime. Return bounded JSON on preflight errors.
+* Bind graph commands to an isolated local engine, disable usage reporting,
+  keep native checks on Podman and check owned cleanup on errors and timeout.
+* Check complete method inventories, including the original 234, and
+  reconcile outcomes with actual executions. Compare expected and observed
+  artifacts, installed distributions and image identity. Retain bounded
+  evidence from synthetic commands and compare Stage bytes to frozen truth.
+* Retain the blocked attempt on its own gate. Require new evidence for
+  corrected PDF parity, A, B, independent review and hosted checks.
