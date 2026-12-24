@@ -1,0 +1,76 @@
+# R67 · Portable inventory packages
+
+This local experiment extends [Card 8A](card8a.md). One package holds one
+bounded page selection from one immutable original. A producer calls
+`export(store, manifest, original, previous=None)`. A consumer calls
+`load(store, invocation, scope=trusted_scope, original=trusted_original)`.
+Each store operation exchanges bytes with an exact object reference containing
+`key`, `version` and lower-case SHA-256. A trusted caller supplies the selected
+invocation and the expected original independently. No request can authorize
+a scope or switch the publication.
+
+## Wire contract
+
+* The invocation has exactly `schema`, `scope`, `package_id` and `root`.
+  `root` is a versioned reference. Canonical UTF-8 JSON is limited to 2 KiB.
+  It contains no file paths, credentials, URLs, PDF bytes or extracted text.
+* The private root contains the package schema `portable8a/v1`, package ID,
+  original reference, document header and ordered shard references. The
+  header preserves the R61 schema, profile, scope, edition, document slug,
+  source version and digest, and physical page count. Limit the root to 64 KiB.
+* Each canonical shard contains schema, package ID, one physical page record,
+  its candidate registry and all relations **originating** on that page.
+  Keep original page numbers, geometry, text, placements, validation status,
+  caption references, candidate IDs and cross-page continuations intact.
+  Support 1–16 distinct pages in increasing order, up to 1024 in the original.
+  Each shard is at most 2 MiB. A validating reader rejects oversized,
+  missing, reordered, substituted or noncanonical objects.
+* The package ID is the domain-separated SHA-256 from `core.identify` over
+  `portable8a/v1`, the original reference and the portable inventory. The
+  inventory retains all R61 fields except the redundant Docling `layout`
+  tree. Local layout references remain opaque locators. A package digest
+  cannot replace a review decision or a full preview-manifest pin.
+* Validate all source and destination bindings and the original bytes
+  before returning any inventory. Reject changed candidates, missing or
+  extra relations, inconsistent page or caption provenance, and unsupported
+  profiles. Validation checks transport and structure. It cannot establish
+  that a publisher's observations match the source pixels. Keep extraction,
+  manual review, grant checks and original access under their existing gates.
+
+## Storage and conditional publication
+
+A future trusted S3 adapter would use a fixed private versioned bucket. The
+following are logical object keys. No bucket or endpoint is accepted from
+the invocation.
+
+```text
+sources/{scope}/{edition}/{document}.pdf
+asset-packages/v1/{scope}/{package_id}/pages/{physical-page-0001}.json
+asset-packages/v1/{scope}/{package_id}/root.json
+```
+
+1. Resolve the source by exact immutable version and verify its digest and
+   PDF envelope within 64 MiB. Retain any lower adapter limit. A remote
+   adapter must enforce byte limits while reading. Do not use latest reads.
+2. Write and read back each page, then write and verify the root last.
+   Return a pointer only after validation. Retry with the saved invocation
+   as `previous` to verify the same package without another write. An
+   uncheckpointed retry may make new object versions under the same logical
+   identity. Incomplete writes remain private and unpublished.
+3. A separate authorized publisher should compare the current release,
+   expected generation, grants and original reference, then conditionally
+   advance one active pointer. A conflict leaves the current head alone.
+   The consumer must recheck active generation and grants after I/O.
+   The byte adapter provides no compare-and-swap, identity or grant service.
+4. An optional access-filtered catalog may receive document-version metadata
+   after publication. No reader, graph, catalog, cloud SDK or layout engine
+   is required to validate the portable data. Nothing is deployed here.
+
+## Local acceptance
+
+Run `OMP_THREAD_LIMIT=1 python -B -m unittest -v tests.card8a_portable`
+and repeat under `-O`. The tests use the native L-1 and L-2 synthetic pages
+and a versioned in-memory store. Check round-trip equality, independent
+digest verification, immutable retries, scope and version isolation, byte
+bounds, candidate identities and cross-page relation integrity. Report only
+aggregate counts from the optional local smoke check.
