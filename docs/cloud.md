@@ -204,7 +204,7 @@ board matched. Controls passed 34/34 per mode and the offline subset
 passed 22/22 without skips. Setup took 74.391 seconds with new wheel
 and model directories and the pinned image already present in Docker.
 A wrong SHA and a stale cache both exited 2. This evidence covers
-preparation only. Repeat full verification on the final head.
+preparation only. See the separate [corrected runtime results](#corrected-engineering-acceptance).
 
 ## Acceptance
 
@@ -398,7 +398,80 @@ true before accepting the regenerated file. Verify its bytes independently.
 python -B -c "from pathlib import Path; import sys; sys.exit(Path('../scan-sheets.rebuilt.bin').read_bytes() != Path('tests/fixtures/scan-sheets.bin').read_bytes())"
 ```
 
-Windows regeneration with this command remains unverified here. Keep
-the native Windows/Podman gate, clean Cloud A and independent fresh-task
-Cloud B [full verification](#clean-rebuild) separate. The earlier
-[failed Cloud run](#cloud-a) remains part of the record.
+The [native Windows check](#windows-parity) subsequently regenerated
+the approved bytes. The earlier [failed Cloud run](#cloud-a) remains
+part of the record.
+
+## Corrected engineering acceptance
+
+All five CorrectedCloud results passed for [PR #12](https://github.com/kaiello/NEAT_v2/pull/12)
+at `bc9bfed2d8097339f08416353cbc598204761380`, tree
+`5c192453de333d04b7f564b60540e2c53abf94b1`, against feature parent
+`a753baa77ce398439220dfde581f9cf37294eeae`. This closes R69 for that
+synthetic runtime. The original Cloud gate stays blocked and the
+[Card 6d independent no-go](research-index.md#card-6d-results) stands.
+The [R70 proposal](build-plan.md#r70-ingest-roadmap) remains on hold.
+
+### Clean Cloud runs
+
+Each Linux task ran `python3 -I -B -S tools/verify.py --expect "$SHA"`
+once on the reviewed SHA. Both used CPython 3.12.14, fresh local files,
+56 matching wheels, 57 installed distributions including pip, real
+Neo4j Community 5.26.12 and the pinned local E5 model. Both verified
+the same image ID. B started with an empty Docker daemon.
+
+| Task | Image present at start | Setup (s) | Total (s) | Stages | Exit |
+| --- | --- | ---: | ---: | ---: | ---: |
+| A | Yes | 72.032 | 959.830 | 18/18 | 0 |
+| B, independent fresh task | No | 60.567 | 772.262 | 18/18 | 0 |
+
+Both passed the board, 54/54 controls and 149/149 targeted methods per
+Python mode, 22/22 offline checks, 8/8 engine checks, 6/6 scan controls
+and 20/20 original PDF hashes. Discovery passed 293/294 in each run.
+Only the Windows DLL check was skipped. The smoke test and all six asset CLI
+invocations passed in each run, including E5 scoring, denied reads,
+rollback and revocation. The [Stage r1 benchmark](../tools/cloud_benchmark.py)
+matched the independent byte pin and verified all 42 Source reads in
+each task. Both confirmed owned container cleanup. B also confirmed
+no remaining graph volumes.
+
+### Windows parity
+
+The separate native report for the same head recorded Python 3.12.7,
+Podman 5.7.1, the cached pinned Neo4j 5.26.12 image and real E5.
+Both the prior 234 and full discovery inventories matched their pins.
+Discovery passed 294/294 in 746.017 seconds with exit 0, no skips and
+no errors. The native targeted set passed 141/141 per mode. The
+[scan and PDF checks](#reproduce-the-scan-checks) passed 7/7 per mode.
+Native regeneration matched 8/8 RGB checks and 20/20 PDFs and reproduced
+the approved 36,329-byte fixture byte for byte.
+
+Engineering passed 32/32, engine checks 8/8 and the offline reader 22/22.
+Both previously failing methods and all six CLI checks passed. Each
+graph sample lane reopened 23 links and withheld all 37 negatives.
+Denials, rollback and revocation passed. The checkout was clean and
+no owned containers remained.
+
+### Independent review and CI
+
+Independent review returned **GO** for the corrected synthetic workflow. One
+nonblocking gap remains in the [counter check](../tools/cloud_suite.py).
+Missing failure or error event counters can be treated as zero. Both
+Cloud receipts contain explicit integer zeros in every counted stage.
+Live graph egress isolation and cleanup after a hard interruption
+remain unverified.
+
+The hosted offline [push job](https://github.com/kaiello/NEAT_v2/actions/runs/51644478292)
+passed on the reviewed head. The [PR job](https://github.com/kaiello/NEAT_v2/actions/runs/51644478658)
+passed on test merge `53eb9f9caf853bc8537a593d8d049eb25e620bea`
+with the same tree. These results cover the tested source. Check later
+documentation commits separately with the [offline command](#acceptance).
+
+| Receipt | SHA-256 |
+| --- | --- |
+| Cloud A | `3ed402a7888e39b6728b2002f959ffc01d9aa2f0cd569305282261fea587970d` |
+| Cloud B | `a4fafd03dcc94c3d7108d21e2629b6e102315c80716bb0fd7dc73b8b16e990a7` |
+| Native Windows | `4f72aa00353deac00468aef0ec98bb96a5e379fb407b84537f272c2410a9de1b` |
+
+Keep receipts outside Git. Engineering acceptance grants no corpus
+access, AWS changes, deployment or production approval.

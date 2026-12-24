@@ -19,27 +19,50 @@ approval for a pilot.
   proof of a requested fact and reviewed names. [8A](card8a.md) adds an
   isolated inventory and original-pixel experiment. See the [v7 receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay).
 * [PR #11 merged](engineering.md#pr-11-merge) on the feature branch.
-  [PR #12](cloud.md) adds synthetic Cloud verification under R69.
+  [PR #12](cloud.md#corrected-engineering-acceptance) passed the R69
+  synthetic engineering checks on `bc9bfed`.
   [R70](#r70-ingest-roadmap) plans the next ingest and acceptance steps.
 
 ## R70 ingest roadmap
 
-**PR #13 proposal.** Prototype synthetic ingest on a separate branch in
-parallel with PR #12. Process bounded [page shards](card8a-portable.md)
-in parallel, then reconcile them against a pinned document and edition.
-Check every planned physical page exactly once in the assembled result.
-Test retries, missing and duplicate pages, changed bytes and cross-edition
-mixing. Add the repository skills `ingest` and `review-ingest` only after
-their command entry points are stable. See the [skills roadmap](cloud-practices.md#skills-roadmap).
+**PR #13 proposal.** The [corrected PR #12 gate](cloud.md#corrected-engineering-acceptance)
+passed. Keep the parallel prototype separate until a maintainer confirms
+the reviewed feature-branch merge. Index work and any licensed staging
+remain private experiments. Full corpus ingest and retrieval acceptance
+are separate future checks.
 
-**Integration dependency.** Wait for [CorrectedCloud](cloud.md#review-corrections)
-to pass and PR #12 to complete independent review and merge into its feature
-parent before integrating PR #13. These checks cover synthetic engineering.
+### Synthetic ingest and index acceptance
 
-**Real corpus.** Before ingesting public or certified licensed originals,
-verify permission for the intended use and environment. Record provenance,
-rights, edition and byte digests. Defer `retrieve` and `evaluate` to the
-real-data natural-language query phase.
+1. Process bounded [page shards](card8a-portable.md) in parallel.
+   Reconcile each physical page exactly once against the pinned document,
+   edition and release. Compare with serial assembly. Test retry and
+   out-of-order completion. Reject missing or duplicate pages, changed
+   bytes and mixed editions before publication.
+2. Build native full-text and vector indexes. Check full-text lookup
+   and E5 text search independently against expected synthetic matches.
+   Keep visual candidates in a separate optional lane. Record index and
+   model versions and which lanes ran. Exact identifiers must still lead
+   to the same evidence with visual search disabled.
+3. Restrict every lane to the authorized scope and active release **before
+   fusion**. Reject stale or cross-scope candidates before ranking. Test
+   rollback, revocation and denial for both search and original access.
+4. Traverse typed graph relationships for definitions, figures and
+   tables. Verify each hop against the original wording, caption, OCR
+   text or table content. Reopen every evidence link at its exact
+   document, edition, physical page, printed label and asset.
+   A visual match can only suggest a candidate.
+   Never interpret a figure. Clarify ambiguity or abstain without support.
+
+Add separate `ingest` and `review-ingest` skills once the commands are
+stable. The first should reproduce the synthetic build. The second should
+independently check coverage, index isolation and cited evidence before
+acceptance. See the [skills roadmap](cloud-practices.md#skills-roadmap).
+
+**Private corpus.** Require separate permission for the real corpus and
+its environment before ingesting public or certified licensed originals.
+Keep provenance, rights, source identities and byte digests in private
+records. Defer `retrieve` and `evaluate` to the real-data natural-language
+query phase.
 
 **Independent acceptance.** With separate owner approval, freeze the
 candidate and test unseen questions against independently prepared

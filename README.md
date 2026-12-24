@@ -35,8 +35,9 @@ Use the independently reviewed 40-character commit as `SHA`. Run
 `python3 -I -B -S tools/verify.py --offline --expect "$SHA"` for CI or
 `python3 -I -B -S tools/verify.py --expect "$SHA"` for a full Linux check.
 The [first Cloud A attempt](docs/cloud.md#cloud-a) failed. The
-[scan decision](docs/cloud.md#synthetic-scan-decision) preserves the
-original input hashes. Separate corrected checks remain required.
+[scan decision](docs/cloud.md#synthetic-scan-decision) preserved the
+original hashes. [Corrected checks](docs/cloud.md#corrected-engineering-acceptance)
+passed on `bc9bfed` for synthetic engineering only.
 
 ## Local quickstart
 
