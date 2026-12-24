@@ -23,9 +23,9 @@ for the first two evidence columns. The last column describes what to verify.
 
 ## Skills roadmap
 
-PR #12 covers `verify`. The separate, parallel PR #13 ETL branch will add
-`ingest` and `review-ingest` once their commands are stable. Defer `retrieve`
-and `evaluate` until the real-data natural-language query phase.
+PR #12 covers [`verify`](../.agents/skills/verify/SKILL.md).
+See the [R70 roadmap](build-plan.md#r70-ingest-roadmap) for the PR #13
+ingest skills and later retrieval and evaluation skills.
 
 ## Maintenance proposal
 

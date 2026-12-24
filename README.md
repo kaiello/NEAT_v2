@@ -19,7 +19,7 @@ original pages. This branch has no client or deployment approval.
 
 | Need | Entry points |
 | --- | --- |
-| Current work | [Roadmap](docs/build-plan.md#roadmap) · [Generated board](docs/board.md) · [Handoff](WORKFLOW.md) |
+| Current work | [Roadmap](docs/build-plan.md#roadmap) · [Planned ingest and skills](docs/build-plan.md#r70-ingest-roadmap) · [Generated board](docs/board.md) · [Handoff](WORKFLOW.md) |
 | Requirements | [Goal](GOAL.md) · [Reader specification](docs/spec.md) · [Asset contract](docs/asset-contract.md) · [Engineering trace](docs/engineering.md) |
 | System design | [Local and proposed architectures](docs/architecture.md) · [Decisions and licenses](docs/decisions.md) · [Console review](docs/aws-console-checklist.md) |
 | Experiments | [Research index](docs/research-index.md) · [Asset inventory](docs/card8a.md) · [Portable registry](docs/card8a-portable.md) |

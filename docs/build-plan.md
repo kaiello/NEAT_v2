@@ -8,9 +8,10 @@ first implementation. Keep fixture truth independent of returned answers.
 
 Use the [generated board](board.md) for current dependencies, gates and
 results. [Engineering traceability](engineering.md) explains its source.
-The plans below and the Card 6d task notes are historical. The original
-“6” planning row described a future pilot. The later Card 6 implemented
-local contextual retrieval. Neither implies approval for a pilot.
+The [original sequence](#original-sequence) and Card 6d task notes are
+historical. The original “6” planning row described a future pilot. The
+later Card 6 implemented local contextual retrieval. Neither implies
+approval for a pilot.
 
 * The [default reader](spec.md) reaches Card 6d. Keep the
   [independent miss](research-index.md#card-6d-results) visible.
@@ -19,7 +20,38 @@ local contextual retrieval. Neither implies approval for a pilot.
   isolated inventory and original-pixel experiment. See the [v7 receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay).
 * [PR #11 merged](engineering.md#pr-11-merge) on the feature branch.
   [PR #12](cloud.md) adds synthetic Cloud verification under R69.
-  Card 9 packaging and independent evaluation require a separate owner decision.
+  [R70](#r70-ingest-roadmap) plans the next ingest and acceptance steps.
+
+## R70 ingest roadmap
+
+**PR #13 proposal.** Prototype synthetic ingest on a separate branch in
+parallel with PR #12. Process bounded [page shards](card8a-portable.md)
+in parallel, then reconcile them against a pinned document and edition.
+Check every planned physical page exactly once in the assembled result.
+Test retries, missing and duplicate pages, changed bytes and cross-edition
+mixing. Add the repository skills `ingest` and `review-ingest` only after
+their command entry points are stable. See the [skills roadmap](cloud-practices.md#skills-roadmap).
+
+**Integration dependency.** Wait for [CorrectedCloud](cloud.md#review-corrections)
+to pass and PR #12 to complete independent review and merge into its feature
+parent before integrating PR #13. These checks cover synthetic engineering.
+
+**Real corpus.** Before ingesting public or certified licensed originals,
+verify permission for the intended use and environment. Record provenance,
+rights, edition and byte digests. Defer `retrieve` and `evaluate` to the
+real-data natural-language query phase.
+
+**Independent acceptance.** With separate owner approval, freeze the
+candidate and test unseen questions against independently prepared
+expected evidence. Require exact document, edition, physical page, printed
+label and asset citations. Reopen authorized originals and check denials,
+ambiguity and abstention. Limit answers to retrieval without figure
+interpretation. The [Card 6d no-go](research-index.md#card-6d-results)
+stands. Keep prior evaluations closed.
+
+**Card 9 remains deferred.** AWS packaging and handoff require a separate
+owner decision. Require [console review](aws-console-checklist.md) and
+explicit owner approval of the exact artifact and target before deployment.
 
 ## Original sequence
 

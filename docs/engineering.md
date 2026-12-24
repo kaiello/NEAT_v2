@@ -160,3 +160,16 @@ compare the SHA and tree of **each receipt** with the exact candidate,
 even if the board shows a checked historical gate. Review the
 [thirteen practices](cloud-practices.md) for the separate production
 approval boundary.
+
+## R70 planned dependencies
+
+[PR #13 and the later acceptance steps](build-plan.md#r70-ingest-roadmap)
+are plans. Keep PR13 proposed until integration is separately reviewed.
+Require PR12 implemented and CorrectedCloud checked, then confirm the
+actual feature-branch merge before integration. The graph cannot verify
+that merge or grant permission to use a corpus.
+
+Corpus, NLQ and C9 are deferred. Each edge records a prerequisite.
+A future independent citation check needs its own truth and evidence.
+No synthetic pass establishes it. Preserve the historical blocked Handoff
+gate and require a separate owner decision for AWS packaging and deployment.
