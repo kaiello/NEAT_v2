@@ -1,4 +1,4 @@
-"""R68–R69. Offline controls for the engineering index, outside product discovery."""
+"""R68–R70. Offline controls for the engineering index, outside product discovery."""
 from copy import deepcopy
 from pathlib import Path
 import subprocess
@@ -82,8 +82,23 @@ class Trace(unittest.TestCase):
         self.reject()
 
     def test_complete_requirement_coverage(self):
-        self.data["requirement"]["R68"]["path"] = "docs/card6c.md"
-        self.reject()
+        for key in ("R68", "R70"):
+            with self.subTest(requirement=key):
+                self.data = deepcopy(self.original)
+                self.data["requirement"][key]["path"] = "docs/card6c.md"
+                self.reject()
+        # The proposed roadmap owns no implementation or measurement.
+        plans = dict(PR13=("proposed", ["PR12"], ["CorrectedCloud"]),
+                     Corpus=("deferred", ["PR13"], []), NLQ=("deferred", ["Corpus"], []),
+                     C9=("deferred", ["C8A", "NLQ"], []))
+        owners = {row["card"] for row in self.original["component"].values()}
+        for key, (status, needs, gates) in plans.items():
+            with self.subTest(card=key):
+                card = self.original["card"][key]
+                self.assertEqual((card["status"], card["needs"], card["gates"]), (status, needs, gates))
+                self.assertIn("R70", card["requirements"])
+                self.assertNotIn(key, owners)
+                self.assertIn("Hold " + key + " (", eng.ready(self.original))
 
     def test_self_and_indirect_cycle(self):
         for parent in ("PR11", "PR12"):
@@ -107,6 +122,22 @@ class Trace(unittest.TestCase):
         eng.validate(self.data)
         self.assertNotIn("Review PR12", eng.ready(self.data))
         self.assertIn("Handoff", eng.ready(self.data))
+
+        # A passing synthetic gate alone never advances a downstream proposal.
+        self.data = deepcopy(self.original)
+        self.corrected_passes()
+        self.data["card"]["PR12"]["status"] = "review"
+        eng.validate(self.data)
+        self.assertIn("Hold PR13 (PR12, proposed)", eng.ready(self.data))
+        self.data["card"]["PR12"]["status"] = "implemented"
+        eng.validate(self.data)
+        self.assertIn("Hold PR13 (proposed)", eng.ready(self.data))
+        self.assertEqual(self.data["release"]["Handoff"]["status"], "blocked")
+        for field in ("gates", "needs"):
+            with self.subTest(missing=field):
+                self.data = deepcopy(self.original)
+                self.data["card"]["PR13"][field] = []
+                self.reject()
 
     def test_rejects_wrong_and_unknown_commits(self):
         for sha in ("HEAD", "0" * 40, "123abc", "../.."):
