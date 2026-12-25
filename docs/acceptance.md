@@ -1622,3 +1622,9 @@ See the [isolated inventory contract and diagram](card8a.md),
 [mixed OCR comparison](card8a-ocr.md), [catalog mapping](card8a-catalog.md)
 and [portable registry](card8a-portable.md). The reader's original-only
 source gate, earlier receipts and release status are unchanged.
+
+## Card 16A · R70 and R71 synthetic capacity
+
+See the [bounded experiment and synthetic evidence log](card16-capacity.md#synthetic-evidence-log).
+The [migration and evaluation prerequisites](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+remain open.
