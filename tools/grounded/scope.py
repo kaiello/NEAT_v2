@@ -55,3 +55,20 @@ def witnesses(question: str, assets: list[dict]) -> list[Pick]:
         if a["id"] not in found or (label[0] != "definition" and not printed._consistent(a, label)):
             return []
     return picks
+
+
+def destination(plan, check, origin) -> Pick | None:
+    """An authorized single hop must end on an independent printed witness."""
+    target = plan.links.get(origin)
+    if not target or target in plan.links:
+        return None
+    mid, asset = plan.assets[target]
+    check(mid)
+    if not printed.terminal(asset):
+        return None
+    # The See line pins this original separately. Its internal key must also
+    # identify exactly one printed heading or opening on that original.
+    proof = witnesses(target.key, plan.members[mid].index["assets"])
+    if len(proof) == 1 and proof[0].key == asset["id"]:
+        return proof[0]
+    return None

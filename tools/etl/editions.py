@@ -8,9 +8,9 @@ from neat.core import canonical, require
 from neat.store import MAX_BYTES, _change
 from tools.assets8a import portable
 from tools.assets8a.portable import Ref
-from . import embeddings, source_blocks, volumes
+from . import embeddings, local_manifest, local_spans, source_blocks, volumes
 from .hybrid import bridge, native, qualified
-from .pipeline import Objects, _object
+from .pipeline import Objects
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,7 @@ class Member:
     ref: Ref
     size: int
     page_proof: dict | None = None
+    bindings: dict[str, dict] | None = None
 
 
 @dataclass(frozen=True)
@@ -43,19 +44,23 @@ class Plan:
     members: dict[str, Member]
     assets: dict[Target, tuple[str, dict]]
     links: dict[Target, Target]
+    discovery: dict[Target, Target] | None = None
 
 
 def parse(raw: bytes, approved: str) -> Plan:
-    require(type(raw) is bytes and 0 < len(raw) <= MAX_BYTES and sha256(raw).hexdigest() == approved)
+    require(type(raw) is bytes and 0 < len(raw) <= local_manifest.LIMIT and sha256(raw).hexdigest() == approved)
     doc = core.decode(raw)
-    core.shape(doc, "schema scope members links")
-    require(doc["schema"] == "editions/v1" and canonical(doc) == raw)
+    spans = type(doc) is dict and doc.get("schema") == local_spans.COLLECTION
+    core.shape(doc, "schema scope members links" + (" discovery" if spans else ""))
+    require((spans or doc["schema"] == "editions/v1" and len(raw) <= MAX_BYTES) and canonical(doc) == raw)
+    asset_limit, part_limit = (local_spans.TOTAL, local_spans.TOTAL) if spans else (2048, 4096)
     require(type(doc["members"]) is list and 1 <= len(doc["members"]) <= 16)
     require(type(doc["links"]) is list and len(doc["links"]) <= 4096)
     members, assets, links = {}, {}, {}
     originals, revisions = set(), set()
     pages = parts = 0
     for item in doc["members"]:
+        require(type(item) is dict and item.get("schema") == "qualified/v3")
         data = canonical(item)
         mid = sha256(data).hexdigest()
         index, occurrences, _ = bridge.project(data, mid, lambda value: value == item, volume=True)
@@ -69,11 +74,27 @@ def parse(raw: bytes, approved: str) -> Plan:
         originals.add(ref["sha256"])
         pages += source["pages"]
         parts += len(occurrences)
-        require(pages <= 2048 and parts <= 4096 and len(assets)+len(index["assets"]) <= 2048)
-        members[mid] = Member(data, index, occurrences, ref, source["size"], source.get("page_proof"))
+        require(pages <= 2048 and parts <= part_limit and len(assets)+len(index["assets"]) <= asset_limit)
+        require(("projection" in source) == spans)
+        bindings = None
+        if spans:
+            bindings = {a["parts"][0]["id"]: b for a, b in
+                        zip(index["assets"], source["projection"]["bindings"], strict=True)}
+        members[mid] = Member(data, index, occurrences, ref, source["size"], source.get("page_proof"), bindings)
         for asset in index["assets"]:
             assets[Target(*identity, asset["key"])] = (mid, asset)
 
+    discovery = None
+    if spans:
+        # Navigation never supplies printed redirects or answer support.
+        require(not doc["links"] and type(doc["discovery"]) is list and len(doc["discovery"]) <= 4096)
+        discovery = {}
+        for edge in doc["discovery"]:
+            core.shape(edge, "source target")
+            a, b = Target.pinned(edge["source"]), Target.pinned(edge["target"])
+            require(a in assets and b in assets and a != b and a not in discovery)
+            discovery[a] = b
+        require(discovery.keys().isdisjoint(discovery.values()))
     for link in doc["links"]:
         core.shape(link, "source target")
         a, b = Target.pinned(link["source"]), Target.pinned(link["target"])
@@ -85,7 +106,7 @@ def parse(raw: bytes, approved: str) -> Plan:
         require(asset["parts"][0]["quote"] == witness)
         links[a] = b
     require(links.keys().isdisjoint(links.values()))
-    return Plan(doc["scope"], members, assets, links)
+    return Plan(doc["scope"], members, assets, links, discovery)
 
 
 def preflight(plan: Plan) -> int:
@@ -121,7 +142,7 @@ def stage(store: Objects, raw: bytes, approved: str, receipts: dict[str, Ref], *
     require(receipts.keys() == plan.members.keys())
     slot = "EDITION-SEAL#" + approved
     locked = store.read(slot) is not None
-    manifest = _object(store, f"editions/{approved}.json", raw, not locked)
+    manifest = local_manifest.put(store, f"editions/{approved}.json", raw, not locked)
     seals = {k: _member(store, k, m, receipts[k], locked) for k, m in plan.members.items()}
     root = dict(manifest=manifest, receipts=receipts, seals=seals)
     return volumes._commit(store, slot, root, not locked)
@@ -131,7 +152,7 @@ def root(store: Objects, approved: str, seal: Ref, raw: bytes) -> dict:
     volumes._saved(store, "EDITION-SEAL#" + approved, seal)
     record = portable._json(store, seal, portable.ROOT_LIMIT)
     core.shape(record, "manifest receipts seals")
-    require(record["manifest"] == _object(store, f"editions/{approved}.json", raw, False))
+    require(record["manifest"] == local_manifest.put(store, f"editions/{approved}.json", raw, False))
     return record
 
 
@@ -177,7 +198,11 @@ def _validate(scope: str, head: dict) -> None:
 
 
 def _sealed(store: Objects, scope: str, approved: str, seal: Ref) -> tuple[bytes, Plan]:
-    raw = store.get(Ref(key=f"editions/{approved}.json", version=approved, sha256=approved))
+    volumes._saved(store, "EDITION-SEAL#" + approved, seal)
+    ref = portable._json(store, seal, portable.ROOT_LIMIT)["manifest"]
+    portable._ref(ref, f"editions/{approved}.json")
+    require(ref["version"] == approved)
+    raw = local_manifest.get(store, ref)
     plan = parse(raw, approved)
     require(plan.scope == scope)
     record = root(store, approved, seal, raw)
@@ -244,7 +269,8 @@ def _load(store: Objects, graph, raw: bytes, plan: Plan, head: dict, old: dict |
     for k, engine in engines.items():
         m = plan.members[k]
         pages = {p["page"] for a in m.index["assets"] for p in a["parts"]}
-        require(engine.verify() == dict(assets=len(m.index["assets"]), pages=len(pages),
+        page_count = len(m.index.get("page_inventory", pages))
+        require(engine.verify() == dict(assets=len(m.index["assets"]), pages=page_count,
                                         passages=len(m.occurrences), visuals=0, online=["fulltext", "vector"]))
         engine.read_only, engine.current = True, partial(live.current, k)
     require(store.read(slot) == old)

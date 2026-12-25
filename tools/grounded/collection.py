@@ -8,6 +8,7 @@ from neat.core import require
 from tools.etl import collection_search as base, edition_reader, editions
 from tools.indexed.selection import Pick
 from . import policy, printed, reader, scope
+from .scope import destination as _destination
 
 
 def enable(client: edition_reader.Reader, *, counts: Counter | None = None) -> edition_reader.Reader:
@@ -70,20 +71,6 @@ def _local(api, who: str, text: str, expected: dict[str, Pick]) -> bool:
             and all(r["asset_id"] == pick.key and r["role"] == "support" for r in rows))
 
 
-def _destination(plan, check, origin):
-    target = plan.links.get(origin)
-    if not target:
-        return None
-    mid, asset = plan.assets[target]
-    check(mid)
-    # The See line pins this original separately. Its internal key must also
-    # identify exactly one printed heading or opening on that original.
-    proof = scope.witnesses(target.key, plan.members[mid].index["assets"])
-    if len(proof) == 1 and proof[0].key == asset["id"]:
-        return proof[0]
-    return None
-
-
 def _standalone(plan: editions.Plan, check, targets: list[editions.Target]) -> bool:
     # A printed pointer is not a self-contained answer. Never reveal
     # its destination as a side effect of a direct lookup.
@@ -91,7 +78,11 @@ def _standalone(plan: editions.Plan, check, targets: list[editions.Target]) -> b
         if t in plan.links:
             check(plan.assets[plan.links[t]][0])
             return False
-        if any(re.match(r"^[^:]+: see ", p["quote"], re.I) for p in plan.assets[t][1]["parts"]):
+        mid, asset = plan.assets[t]
+        bindings = plan.members[mid].bindings
+        if bindings is not None and any(bindings[p["id"]]["kind"] != "native" for p in asset["parts"]):
+            return False
+        if not printed.terminal(asset):
             return False
     return True
 

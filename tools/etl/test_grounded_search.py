@@ -121,3 +121,57 @@ class GroundedSearch(TestCase):
             changed = replace(member, index=dict(member.index, assets=assets))
             view = replace(plan, members={**plan.members, mid: changed})
             self.assertIsNone(collection._destination(view, check, origin))
+
+    def test_direct_and_linked_endpoints_use_the_same_printed_heading(self):
+        from dataclasses import replace
+        _, check, _, plan = self.api._begin()
+        origin, = plan.links
+        target = plan.links[origin]
+        mid, asset = plan.assets[target]
+        member = plan.members[mid]
+
+        def view(line):
+            entry = dict(asset, parts=[dict(asset["parts"][0], quote=line)])
+            changed = replace(member, index=dict(member.index, assets=[entry]))
+            return replace(plan, members={**plan.members, mid: changed},
+                           assets={**plan.assets, target: (mid, entry)})
+
+        for separator in (": ", ". ", " – ", " — "):
+            with self.subTest(separator=separator):
+                prefix = target.key + separator
+                for body in ("See A9 in guide r3 printing-3.", "  sEe  B3.", "See also C2."):
+                    current = view(prefix + body)
+                    self.assertFalse(collection._standalone(current, check, [target]))
+                    self.assertIsNone(collection._destination(current, check, origin))
+                current = view(prefix + "Seed packets.")
+                self.assertTrue(collection._standalone(current, check, [target]))
+                self.assertEqual(collection._destination(current, check, origin).key, asset["id"])
+        for line in ("Fig. F3: See B2.", "See Q4."):
+            self.assertFalse(collection._standalone(view(line), check, [target]))
+
+    def test_explicit_local_navigation_keeps_the_granted_origin_only(self):
+        answer = self.case.reader.ask("Show G3 and show G2")
+        self.assertEqual(answer["status"], "sources")
+        self.assertEqual([(r["key"], r["role"]) for r in answer["evidence"]],
+                         [("G3", "support"), ("G2", "navigation")])
+        self.assertEqual(self.case.reader.ask("What is G2?"), dict(status="abstained"))
+        self.case.actor = "partial"
+        self.assertEqual(self.case.reader.ask("Show G3 and show G2"), dict(status="withheld"))
+
+    def test_abbreviated_caption_cannot_mask_another_pointer(self):
+        from dataclasses import replace
+        _, check, _, plan = self.api._begin()
+        origin, = plan.links
+        target = plan.links[origin]
+        mid, asset = plan.assets[target]
+        member = plan.members[mid]
+        for prefix in ("Fig. L1. ", "Fig. L1 — ", "Figure L1 ", "Figure L1:"):
+            for title, accepted in (("See Q4 in guide r3 printing-3.", False), ("Seed samples.", True)):
+                with self.subTest(prefix=prefix, title=title):
+                    part = dict(asset["parts"][0], quote=prefix + title, role="caption")
+                    entry = dict(asset, kind="figure", parts=[part])
+                    changed = replace(member, index=dict(member.index, assets=[entry]))
+                    view = replace(plan, members={**plan.members, mid: changed},
+                                   assets={**plan.assets, target: (mid, entry)})
+                    self.assertEqual(collection._standalone(view, check, [target]), accepted)
+                    self.assertEqual(collection._destination(view, check, origin) is not None, accepted)

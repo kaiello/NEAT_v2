@@ -185,3 +185,174 @@ external inference, cloud operations or hosted CI were attempted here.
 The existing [pilot gates](card16-search.md#pilot-gates) remain open.
 Full catalog checks and member-local readback have no measured
 large-collection latency or cost guarantee.
+
+## Pointer and projection correction contract
+
+R07, R08, R13, R15, R17 and R71. Independent review of `db962110`
+blocked adoption. An unlinked period-delimited See entry yielded standalone
+support without destination access. Following an approved link could also
+claim an unresolved See entry as its terminal witness.
+
+* Use the printed heading grammar for colon, period and spaced en or em
+  dash openings. Reject a See instruction as standalone support or as the
+  end of a traversal, including mixed case and alternate spacing. Keep
+  ordinary terms such as "Seed" distinct.
+* Only follow one approved, exact directed link on an explicit request
+  with both grants. Require a unique, non-pointer printed destination.
+  Withhold or abstain without citations for any incomplete route. Never
+  follow an inferred second edge. Keep authorized structured navigation.
+* Integrate the reviewed span projection without changing its tests,
+  policy, evidence IDs or discovery-only overlay. Navigation-only bindings
+  cannot become grounded support. Preserve explicit original-page access.
+* Reproduce both review failures on the unchanged reader. Exercise fresh
+  valid and denied lookups, exact ordered source identities and full and
+  range readback with synthetic originals and live local indexes in both
+  modes. Preserve earlier results and independent acceptance gates.
+
+The same synthetic requests exposed both failures in the older local
+collection binding. Apply the same terminal and grant rules there.
+Preserve its explicit multi-item navigation grammar. A named, approved
+pointer requested for navigation may retain its own page with the role
+`navigation` only after the destination passes the same checks. A
+definition request still abstains. No changes to the default indexed
+reader, structured Search, Source, link approval grammar or payload limits.
+
+A supplemental check covers captions whose printed abbreviation contains
+a period. In this bounded profile, hold a caption or continuation with
+a standalone See token. A caption may omit its title delimiter and the
+period in an abbreviation cannot establish a terminal title. Preserve
+ordinary caption words such as "Seed".
+
+## Pointer and projection results
+
+Base `db9621107281a8408c4e07805784b8e7e3009b1e`. The [two-book live
+fixture](../tools/grounded/pointer_check.py) uses new synthetic originals
+and independent per-row and byte expectations. Both Python modes on
+the unchanged runtime at `2d8c7dd` returned P8 to a user without the
+catalog source grant. Both also returned K2 and Z3 as support despite
+the unresolved reference at Z3. The grounded and older local bindings
+both failed. The earlier local binding also presented a linked pointer
+alone to a reader lacking access to the destination.
+
+The integration at `8952aee` applied the exact source and test delta
+from `9ede2824` through `c87c2f74`. Both additions to the acceptance
+log were retained. The [projected live check](../tools/grounded/span_check.py)
+on `f58e87d` reproduced support for a final sentence split from a
+33-line run. The grounded route now checks the projected binding before
+nomination. The ordinary reader retains its binding check. Three
+supplemental caption controls failed on `22bfb5d` and passed after the
+caption guard. A standalone See token in a caption may conservatively
+withhold a legitimate title.
+
+Use the Linux setup and grounded, indexed and focused commands under
+[Reproduction](#reproduction). Also use the [isolated writer and PDF
+setup](card16-linear.md#focused-verification). Repeat with `-O` after `-B`.
+
+~~~sh
+python -B -m tools.grounded.pointer_check
+python -B -m tools.grounded.span_check
+python -B -m tools.grounded.collection_check
+python -B -m tools.etl.collection_smoke
+python -B -c 'from tools.etl import embeddings; embeddings.initialize(); import unittest; unittest.main(module=None)' tools.etl.test_local_manifest
+~~~
+
+The corrected runtime is `21a5ca209214c3a8ad33cc090fe8e669dcacf890`,
+tree `836d71d751b8102719c5b1138b5091270e725fc7`. Each mode passed
+41 grounded, 76 indexed, 52 collection and access, 47 projection and
+5 manifest controls.
+
+Each route passed 13/13 live pointer requests per mode. Six abstained
+and four withheld without evidence. Two direct results and one approved
+follow verified four ordered original and range pairs per route. Both
+the denied full and range reads returned no bytes. The three-original
+exercise retained all 25 expected outcomes, nine readback pairs,
+five denied reads and one grant rotation.
+
+At `81bd0e4`, before the final caption-only guard, both modes also
+passed the projected sentence check with one abstention, one explicit
+navigation result, one intact support and two readback pairs. The older
+collection passed 18/18, including restart, grant rotation, rollback,
+11 readback pairs and four denied opens. Both live projection
+commands reproduced the prior split and linearized outputs byte for
+byte in each mode. The caption guard changes no code in those fixtures.
+
+Keep the [fresh projection and visual review requirements](card16-linear.md#focused-verification).
+Structured Search and discovery remain navigation interfaces. Neither
+creates a factual claim from a printed pointer. Independent review,
+native parity, actual corpus and separate evaluation gates remain open.
+
+## Wrapped reference contract
+
+R07, R08, R13, R17 and R71. Independent review of `528c7241` reproduced
+the original controls but found that parentheses could turn a printed
+See instruction into standalone or terminal support. No unauthorized
+original bytes were reported.
+
+* Retain the exact printed heading and original text. For the veto only,
+  compare the first complete word after opening punctuation, whitespace,
+  brackets and quotation marks. Use Unicode compatibility normalization
+  and caseless comparison. Reject a leading See or missing word. Preserve
+  genuine words such as Seed and ordinary later uses of see in prose.
+  An unparsed opening cannot authorize an implicit reference.
+* Both local collection routes must use the same decision for direct
+  requests and the end of a link. Keep approved explicit origins,
+  caption checks, independent endpoint grants and navigation-only
+  fragments intact. Never infer or traverse an additional edge.
+* Exercise punctuation mutations, case and Unicode forms, two new
+  synthetic originals, both partial grants and a real approved follow
+  in normal and optimized Python. Check exact full and partial original
+  reads and reject unsupported results without partial evidence.
+
+Preserve a veto on either the printed token or the compatibility form.
+A symbol next to a word can expand into letters and erase a boundary
+when normalized. Check both forms on definitions and captions.
+
+## Wrapped reference results
+
+The [live check](../tools/grounded/wrapped_check.py) at `e1f1a26` ran
+the unchanged `528c7241` lookup code on two new synthetic originals.
+Each route in each mode returned seven incorrect results. Both D2 and J5
+were supported alone, even when the reader lacked the other original.
+The approved D5 link also returned J5 as support for an unresolved
+second step. Quoted and bracketed variants failed. The denied Source
+opens still withheld all bytes.
+
+Runtime `9ac05ce17d9320aeb686ee93c80d965417653f80`, tree
+`78e1a86ee66a0d6e69811eb9ccfd157c81d8dca5`. Only the shared printed
+terminal check changed. It examines complete alphanumeric words on
+the original and NFKC forms with case folding. Modifier apostrophes
+and punctuation act as word boundaries. The printed heading, source
+identity, approved links and quote remain unchanged. Keep captions,
+continuations and unparsed definitions conservative if See occurs
+anywhere. This can withhold a legitimate ambiguous passage.
+
+Use the [Linux setup](#reproduction) with Python 3.12.14 and its
+Unicode 15.0.0 database. Repeat with `-O` after `-B`.
+
+~~~sh
+python -B -S -m unittest discover -s tools/grounded -t .
+python -B -S -m unittest discover -s tools/indexed -t .
+python -B -c 'from tools.etl import embeddings; embeddings.initialize(); import unittest; unittest.main(module=None)' tools.etl.test_grounded_search tools.etl.test_collection_search tools.etl.test_edition_lifecycle tools.etl.test_editions tools.etl.test_source_blocks tools.etl.test_local_spans.Spans
+python -B -m tools.grounded.wrapped_check
+python -B -m tools.grounded.pointer_check
+python -B -m tools.grounded.span_check
+~~~
+
+Both modes passed 46 grounded, 76 indexed and 64 collection, access
+and projection controls. The [mutation checks](../tools/grounded/test_terminal.py)
+include all 842 punctuation characters, colon and period headings,
+nested quotes, mixed case and compatibility forms. Folding alone missed
+seven supplemental symbol cases before the original-word veto was kept.
+
+On live Neo4j and local E5, each binding passed all 16 new requests per
+mode. Ten abstained, three withheld and three returned exact evidence.
+The two Seed definitions and the approved D6 follow produced four
+ordered full and range pairs. Four denied reads returned no bytes.
+
+The prior 13-request pointer exercise passed per binding, with four
+readback pairs and two denied opens. The split fragment remained
+navigation-only, its question abstained, and the intact passage still
+returned support. Both original and range pairs passed. The earlier
+pointer and fragment result lines matched byte for byte in each mode.
+Independent review, native parity and separate table integration remain
+open. This synthetic evidence grants no release approval.

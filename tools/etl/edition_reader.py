@@ -1,5 +1,5 @@
 """R07/R08/R15/R17. Exact local lookup and authenticated streaming. No network endpoint."""
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from itertools import islice
 from typing import Callable, Iterator
 
@@ -14,6 +14,13 @@ class Reply:
     status: int
     headers: dict[str, str]
     body: Iterator[bytes]
+
+
+def _authorize_address(plan: Plan, target: Target, check) -> None:
+    for mid, m in plan.members.items():
+        if (m.index["edition"] == target.edition and target.document in m.index["sources"]
+                and m.ref["version"] == target.version):
+            check(mid)
 
 
 def _select(plan: Plan, request: dict, check) -> tuple[str, list[Target]]:
@@ -32,10 +39,7 @@ def _select(plan: Plan, request: dict, check) -> tuple[str, list[Target]]:
             target, = matches
         else:
             target = Target.pinned(row)
-            for mid, m in plan.members.items():
-                if (m.index["edition"] == target.edition and target.document in m.index["sources"]
-                        and m.ref["version"] == target.version):
-                    check(mid)
+            _authorize_address(plan, target, check)
             if target not in plan.assets:
                 return "abstained", []
         check(plan.assets[target][0])
@@ -98,7 +102,31 @@ class Reader:
         """Search across the current authorized member editions, using private locators."""
         from . import collection_search
         try:
-            return collection_search.ask(self, question)
+            result = collection_search.ask(self, question)
+            # Navigation is explicit only. No NLQ may upgrade it to support.
+            if any(r.get("binding", {}).get("kind", "native") != "native"
+                   for r in result.get("evidence", [])):
+                return dict(status="abstained")
+            return result
+        except Exception:
+            return dict(status="withheld")
+
+    def discover(self, pin: dict) -> dict:
+        """One exact authorized overlay step. Never participates in ranking or follow."""
+        try:
+            _, check, _, plan = self._begin()
+            source = Target.pinned(pin)
+            _authorize_address(plan, source, check)
+            target = (plan.discovery or {}).get(source)
+            if target is None:
+                return dict(status="abstained")
+            owners = [plan.assets[t][0] for t in (source, target)]
+            check(owners[1])
+            result = self.search(dict(targets=[asdict(source), asdict(target)], follow=False))
+            require(result["status"] == "verified" and len(result["evidence"]) == 2)
+            for mid in owners:
+                check(mid)
+            return dict(status="discovery", evidence=[dict(p, role="discovery") for p in result["evidence"]])
         except Exception:
             return dict(status="withheld")
 
@@ -120,6 +148,11 @@ class Reader:
                     evidence.append(dict(p, key=target.key, edition=target.edition, version=target.version,
                                          asset_id=asset["id"], kind=asset["kind"], occurrence=m.occurrences[p["id"]],
                                          sha256=m.ref["sha256"], locator=_locator(self.live, who, m, p)))
+                    if m.bindings is not None:
+                        binding = m.bindings[p["id"]]
+                        evidence[-1]["binding"] = binding
+                        if binding["kind"] != "native":
+                            evidence[-1]["role"] = "navigation"
             for mid in seen:
                 check(mid)
             return dict(status="verified", evidence=evidence)

@@ -1,12 +1,14 @@
 """R71. Final identity veto over a complete, authorized, source-verified member."""
 from collections import defaultdict
 import re
+from unicodedata import category, normalize
 
 from neat import intent, nlp
 from tools.assets8a import contract
 
 ARTICLE = re.compile(r"^(?:the|a|an) ")
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
+_WORD = re.compile(r"[^\W_]+")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
 ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
@@ -45,6 +47,35 @@ def _caption(line: str) -> tuple[str, str, bool] | None:
     if match and (match[1] == "image" or match[2].isalpha()):
         return match[1], match[2], bool(match[3])
     return None
+
+
+def _reference(text: str, *, anywhere: bool = False) -> bool:
+    """Classify whole words on a disposable copy. Never normalize a source ID or quote."""
+    # Folding a symbol into letters can erase a printed word boundary.
+    views = (text,) if text.isascii() else (text, normalize("NFKC", text))
+    for view in views:
+        if not view.isascii():
+            # Modifier letters include apostrophe-like delimiters.
+            view = "".join(" " if category(c) == "Lm" else c for c in view)
+        words = _WORD.findall(view.casefold())
+        if "see" in (words if anywhere else words[:1]):
+            return True
+    return False
+
+
+def terminal(asset: dict) -> bool:
+    """A See instruction can identify a route, never its final witness."""
+    for part in asset["parts"]:
+        line = part["quote"]
+        heading = HEADING.fullmatch(line)
+        body = heading[2] if heading else line
+        # Captions and unparsed definitions have no reliable title boundary.
+        uncertain = (part.get("role") in ("caption", "continuation")
+                     or not heading and asset["kind"] == "definition")
+        if (not any(ch.isalnum() for ch in body) or _reference(line, anywhere=uncertain)
+                or _reference(body) or _reference(line.partition(":")[2])):
+            return False
+    return True
 
 
 def identity(asset: dict) -> tuple[str, str] | None:
