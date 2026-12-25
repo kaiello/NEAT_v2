@@ -1660,3 +1660,8 @@ checks competing printed witnesses, explicitly authorized references and
 original readback. See the [development findings](card16-grounded-collection.md#development-findings)
 and [reproduction commands](card16-grounded-collection.md#reproduction).
 Default readers and release gates remain unchanged.
+
+The [pointer and projection follow-up](card16-grounded-collection.md#pointer-and-projection-results)
+records both review failures, the projection role check and the shared
+endpoint guard in the two local collection routes. Separate approval
+remains necessary for any actual release.
