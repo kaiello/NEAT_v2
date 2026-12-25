@@ -13,7 +13,8 @@ from .contract import Review
 from .reader import Matrix
 
 _UNPINNED = object()
-_CELL = re.compile(r"\b(?:xy|rows?|cols?|columns?|cells?|intersection|values?|entry|entries)\b|\|", re.I)
+_CELL = re.compile(r"\b(?:xy|rows?|cols?|columns?|cells?|intersection)\b|\|", re.I)
+_DETAIL = re.compile(r"\b(?:values?|entry|entries|sum|total|average|calculate)\b", re.I)
 _LINK = re.compile(r"xy1\.([a-f0-9]{64})([a-f0-9]{64})[a-f0-9]{64}")
 
 
@@ -29,6 +30,8 @@ def _owners(client, session, pin, table):
     """A repeated printed ID competes before either axes or slots are inspected."""
     who, check, record, plan = session
     eligible = [mid for mid, m in plan.members.items() if pin is None or base._address(m) == pin]
+    if not eligible:
+        return None
     # As for unpinned structured Search, a denied member cannot break a tie.
     for mid in eligible:
         check(mid)
@@ -82,12 +85,15 @@ class Collection:
             # Keep punctuation and suffixes intact until the reviewed axes can compete.
             parsed = question.parse(text)
             if parsed is None:
-                if source is not _UNPINNED or _CELL.search(text):
+                detail = re.search(r"\btables?\b", text, re.I) and _DETAIL.search(text)
+                if source is not _UNPINNED or _CELL.search(text) or detail:
                     return dict(status="abstained")
                 return self.client.ask(text)
             session = self.client._begin()
-            who, check, _, plan = session
+            who, _, _, plan = session
             owners = _owners(self.client, session, _address(source), parsed["table"])
+            if owners is None:
+                return dict(status="abstained")
             if not owners:
                 return dict(status="abstained", disposition="absent")
             if len(owners) > 1:

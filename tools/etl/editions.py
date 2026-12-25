@@ -228,6 +228,7 @@ def _load(store: Objects, graph, raw: bytes, plan: Plan, head: dict, old: dict |
 
                 review = table_reviews[k]
                 _, edges = compile_review(review, ticket, index)
+                review.check(ticket["ticket"])
                 matrix_graph.stage(engine, operator, review.digest, edges)
         else:
             engine.read_only = True
