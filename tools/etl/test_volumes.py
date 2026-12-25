@@ -139,6 +139,36 @@ class Staging(unittest.TestCase):
         with patch.dict(parts["A1"][1], occurrence="0"*64), self.assertRaises(ValueError):
             self.stage()
 
+    def test_large_original_is_stage_only(self):
+        from io import BytesIO
+        from random import Random
+        from PIL import Image
+        from reportlab.lib.utils import ImageReader
+        from reportlab.pdfgen.canvas import Canvas
+        from neat.store import MAX_BYTES
+
+        buf = BytesIO()
+        canvas = Canvas(buf, pagesize=(360, 410), invariant=1, pageCompression=1)
+        canvas.drawString(12, 376, "Note 1.")
+        pixels = Random(42).randbytes(3*1024**2)
+        with Image.frombytes("RGB", (1024, 1024), pixels) as image:
+            canvas.drawImage(ImageReader(image), 10, 25, 340, 340)
+        canvas.showPage()
+        canvas.save()
+        pdf = buf.getvalue()
+        self.assertGreater(len(pdf), MAX_BYTES)
+        ref = dict(self.doc["source"], sha256=sha256(pdf).hexdigest())
+        transcript = core.canonical([1, None, "native", ["Note 1."]]) + b"\n"
+        self.doc.update(source=ref, pages=1, size=len(pdf), transcript=sha256(transcript).hexdigest())
+        self.doc["assets"][0]["parts"][0].update(page=1, label=None, line=1, quote="Note 1.")
+        self.original = lambda wanted: (ref, pdf)
+        seal = self.stage()
+        self.assertEqual(self.stage(replay=True), seal)
+        with patch.object(volume_probe.qualified, "load") as load, self.assertRaises(ValueError):
+            volume_probe.run(None, self.store, *self.data(), seal, self.original, [("note", "notes", 1, "Note 1.")])
+        load.assert_not_called()
+        self.assertIsNone(self.store.read("VOLUME-PROBE#rig"))
+
     def test_identity_and_approval(self):
         raw, digest = self.data()
         with self.assertRaises(ValueError):
