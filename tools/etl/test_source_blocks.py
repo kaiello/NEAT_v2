@@ -1,12 +1,15 @@
 """R01/R07/R08/R70. Synthetic binary originals, no parser or graph."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from hashlib import sha256
 from io import BytesIO
 import sqlite3
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 
+from neat import core
 from . import source_blocks as source
 from .pipeline import Objects
 
@@ -24,6 +27,77 @@ class SourceBlocks(unittest.TestCase):
 
     def read(self, receipt, start=0, stop=1, guard=lambda: None):
         return source.blocks(self.store, self.ref, self.size, receipt, start, stop, guard)
+
+    def test_version_binding_survives_reopen_and_release_change(self):
+        receipt = self.freeze()
+        store = Objects.existing(self.store.path.parent)
+        changed = b"x" + self.data[1:]
+        self.assertTrue(store.cas("EDITIONS#rig", 0, dict(generation=1, approval="other")))
+        for data in (changed, changed + b"more"):
+            ref = dict(self.ref, sha256=sha256(data).hexdigest())
+            with self.subTest(size=len(data)), self.assertRaises(ValueError):
+                source.freeze(store, ref, len(data), (dict(ref), BytesIO(data)))
+        for ref in (dict(self.ref, version="rev-4"), dict(self.ref, key="sources/rig/r1/other.pdf")):
+            ref["sha256"] = sha256(changed).hexdigest()
+            newer = source.freeze(store, ref, self.size, (dict(ref), BytesIO(changed)))
+            self.assertEqual(source.load(store, ref, self.size, newer), (ref, changed))
+        self.assertEqual(source.load(store, self.ref, self.size, receipt), (self.ref, self.data))
+        self.assertEqual(self.freeze(), receipt)
+
+    def test_competing_digests_share_one_commit(self):
+        ready = Barrier(2)
+
+        def freeze(data):
+            store = Objects.existing(self.store.path.parent)
+            ref = dict(self.ref, sha256=sha256(data).hexdigest())
+            commit = store.checkpoint
+
+            def together(slot, receipt):
+                ready.wait(timeout=10)
+                commit(slot, receipt)
+
+            with patch.object(store, "checkpoint", together):
+                try:
+                    return source.freeze(store, ref, len(data), (dict(ref), BytesIO(data)))
+                except ValueError:
+                    return None
+
+        first, second = self.data, b"x" + self.data[1:]
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(freeze, (first, second)))
+        self.assertEqual(results.count(None), 1)
+        store = Objects.existing(self.store.path.parent)
+        for data, receipt in zip((first, second), results, strict=True):
+            ref = dict(self.ref, sha256=sha256(data).hexdigest())
+            if receipt is None:
+                with self.assertRaises(ValueError):
+                    source.freeze(store, ref, self.size, (dict(ref), BytesIO(data)))
+            else:
+                self.assertEqual(source.load(store, ref, self.size, receipt), (ref, data))
+
+    def test_legacy_digest_marker_blocks_reads_and_rebinding(self):
+        receipt = self.freeze()
+        # Reproduce the old completed store with its digest-dependent state key.
+        old = "FROZEN#source-blocks/" + core.identify("source-blocks/v1", self.ref)
+        with closing(sqlite3.connect(self.store.path)) as db, db:
+            self.assertEqual(db.execute("UPDATE state SET pk=?", (old,)).rowcount, 1)
+        store = Objects.existing(self.store.path.parent)
+        with self.assertRaises(ValueError):
+            source.load(store, self.ref, self.size, receipt)
+        with patch.object(store, "put", side_effect=AssertionError("legacy store modified")):
+            for data in (self.data, b"x" + self.data[1:]):
+                ref = dict(self.ref, sha256=sha256(data).hexdigest())
+                with self.subTest(ref=ref), self.assertRaises(ValueError):
+                    source.freeze(store, ref, self.size, (dict(ref), BytesIO(data)))
+
+    def test_legacy_and_current_markers_cannot_coexist(self):
+        receipt = self.freeze()
+        old = "FROZEN#source-blocks/" + core.identify("source-blocks/v1", self.ref)
+        self.store.checkpoint(old, receipt)
+        with self.assertRaises(ValueError):
+            next(self.read(receipt))
+        with self.assertRaises(ValueError):
+            self.freeze()
 
     def test_short_reads_and_exact_ranges(self):
         self.assertEqual((source.BLOCK, source.LIMIT), (262144, 67108864))
