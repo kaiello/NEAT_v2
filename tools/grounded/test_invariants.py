@@ -65,3 +65,12 @@ class Invariants(TestCase):
         for operation in ("mean", "average"):
             with self.subTest(operation=operation):
                 self.assertFalse(policy.permitted(f"Find the {operation} of 2 and 3"))
+
+    def test_internal_key_colliding_with_other_printed_headings(self):
+        unrelated = asset("baton", "definition", "rod: A stick held in one hand.")
+        printed = [dict(TERMS[0], key="folio-a"), TERMS[1]]
+        for rivals in (printed[:1], printed):
+            with self.subTest(count=len(rivals)):
+                data = [unrelated, *rivals]
+                ranked = [a["key"] for a in data]
+                self.assertEqual(policy.select("What is baton?", data, ranked), nlp.EMPTY)
