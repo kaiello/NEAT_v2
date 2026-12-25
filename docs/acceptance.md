@@ -1697,3 +1697,7 @@ review gates. Catalog and pinned page navigation do not certify an answer.
 The [typed text prefix comparison](card16-grounded-collection.md#typed-text-prefix-results)
 records seven prior misses, an alias collision, exact navigation and
 clarification parity, and the unchanged arithmetic hold.
+
+The [literal ownership check](card16-grounded-collection.md#literal-ownership-results)
+records the cross-member failure, authorized pre-ranking veto and
+original readbacks through grant and membership changes.

@@ -545,3 +545,50 @@ Check member order, same-member and split catalogs, different kinds,
 dotted and native line addresses, exact original full/range bytes, grant
 rotation, stale releases and membership changes in both modes. Keep
 arithmetic, pointer, navigation role and source constraints intact.
+
+## Literal ownership results
+
+R07/R08/R13/R17/R71. The [live comparison](../tools/grounded/ownership_check.py)
+at `1e0aa66` used the unchanged `09214dac` runtime. Both Python modes
+returned a source on all ten cross-member collision probes. Two same-member
+collisions abstained only after ranking. The six review cases included
+all four verbs, a dotted address and a literal owned by a second text
+asset. The additional probes covered native line key syntax, a whole
+command, punctuation and varying spaces.
+
+The [selector controls](../tools/grounded/test_navigation.py) initially
+failed all 720 variants. Combining repeated spaces and a question mark
+then exposed 30 further misses in an interim fix for the two-word verb.
+Runtime `5315cef79c7fb21a0c0930010b6af16a5ae22764`, tree
+`a2c37ce4b28e5b2866a693f2b97f94a38c0146f3`, passed all 840 combinations.
+One shared predicate checks literal owners in the eligible collection
+and each local selector. Folding whitespace can block a collision. It
+cannot establish a positive match. The optional question mark survives
+for this veto only. Ordinary pin, nomination, budget, terminal and
+original checks still apply.
+
+Both modes passed 46 new live Search requests across four generations.
+The 30 abstentions and four withheld requests made no lexical or vector
+calls. Two duplicate-key clarifications returned no links. Ten navigation
+results reopened the exact original in full and by range. Ten denied
+opens returned no bytes. Grant changes, reversed member order and removing
+the competing catalog invalidated earlier tickets. An authorized caller
+could still open the exact pinned member. The unpinned address became
+available when the rival was outside the eligible set.
+
+The earlier 32-request prefix and 31-request navigation exercises retained
+byte-identical output in each mode. The unit suites passed 62 grounded,
+76 indexed and 24 collection tests per mode. Use the same
+[pinned environment](#reproduction) and
+[prior commands](#typed-text-prefix-results) at the corrected revision.
+Add the following live comparison. At `1e0aa66` it stops on the first
+generation's mismatches.
+
+~~~sh
+python -B -m tools.grounded.ownership_check
+python -OB -m tools.grounded.ownership_check
+~~~
+
+These are Linux synthetic results. Independent successor review, native
+parity and actual-corpus acceptance remain open. The arithmetic hold on
+`Q35-2` remains in force.
