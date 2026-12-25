@@ -34,6 +34,7 @@ class Member:
     occurrences: dict[str, str | None]
     ref: Ref
     size: int
+    page_proof: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,7 @@ def parse(raw: bytes, approved: str) -> Plan:
         pages += source["pages"]
         parts += len(occurrences)
         require(pages <= 2048 and parts <= 4096 and len(assets)+len(index["assets"]) <= 2048)
-        members[mid] = Member(data, index, occurrences, ref, source["size"])
+        members[mid] = Member(data, index, occurrences, ref, source["size"], source.get("page_proof"))
         for asset in index["assets"]:
             assets[Target(*identity, asset["key"])] = (mid, asset)
 
@@ -101,16 +102,22 @@ def preflight(plan: Plan) -> int:
     return peak
 
 
+def _admit(plan: Plan, local_pages: bool) -> None:
+    require(type(local_pages) is bool and (local_pages or all(m.page_proof is None for m in plan.members.values())))
+
+
 def _member(store: Objects, mid: str, m: Member, receipt: Ref, replay: bool) -> Ref:
     def original(ref):
         require(ref == m.ref)
         return source_blocks.load(store, ref, m.size, receipt)
 
-    return volumes.stage(store, m.raw, mid, original, replay=replay)
+    return volumes.stage(store, m.raw, mid, original, replay=replay, local_pages=m.page_proof is not None)
 
 
-def stage(store: Objects, raw: bytes, approved: str, receipts: dict[str, Ref]) -> Ref:
+def stage(store: Objects, raw: bytes, approved: str, receipts: dict[str, Ref], *,
+          local_pages: bool = False) -> Ref:
     plan = parse(raw, approved)
+    _admit(plan, local_pages)
     require(receipts.keys() == plan.members.keys())
     slot = "EDITION-SEAL#" + approved
     locked = store.read(slot) is not None
@@ -235,16 +242,18 @@ def _load(store: Objects, graph, raw: bytes, plan: Plan, head: dict, old: dict |
     return live
 
 
-def attach(store: Objects, graph, scope: str, operator: str) -> Release:
+def attach(store: Objects, graph, scope: str, operator: str, *, local_pages: bool = False) -> Release:
     """Reconstruct the active ticket from persisted evidence without preparing or repairing it."""
     head, raw, plan = _active(store, scope, operator)
+    _admit(plan, local_pages)
     return _load(store, graph, raw, plan, head, head, operator, build=False)
 
 
 def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access: dict,
-             *, expected: int, operator: str) -> Release:
+             *, expected: int, operator: str, local_pages: bool = False) -> Release:
     """One private builder. The sole visible change is the final collection CAS."""
     plan = parse(raw, approved)
+    _admit(plan, local_pages)
     slot = "EDITIONS#" + plan.scope
     old = store.read(slot)
     if old is not None:
@@ -268,10 +277,12 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
     return live
 
 
-def rollback(store: Objects, graph, scope: str, approved: str, *, expected: int, operator: str) -> Release:
+def rollback(store: Objects, graph, scope: str, approved: str, *, expected: int, operator: str,
+             local_pages: bool = False) -> Release:
     """Reissue an earlier approval under current grants for exactly the same originals."""
     require(core.matches(core.ID, approved) and type(expected) is int)
     old, _, current = _active(store, scope, operator)
+    _admit(current, local_pages)
     require(expected == old["generation"] and approved != old["build"])
     prior = store.read(f"EDITION-PRIOR#{scope}#{approved}")
     core.shape(prior, "generation ref")
@@ -281,4 +292,5 @@ def rollback(store: Objects, graph, scope: str, approved: str, *, expected: int,
     require(grants.keys() == {canonical(m.ref) for m in target.members.values()})
     access = {k: grants[canonical(m.ref)] for k, m in target.members.items()}
     require(store.read("EDITIONS#" + scope) == old)
-    return activate(store, graph, raw, approved, prior["ref"], access, expected=expected, operator=operator)
+    return activate(store, graph, raw, approved, prior["ref"], access, expected=expected, operator=operator,
+                    local_pages=local_pages)

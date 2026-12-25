@@ -97,6 +97,11 @@ def _job(approved: str, name: str) -> str:
     return core.identify("volume-job/v1", contract.PROFILE, approved, name)
 
 
+def _receipt(job: str, item: dict) -> dict:
+    return dict(job=job, source=item["source"], size=item["size"], pages=item["pages"],
+                page_proof=item["page_proof"], transcript=item["transcript"])
+
+
 def _document(store: Objects, job: str, name: str, item: dict, original: Original, locked: bool) -> Ref:
     slot = "VOLUME#document#" + job
     prior = store.read(slot)
@@ -104,6 +109,13 @@ def _document(store: Objects, job: str, name: str, item: dict, original: Origina
     observed, pdf = original(dict(item["source"]))
     require(observed == item["source"] and type(pdf) is bytes and len(pdf) == item["size"]
             and sha256(pdf).hexdigest() == observed["sha256"])
+    if "page_proof" in item:
+        # Reopen the same immutable original on replay. Only a completed
+        # proof for this exact manifest can replace the full page scan.
+        from . import local_pages
+        if prior is None:
+            local_pages.verify(pdf, item)
+        return _commit(store, slot, _receipt(job, item), prior is None)
     source = _Source(store, item["source"], pdf, job)
     anchors = {(p["page"], p["line"]): (a["key"], a["kind"], p)
                for a in item["assets"] for p in a["parts"]}
@@ -122,11 +134,13 @@ def _document(store: Objects, job: str, name: str, item: dict, original: Origina
     return _commit(store, slot, dict(job=job, windows=windows), prior is None)
 
 
-def stage(store: Objects, raw: bytes, approved: str, original: Original, *, replay: bool = False) -> Ref:
+def stage(store: Objects, raw: bytes, approved: str, original: Original, *,
+          replay: bool = False, local_pages: bool = False) -> Ref:
     """The caller independently pins all reviewed parts, links and page transcripts."""
-    require(type(replay) is bool)
+    require(type(replay) is bool and type(local_pages) is bool)
     bridge.project(raw, approved, lambda doc: canonical(doc) == raw, volume=True)
     manifest = core.decode(raw)
+    require(local_pages or all("page_proof" not in d for d in manifest["documents"].values()))
     slot = "VOLUME#seal#" + approved
     locked = store.read(slot) is not None
     require(not replay or locked)
@@ -156,5 +170,8 @@ def check(store: Objects, approved: str, seal: Ref) -> bytes:
         job = _job(approved, name)
         _saved(store, "VOLUME#document#" + job, receipt)
         doc = portable._json(store, receipt, portable.ROOT_LIMIT)
-        require(doc["job"] == job and len(doc["windows"]) == (docs[name]["pages"]+15)//16)
+        if "page_proof" in docs[name]:
+            require(canonical(doc) == canonical(_receipt(job, docs[name])))
+        else:
+            require(doc["job"] == job and len(doc["windows"]) == (docs[name]["pages"]+15)//16)
     return raw

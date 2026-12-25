@@ -177,7 +177,9 @@ def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool], *,
     assets, occurrences, sources = {}, {}, {}
     pages, seen = 0, set()
     for name, item in documents.items():
-        core.shape(item, "source pages assets" + (" size transcript" if volume else ""))
+        page_only = volume and isinstance(item, dict) and "page_proof" in item
+        core.shape(item, "source pages assets" + (" size transcript" if volume else "")
+                   + (" page_proof" if page_only else ""))
         ref = item["source"]
         validate_ref(ref)
         require(core.matches(core.SLUG, name) and ref["key"] == f"sources/{scope}/{edition}/{name}.pdf"
@@ -192,6 +194,9 @@ def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool], *,
         pages += item["pages"]
         sources[name] = ref
         group, parts = _assets(item, build, name, typed, seen)
+        if page_only:
+            from ..local_pages import profile
+            profile(item)
         require(assets.keys().isdisjoint(group) and len(parts) <= 4096 - len(occurrences))
         assets.update(group)
         occurrences.update(parts)
