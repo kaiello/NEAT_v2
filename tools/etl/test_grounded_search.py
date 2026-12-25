@@ -80,3 +80,21 @@ class GroundedSearch(TestCase):
         with patch.object(last.inventory, "assets", []):
             self.assertEqual(self.api.ask("What is L1?"), dict(status="withheld"))
         self.assertFalse(self.case.calls)
+
+    def test_initial_subject_still_owns_search_after_nested_delivery(self):
+        search = collection.edition_reader.Reader.search
+        def changed(reader, request):
+            answer = search(reader, request)
+            self.case.actor = "atlas"  # Another reader who can also open the first original.
+            return answer
+
+        with patch.object(collection.edition_reader.Reader, "search", changed):
+            self.assertEqual(self.api.ask(self.first), dict(status="withheld"))
+        self.assertEqual(self.case.actor, "atlas")
+
+    def test_a_printed_pointer_is_never_a_standalone_answer(self):
+        self.assertEqual(self.api.ask("Show G2"), dict(status="abstained"))
+        self.case.actor = "partial"
+        self.assertEqual(self.api.ask("What is G2?"), dict(status="withheld"))
+        self.assertEqual(self.api.ask("What does G2 refer to in guide r3 printing-3?"), dict(status="withheld"))
+        self.assertNotIn("r2", self.case.calls)
