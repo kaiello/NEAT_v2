@@ -662,3 +662,24 @@ The arithmetic restriction on `Q35-2` remains. A missing printed figure
 identity still cannot establish a figure match. This synthetic result
 leaves independent successor review, native parity and actual acceptance
 open.
+
+## R07/R08/R13/R17/R71 · Printed literal ownership contract
+
+For an exact text-shaped command, compare every preserved command and
+payload with both catalog keys and independently verified printed
+identities. A heading may have an unrelated internal key. Check complete
+identities with the existing heading and opening-caption parser. Words
+in a passage, definition body, row, title or continuation cannot become
+a heading. Folding case and spaces may veto a lookup. It cannot supply
+evidence.
+
+Apply the same rule before ranking on the eligible collection and the
+local reader, and before falling back to a short printed ID. Missing
+local text is distinct from a competing owner. A veto returns abstention
+without links. Keep duplicate-address clarification, exact pins, current
+grants, native nomination, terminal and verified Source checks intact.
+
+Freeze synthetic direct and collection controls before correction. Vary
+the routing key independently of the original, the member partition and
+order, the printed role and both grants. Compare both Python modes and
+reopen the selected original in full and by range.
