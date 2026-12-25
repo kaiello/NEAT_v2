@@ -197,3 +197,56 @@ remaining qualifiers. A competing literal reading requires clarification
 or the explicit X/Y syntax. Never reinterpret a failed request as a
 different answer. The optional one-based column ordinal follows the row
 ordinal and precedes units. Use `| column 5` or `at column ordinal 5`.
+
+### Reproduced selection failures
+
+The original `fda4708497bebdad636fe1fcf2fd786b40cc0d18` remains a failed
+independent review despite its 47-position result. On the additional
+synthetic original, the unchanged runtime returned 55 for an unqualified
+duplicate row and 12 for English wording that matched both a literal
+column and a shorter column with a unit qualifier. It also returned a
+marked value for duplicate sparse columns and a range for an ambiguous
+header over a shared cell. These returned original links passed full
+and range reopening in both Python modes. The newly frozen fixture is
+in `f3e2f5e1a51027988dff2a1637204ff1fb0eef2e`. The previous application
+reader and parser are unchanged at that revision.
+
+### Corrected selection evidence
+
+The correction retains the reviewed axes while compiling the existing
+signed-off data. Slot and evidence IDs, qualified segment identities,
+grant checks and graph staging are unchanged. A longer English prefix
+can veto a result. It cannot create support. An exact delimited query
+keeps all characters of the supplied label. Use these additional local
+commands with the same dependencies and environment described above.
+
+```sh
+python -B -m tools.tablexy.competition
+python -OB -m tools.tablexy.competition
+```
+
+The second fixed PDF has SHA-256
+`79667bc3f1f7fa821b3a65a8c23b7618df339a0ebe8f7c422652095c1397d1b3`.
+The independent original reread and explicitly pinned test review use
+the same gates as the first fixture. Its review digest is
+`4947d3ec393394c2b8827d1d98e2c17ee02af05f09ff1bbffd57566099f5d4dc`.
+Each application run uses a new local graph. Both modes at runtime
+`851bd87afd26ca100dc81f92c2138253f39c9f46` passed 41 additional
+questions. There were 13 source-free clarifications, nine absent or
+contradictory requests, two blanks, two dashes and 15 exact answer
+and full/range pairs. Ten distinct links were denied after review
+withdrawal. The structural tests added at
+`685eb2996361a0e918e6a8967f52298d1b176fed` also preserve completely
+empty axes and blocked longer headers. All 17 focused tests passed
+in each mode. Explicit ordinal filtering and source evidence remain
+member-local. Independent MatrixAcceptance and collection competition
+remain pending.
+
+The original `tools.tablexy.check` also passed in both modes on the
+corrected runtime. Each run kept 47 declared positions per syntax,
+86 exact support and full/range pairs, two original page navigation
+pairs, four blanks, four dashes, two absent corners, 20 negatives,
+four duplicate clarifications and denial of all 43 distinct cell links
+after grant rotation. The main exercise took 14.016 seconds normally
+and 12.270 seconds optimized on the local Linux worker. No inference
+from missing neighbors or expansion of the old query defaults is needed.

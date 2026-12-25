@@ -100,6 +100,7 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+AxisChecks = {component="TablePort", path="tools/tablexy/competition.py"}
 MatrixChecks = {component="TablePort", path="tools/tablexy/check.py"}
 HandlerChecks14 = {component="IndexedReader", path="tools/indexed/check.py"}
 GrantChecks14 = {component="RegistryRelease", path="tools/etl/hybrid/test_activation.py"}
@@ -140,6 +141,8 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 # The commit pins the observed code. The linked report may be a later document.
 [result]
 MatrixLocal = {test="MatrixChecks", release="MatrixSynthetic", status="pass", commit="738291c5d39af335008cbc0af548eceab0c1355a", path="docs/table-xy.md#synthetic-results"}
+AxisFirst = {test="AxisChecks", release="AxisBaseline", status="missed", commit="f3e2f5e1a51027988dff2a1637204ff1fb0eef2e", path="docs/table-xy.md#reproduced-selection-failures"}
+AxisCorrection = {test="AxisChecks", release="MatrixSynthetic", status="pass", commit="851bd87afd26ca100dc81f92c2138253f39c9f46", path="docs/table-xy.md#corrected-selection-evidence"}
 MatrixIndependent = {test="MatrixChecks", release="MatrixAcceptance", status="pending", path="docs/table-xy.md#acceptance-still-pending"}
 # Keep the first public measurement and the subsequent independent miss together.
 Public14A = {test="HandlerChecks14", release="InitialReader14", status="pass", commit="3b18c1d4614a770d07b790d9bd131e73c858c61e", path="docs/card14a.md#public-results"}
@@ -207,6 +210,7 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+AxisBaseline = {status="blocked", path="docs/table-xy.md#reproduced-selection-failures"}
 MatrixSynthetic = {status="checked", path="docs/table-xy.md#synthetic-results"}
 MatrixAcceptance = {status="pending", path="docs/table-xy.md#acceptance-still-pending"}
 InitialReader14 = {status="blocked", path="docs/card14a.md#r71-independent-review-correction"}

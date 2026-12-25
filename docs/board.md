@@ -56,11 +56,12 @@ Human review only. No actions or approvals.
 | experimental | [C7B · Opt-in witness checks](../docs/card7b.md) | [R55-R57](../docs/card7b.md) | C7A | [Proof (pass)](../docs/card7b-acceptance.md#observations) |
 | experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
 | experimental | [C8A · Original pixels and registry](../docs/card8a.md) | [R61-R66](../docs/card8a.md), [R67](../docs/card8a-portable.md#r67--registry-checks) | C8 | [AssetChecks (pass)](../docs/card8a-paper.md#linux-replay), [LinuxDiscovery (error)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [NativeChecks (pass)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [RegistryChecks (pass)](../docs/card8a-paper.md#linux-replay) |
-| experimental | [MatrixXY · Reviewed table intersections on synthetic originals](../docs/table-xy.md) | [R01-R12](../docs/spec.md), [R42-R45](../docs/spec.md#card-6b-safety-and-navigation), [R71](../docs/card14.md) | C14 | [MatrixIndependent (pending)](../docs/table-xy.md#acceptance-still-pending), [MatrixLocal (pass)](../docs/table-xy.md#synthetic-results) |
+| experimental | [MatrixXY · Reviewed table intersections on synthetic originals](../docs/table-xy.md) | [R01-R12](../docs/spec.md), [R42-R45](../docs/spec.md#card-6b-safety-and-navigation), [R71](../docs/card14.md) | C14 | [AxisCorrection (pass)](../docs/table-xy.md#corrected-selection-evidence), [AxisFirst (missed)](../docs/table-xy.md#reproduced-selection-failures), [MatrixIndependent (pending)](../docs/table-xy.md#acceptance-still-pending), [MatrixLocal (pass)](../docs/table-xy.md#synthetic-results) |
 | experimental | [PR13Lab · Synthetic parallel ingest and native retrieval](../docs/pr13.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, CorrectedCloud | [CorrectedCLI (pass)](../docs/pr13.md#candidate-review), [EditionSwitch (pass)](../docs/pr13.md#integration-checks), [FusionChecks (pass)](../docs/pr13.md#integration-checks), [InitialWindows (error)](../docs/pr13.md#r70-native-compatibility-correction), [NormalizedLoad (pass)](../docs/pr13.md#integration-checks), [OperatorChecks (pass)](../docs/pr13.md#integration-checks), [Order13 (pass)](../docs/pr13.md#transition-replay), [PageControls (pass)](../docs/pr13.md#integration-checks), [Review13 (pass)](../docs/pr13.md#candidate-review), [SkillChecks (pass)](../docs/pr13.md#integration-checks), [WindowControls (pass)](../docs/pr13.md#integration-checks) |
 
 ## Release gates
 
+- [AxisBaseline](../docs/table-xy.md#reproduced-selection-failures) · **blocked** · AxisFirst
 - [Cloud](../docs/cloud.md#cloud-a) · **blocked** · CI12, CloudA, PDF12, Prep12, Review12, Timing12
 - [CorrectedCloud](../docs/cloud.md#corrected-engineering-acceptance) · **checked** · CorrectedA, CorrectedB, CorrectedCI, CorrectedPDF, CorrectedReview
 - [CorrectionReview14](../docs/card14.md#independent-review-boundaries) · **blocked** · NativeMiss14, ReaderMiss14
@@ -74,7 +75,7 @@ Human review only. No actions or approvals.
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
 - [MatrixAcceptance](../docs/table-xy.md#acceptance-still-pending) · **pending** · MatrixIndependent
-- [MatrixSynthetic](../docs/table-xy.md#synthetic-results) · **checked** · MatrixLocal
+- [MatrixSynthetic](../docs/table-xy.md#synthetic-results) · **checked** · AxisCorrection, MatrixLocal
 - [NativeCorrection](../docs/pr13.md#candidate-review) · **checked** · CorrectedCLI
 - [NativeReview14](../docs/card14.md#combined-windows-review) · **checked** · JoinedWindows14
 - [Project](../docs/acceptance.md) · **blocked** · Lumen, OriginalPages, RelayHeld, RouteRecall, Separate6B
