@@ -24,7 +24,7 @@ def _no_inline(*args):
     raise ValueError("use the authorized collection locator")
 
 
-def _lookup(live, who, check, record, plan, mid, question):
+def _bind(live, who, check, record, plan, mid):
     check(mid)
     member, seal = plan.members[mid], record["seals"][mid]
     engine = copy(live.engines[mid])  # Bind checks to this session without touching another reader.
@@ -43,7 +43,12 @@ def _lookup(live, who, check, record, plan, mid, question):
 
     engine.current = current
     adapter = _Member(engine, mid, lambda: volumes.check(live.store, mid, seal), verify, _no_inline, volume=True)
-    api = reader.Reader(adapter, clarification="v1")
+    return reader.Reader(adapter, clarification="v1")
+
+
+def _lookup(live, who, check, record, plan, mid, question):
+    api = _bind(live, who, check, record, plan, mid)
+    expected = api.adapter.engine.head
     result = api.lookup(who, dict(question=question, edition=expected["edition"], generation=expected["generation"]))
     check(mid)
     return result

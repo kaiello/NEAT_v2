@@ -1,0 +1,57 @@
+"""R13/R46/R71. Required witnesses over already authorized collection members."""
+from neat import intent, nlp
+from neat.core import require
+from tools.indexed.selection import Pick
+from . import policy, printed
+
+
+def _direct(assets: list[dict], kind: str, name: str) -> list[Pick]:
+    matches = []
+    for asset in assets:
+        if kind and asset["kind"] != kind:
+            continue
+        label = printed.identity(asset)
+        if not label or label[1] != name:
+            # Never reinterpret a conflicting literal key as the other owner's label.
+            if asset["key"].lower() == name:
+                return []
+            continue
+        parts = tuple(p["id"] for p in asset["parts"] if p.get("role") != "row")
+        matches.append(Pick(asset["id"], parts))
+    return matches
+
+
+def _expected(question: str, assets: list[dict], owners: set[str]) -> list[Pick]:
+    text = policy._unframe(question)
+    subject = intent.NAV_VERB.sub("", text)
+    kind, name = printed._requested(subject)
+    if name:
+        return _direct(assets, kind, name)
+
+    # Only the three pure witness checks use the full asset ID as the owner
+    # field. Never rewrite a member inventory, rank, routing key or path.
+    views = [dict(a, key=a["id"]) for a in assets]
+    proof = (policy._definitions(subject, views, owners) or policy._caption(text, views, owners)
+             or policy._passage(text, views, owners))
+    return proof[1]
+
+
+def witnesses(question: str, assets: list[dict]) -> list[Pick]:
+    """Necessary proofs, never nominations. Require every one on a validated local route."""
+    labels = {a["id"]: printed.identity(a) for a in assets}
+    require(len(labels) == len(assets))
+    picks = _expected(question, assets, set(labels))
+    found = {p.key for p in picks}
+    if not 1 <= len(found) == len(picks) <= nlp.LIMIT:
+        return []
+    if len({labels[aid][0] if labels[aid] else None for aid in found}) > 1:
+        return []
+    selected = {labels[aid] for aid in found}
+    for a in assets:
+        label = labels[a["id"]]
+        if not label or label not in selected:
+            continue
+        # A title or a purpose must not silently choose a particular edition.
+        if a["id"] not in found or (label[0] != "definition" and not printed._consistent(a, label)):
+            return []
+    return picks
