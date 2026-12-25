@@ -183,3 +183,80 @@ Rollback must restore them under current grants and fresh table tickets,
 without reviving any old locator. Reattach read-only before rechecking.
 The separate spans schema remains text and definition only. Its
 navigation fragments must never become matrix cells.
+
+## Combined regression
+
+The exact two-parent merge `5508e9bd3d217e2fb56376bfbeb8352990236f60`
+retained both reviewed implementations. Only the acceptance log needed
+a manual conflict resolution. The [edition loader](../tools/etl/editions.py)
+retained the sealed manifest, complete page inventory and review staging
+under unpublished tickets, including fresh checks on rollback.
+
+The merge alone missed a contract boundary. Two original-backed and
+separately reviewed positions yielded support in both Python modes.
+One cell printed “(See J4)” and the other belonged to a table whose
+continuation instructed the reader to see J4. Both links delivered
+the exact originals in full and by range. The ordinary terminal guard
+did not participate in these X/Y decisions. The frozen reproducer
+`8da53071bbe5536eaae8666db0b4b696a180dc5d` rejects those outcomes.
+
+## Combined results
+
+At `c511e063624022f12f1bf7727c9bf6ce2caeaa09`, the only runtime
+change since the merge is the [table collection guard](../tools/tablexy/collection.py).
+After resolving owners and axes, the reader now checks the entire
+caption sequence and the selected cell, headers, note and span rule
+for printed references using the [shared classifier](../tools/grounded/printed.py).
+It repeats the check before reopening the exact slot. A legitimate
+standalone word “See” can conservatively block support. “Seed” still
+passes. The policy does not infer paraphrases or follow a second hop.
+
+Normal and optimized Linux runs agreed. The mixed four-original check
+withheld both unresolved instructions, retained the unpinned collision
+and allowed an adjacent verified cell. It verified seven cell, six
+ordered reference and two structured page full/range pairs across
+the exercise, plus 13 denied pairs returning no bytes. Review withdrawal
+did not affect an unrelated table or granted reference. Replacing
+the manifest removed the printed hop. Rollback restored it under
+current grants, preserved the cell evidence and rejected retired links
+after read-only attachment. The checks count readbacks, including
+repeated lookups across generations.
+
+The earlier three-book grid output remained byte-identical in
+both modes. All 99 supported coordinates returned the expected
+full and range bytes. All 99 links were denied after review withdrawal
+and again after grant rotation. A separate comparison used the same
+synthetic caller, live graph, approvals and tickets across the pre-fix
+and corrected readers. Both pre-fix links reopened on the old reader.
+Both returned 404 with no bytes on the corrected reader, in full and
+by range.
+
+The merged pointer and wrapped-reference tests matched the earlier
+13 and 16 requests respectively on each local binding. The projected
+fragment remained navigation only, its unsupported question abstained
+and the intact definition reopened. The grounded collection retained
+25 outcomes and nine readback pairs. These four exercises ran on the
+unmodified merge. They do not import the optional X/Y reader.
+The [mixed exercise](../tools/tablexy/combined_check.py) uses that reader
+on top of the grounded binding. The focused suite passed 86 tests per mode.
+
+Use the [reproduction environment](table-collection.md#reproduction) and repeat in both
+modes. Each live command runs a separate disposable local graph with
+the pinned E5 model.
+
+~~~sh
+for mode in -B -OB; do
+  python "$mode" -S tools/engineering.py --check
+  python "$mode" -c 'from tools.etl import embeddings;embeddings.initialize();import unittest;unittest.main(module=None)' tools.tablexy.test_collection tools.tablexy.test_contract tools.tablexy.test_question tools.grounded.test_terminal tools.etl.test_grounded_search tools.etl.test_collection_search tools.etl.test_edition_lifecycle tools.etl.test_editions tools.etl.test_source_blocks tools.etl.test_local_manifest tools.etl.test_local_spans.Spans
+  python "$mode" -m tools.grounded.wrapped_check
+  python "$mode" -m tools.grounded.pointer_check
+  python "$mode" -m tools.grounded.span_check
+  python "$mode" -m tools.grounded.collection_check
+  python "$mode" -m tools.tablexy.combined_check
+  python "$mode" -m tools.tablexy.collection_check
+done
+~~~
+
+The independent combined review, native parity, real-cell review and
+MatrixAcceptance remain pending. No corpus acceptance, NLQ, deployment,
+external CI or new PDF compatibility claim follows from these controls.

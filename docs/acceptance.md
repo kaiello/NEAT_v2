@@ -1676,3 +1676,8 @@ The [collection results](table-collection.md#synthetic-linux-results) cover
 cell identity, original readback and withdrawal in both Python modes.
 See [earlier failures](table-collection.md#development-findings) and
 [reproduction](table-collection.md#reproduction). MatrixAcceptance is pending.
+
+The [combined regression](table-collection.md#combined-regression)
+records two pointer instructions that crossed the typed cell boundary.
+The [combined results](table-collection.md#combined-results) cover
+the correction, mixed original readbacks, authorization and rollback.

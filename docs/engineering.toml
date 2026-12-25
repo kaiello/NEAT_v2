@@ -115,6 +115,7 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+MatrixCombinedCheck = {component="MatrixCollection", path="tools/tablexy/combined_check.py"}
 MatrixCollectionChecks = {component="MatrixCollection", path="tools/tablexy/collection_check.py"}
 AxisChecks = {component="TablePort", path="tools/tablexy/competition.py"}
 MatrixChecks = {component="TablePort", path="tools/tablexy/check.py"}
@@ -164,6 +165,8 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+MatrixCombinedMiss = {test="MatrixCombinedCheck", release="MatrixCombinedAttempt", status="missed", commit="8da53071bbe5536eaae8666db0b4b696a180dc5d", path="docs/table-collection.md#combined-regression"}
+MatrixCombinedLocal = {test="MatrixCombinedCheck", release="MatrixSynthetic", status="pass", commit="c511e063624022f12f1bf7727c9bf6ce2caeaa09", path="docs/table-collection.md#combined-results"}
 MatrixCollectionFirst = {test="MatrixCollectionChecks", release="MatrixCollectionAttempt", status="missed", commit="3317a6117afef251bb9988a77aaba91ac17c6ca9", path="docs/table-collection.md#development-findings"}
 MatrixCollectionLocal = {test="MatrixCollectionChecks", release="MatrixSynthetic", status="pass", commit="f5519906b1b79b37d31fa6cf68eea8348135ec7c", path="docs/table-collection.md#synthetic-linux-results"}
 MatrixLocal = {test="MatrixChecks", release="MatrixSynthetic", status="pass", commit="738291c5d39af335008cbc0af548eceab0c1355a", path="docs/table-xy.md#synthetic-results"}
@@ -248,6 +251,7 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+MatrixCombinedAttempt = {status="blocked", path="docs/table-collection.md#combined-regression"}
 MatrixCollectionAttempt = {status="blocked", path="docs/table-collection.md#development-findings"}
 AxisBaseline = {status="blocked", path="docs/table-xy.md#reproduced-selection-failures"}
 MatrixSynthetic = {status="checked", path="docs/table-xy.md#synthetic-results"}
