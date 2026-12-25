@@ -205,3 +205,57 @@ class LiteralCompetition(TestCase):
             self.assertFalse(scope.witnesses("Open text P3", assets + [d]))
         self.assertEqual(scope.witnesses("Show P3", [a, d]), scope.witnesses("Show P3", [a]))
         self.assertEqual(policy.select("Show text P3", [a, c], ["text P30"]), nlp.EMPTY)
+
+
+class PoliteNavigation(TestCase):
+    def test_whole_command_retains_nomination_and_navigation(self):
+        for key in ("text-Z8", "R5.2", "page-7-line-2-at-16", "notes_7B", "please-K7"):
+            a = item(key, "text", "Walk along the path.")
+            other = item("Z8", "text", "Walk along the lake.", "two")
+            for verb in ("Open", "Show", "Find", "Look up"):
+                for prefix in ("", "text "):
+                    command = f"{verb} {prefix}{key}"
+                    expected = policy.select(command, [a, other], [key])
+                    self.assertTrue(expected[1][0].navigation)
+                    for q in ("Please " + command, "PLEASE,  " + command.upper(), command + " please",
+                              command + ", please?", "Please " + command + " please?"):
+                        with self.subTest(q=q):
+                            self.assertEqual(policy.select(q, [a, other], [key]), expected)
+                            self.assertEqual(scope.witnesses(q, [a, other]), scope.witnesses(command, [a, other]))
+                            self.assertEqual(policy.select(q, [a, other], ["Z8"]), nlp.EMPTY)
+
+    def test_original_and_exposed_literals_compete_globally(self):
+        from itertools import product
+
+        misses = []
+        for key, kind in product(("P3", "text-Z8", "page-1-line-2"), ("text", "definition", "figure")):
+            a = item(key, "text", "A garden gate.")
+            for q, forms in (
+                (f"Please   look up text {key}?", ("Please look up text K", "Look up text K", "text K", "K")),
+                (f"Open text {key} please?", ("Open text K please", "text K please", "K please",
+                                              "Open text K", "text K", "K")),
+                (f"Find {key}, please?", ("Find K, please", "K, please", "Find K", "K")),
+            ):
+                for form, punctuation in product(forms, ("", "?")):
+                    literal = form.replace("K", key) + punctuation
+                    if literal == key:
+                        continue
+                    b = item(literal, kind, "A different item.", "two")
+                    for group in ([a, b], [b, a]):
+                        split = [dict(x, document=x["id"]) for x in group]
+                        if (policy.select(q, group, [key]) != nlp.EMPTY or scope.witnesses(q, group)
+                                or scope.witnesses(q, split)):
+                            misses.append((q, literal, kind))
+        self.assertEqual(len(misses), 0, misses[:4])
+
+    def test_no_new_detail_type_arithmetic_or_pointer_path(self):
+        a = item("text-Z8", "text", "A garden gate.")
+        for q in ("Open please text-Z8", "Please open Z8", "Please show figure text-Z8",
+                  "Open text-Z8 value please", "Please open text-Z8 and Z8", "Open text-Z8 please now"):
+            self.assertEqual(policy.select(q, [a], [a["key"]]), nlp.EMPTY, q)
+            self.assertFalse(scope.witnesses(q, [a]), q)
+        for q in ("Please open text Q35-2", "Show Q35-2 please", "Please open page-1-line-2 plus 7"):
+            self.assertFalse(policy.permitted(q), q)
+        a["parts"][0]["quote"] = "Route (See K2.)"
+        for q in ("Please open text-Z8", "Open text text-Z8 please"):
+            self.assertEqual(policy.select(q, [a], [a["key"]]), nlp.EMPTY, q)
