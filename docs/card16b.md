@@ -39,3 +39,27 @@ previous pass, clarify at least three of four, correctly refuse all twelve
 negatives including four preflight cases, zero unsupported or extra
 citations, exact reopens for every link and all access controls passing.
 Report misses even on success. These thresholds confer no release approval.
+
+## Initial diagnosis
+
+At `29f93e0` the Linux baseline placed all required seeds in the first
+five for 29/29 positive requests. Only 10/29 delivered, 2/4 clarified,
+8/8 ordinary negatives abstained and 0/4 technical requests stopped
+before nomination. All 13 citation pairs reopened, 20 citations were
+omitted, none extra. Search median was 75.34 ms. Public case numbers
+missed were 4, 7–14, 17–22, 24–25, 27–28, 30–31 and 42–45.
+
+The existing selector requires a key or modality before descriptive
+proof. In this pack twelve positive misses have neither (8–13 and
+17–22). Meaning and definition frames in 4 and 7 hit broad demand
+exclusions. Case 14 retains an ordering instruction as content. Four
+caption requests include conversational context, relational terms or
+table titles outside the old detail rules. These are observations on
+public examples only. No cause is established for the prior private run.
+
+The proposed member-local interface takes question, complete authorized
+assets and ordered nominated owner keys. It returns the existing status
+and picks for the same adapter to validate. The collection owner must
+authorize and pin all eligible members, keep identities distinct and
+resolve competition before delivery. Never union scoped keys into one
+member or use one member's success to override another member's ambiguity.
