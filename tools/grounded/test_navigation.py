@@ -259,3 +259,17 @@ class PoliteNavigation(TestCase):
         a["parts"][0]["quote"] = "Route (See K2.)"
         for q in ("Please open text-Z8", "Open text text-Z8 please"):
             self.assertEqual(policy.select(q, [a], [a["key"]]), nlp.EMPTY, q)
+
+    def test_cannot_strip_a_second_layer_or_rewrite_a_pin(self):
+        from . import collection
+
+        a = item("P3", "text", "A garden gate.")
+        for q in ("Open P3 please please", "Open P3 please for me"):
+            self.assertEqual(policy.select(q, [a], ["P3"]), nlp.EMPTY, q)
+            self.assertFalse(scope.witnesses(q, [a]), q)
+        pin = ("trail", "r1", "v1")
+        self.assertEqual(collection._parse("Open P3 in trail r1 v1, please?"), ("Open P3, please", pin, False))
+        self.assertEqual(collection._parse("Open P3 in trail r1 please"), ("Open P3", ("trail", "r1", "please"), False))
+        for q in ("Open P3 in trail, please", "Open figure P3 in trail r1 v1 please",
+                  "Open P3 in trail r1 v1 please please"):
+            self.assertIsNone(collection._parse(q), q)
