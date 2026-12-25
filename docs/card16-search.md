@@ -148,3 +148,48 @@ is rechecked in full. No server restart, dense-corpus latency guarantee,
 free-form inference, shared-entity join or private evaluation is claimed.
 The [full migration, separate known and fresh tests and cloud gates](build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
 remain open.
+
+## Independent review and PR 15 integration
+
+Independent Cloud review of `63be65d86684f2506c054b5452c1c4816db319e0`
+confirmed the [synthetic results](#synthetic-linux-results) in both
+Python modes. The 38 focused and 76 indexed checks passed. All 18 live
+outcomes matched, including eleven full/range pairs and four stale
+denials. Only eligible tickets reached the 33 full-text and 33 vector
+queries. Conflicting editions prompted clarification without citations.
+Review confirmed pre-index state rejection above 393,216 bytes and one
+durable digest per provider key and version. A supplemental 4 MiB guide
+exercise covered a printed cross-member reference, continuation and
+eight readback pairs.
+
+Local merge `361be1d93b9d085541dba5c75b87ffd48803425f`, tree
+`17cd65578c014a99647f3d8ae2a04c623ff6ae64`, took PR 15
+`d3371573ad019956a813f0d50ecf47a0a9a6e5e0` first and the reviewed
+revision second. No conflict resolution was needed. Only the
+[Card 15 closure](card15.md#integrated-synthetic-closure) differs from
+the reviewed tree. All 247 entries outside documentation retained
+their exact modes and object IDs. The live results above belong to
+the reviewed revision.
+
+On Linux with Python 3.12.14, run these commands again with `-O` after
+`-B`. Each mode passed 76 indexed and 32 engineering checks. The
+standard-library ETL run passed 45 with three opt-in model skips.
+Both modes validated the links, 37 cards and 69 results. Review queues
+matched and board regeneration was byte-identical.
+
+~~~sh
+python -B -S -m unittest discover -s tools/indexed -t .
+python -B -I -S tools/etl/check.py
+python -B -S -m unittest tests.engineering_checks
+python -B -S tools/engineering.py --check
+python -B -S tools/engineering.py --ready
+~~~
+
+Review supports only an isolated shadow pilot after native parity, the
+[baseline and scope gates](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+and verification of rights to each original. Use a fresh store with the
+new version bindings, an isolated graph and an authenticated host.
+Keep incumbent traffic separate. Card 16B selection requires its own
+review before integration. Full migration, both evaluation passes and
+[adoption](build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
+remain open.
