@@ -22,6 +22,7 @@ _ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
 _DETAIL = re.compile(r"\b(?:rows?|columns?|values?|cells?|how to|why|work out|should we|"
                      r"would you choose|and (?:give|provide|tell|make|draft|suggest|draw))\b")
 _LISTED = re.compile(r"how many [a-z -]+ are listed in (?:table )?[a-z]+[0-9]+[a-z]?")
+_HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
 _SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 
 
@@ -31,6 +32,27 @@ def _relation(text: str) -> bool:
                 nlp.words(subject) & nlp.MODES.keys() or intent.PAGE.search(subject)))
 
 
+def _view_request(text: str, subject: str) -> bool:
+    words = nlp.words(text)
+    if (text.startswith(("what ", "what's ", "how ", "why "))
+            or words & (plan.PROPERTIES | plan.AXES.keys() |
+                        {"mean", "depict", "imply", "entry", "entries", "dimensions", "percentage"})):
+        return False
+    # A reference after a type and a preposition is a possible
+    # relationship target. "Pages of X" remains explicit navigation.
+    for mode in re.finditer(r"\b([a-z]+) (?:in|on|of|with|from|for|about) ", subject):
+        if mode[1] in nlp.MODES and re.search(r"\d", subject[mode.end():]):
+            return False
+    if not nlp.CODE.search(text):
+        return True
+    if "panel" in words:
+        return False
+    if text.startswith(("where ", "when ", "which ")) and not nlp.REDIRECT.search(text):
+        location = re.fullmatch(r"where is (?:the )?(?:([a-z]+) )?([a-z0-9.-]+)", text)
+        return bool(location and (not location[1] or location[1] in nlp.MODES) and _ID.fullmatch(location[2]))
+    return True
+
+
 def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
     """Local preflight only. Bare names need a catalog already authorized by the caller."""
     text = " ".join(question.lower().replace("’", "'").split()).rstrip("?.!")
@@ -38,7 +60,11 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
             or re.search(r"\b(?:or|and) (?:how|what|why|can|could|should|is|are)\b", text)):
         return False
     if _LISTED.fullmatch(text):
-        return True  # Still requires an aligned reviewed table row at delivery.
+        # Never interpret an arbitrary ID as a reviewed table.
+        if inventory is None or not isinstance(inventory.by_lower, dict):
+            return False
+        table = inventory.by_lower.get(text.split()[-1])
+        return bool(table and table["kind"] == "table")
     nav = intent.NAV_VERB.match(text)
     subject = text[nav.end():] if nav else text
     relation = _RELATION.search(subject)
@@ -46,9 +72,9 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
         return False
     if _ID.fullmatch(text):
         return True
-    if (_VISUAL.search(text) or nlp.CODE.search(text)) and (
-            text.startswith(("what ", "what's ", "how ", "why "))
-            or nlp.words(text) & (plan.PROPERTIES | plan.AXES.keys() | {"mean", "depict", "imply"})):
+    if nav and re.search(r"\b(?:how|if|whether|what|why|should)\b", subject):
+        return False
+    if (_VISUAL.search(text) or nlp.CODE.search(text)) and not _view_request(text, subject):
         return False
     if nav and not re.search(r"\b(?:give|provide|i want|i need)\b", nav[0]):
         return True
@@ -60,10 +86,12 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
         return True
     if (frame.startswith("which ") and relation or _SOURCE.fullmatch(frame)
             or re.fullmatch(r"(?:what does .+ mean|what .+ is called|.+[.] what does that mean|"
-                            r"which .+ do you mean|where (?:should|can) i .+)", frame)):
+                            r"which .+ do you mean)", frame)):
         return True
-    if re.match(r"what(?: is|'s) ", frame) and not nlp.words(frame) & plan.PROPERTIES:
+    if re.match(r"what(?: is|'s) (?:the )?(?:term|name) for ", frame):
         return True
+    if re.fullmatch(r"what(?: is|'s) [a-z-]+(?: [a-z-]+){0,4}", frame):
+        return not nlp.words(frame) & (plan.PROPERTIES | {"best", "correct", "ideal", "size", "formula"})
     return bool(inventory is not None and
                 any(isinstance(group, dict) and text in group
                     for group in (inventory.by_lower, inventory.prefix, inventory.families)))
@@ -143,7 +171,7 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
         if a["kind"] != "definition":
             continue
         quote = a["parts"][0]["quote"].lower()
-        heading = re.fullmatch(r"(.+?)(?:[.:] | [–—] )(.+)", quote)
+        heading = _HEADING.fullmatch(quote)
         if heading:
             definitions.append((a, heading[1], heading[2].removesuffix(".")))
     if inverse:
@@ -257,6 +285,10 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
     if len(wanted) < 2:
         return nlp.EMPTY
     matches = []
+    boundary = next((i for i, w in enumerate(wanted) if w in ("on", "before", "after")), len(wanted))
+    event = set(wanted[:boundary])
+    if len(event) < 2:
+        return nlp.EMPTY
     for a in assets:
         if a["kind"] != "text":
             continue
@@ -264,8 +296,8 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
             line = p["quote"].lower().removesuffix(".")
             # Veto plausible rivals without parsing their values. Numbers,
             # punctuation and unfamiliar time/place terms may intervene.
-            tokens = iter(nlp.singular(w) for w in re.findall("[a-z]+", line))
-            if not all(w in tokens for w in wanted):
+            tokens = {nlp.singular(w) for w in re.findall("[a-z]+", line)}
+            if not event <= tokens:
                 continue
             words = _clause(line)
             gap = len(words) - len(wanted)
@@ -287,6 +319,19 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
     return _choice(matches, owners) if len(matches) == 1 else nlp.EMPTY
 
 
+def _shortened(text: str, assets: list[dict], picks: list) -> bool:
+    """Navigation can silently reduce a printed name to a shorter catalog key."""
+    keys = [(p if isinstance(p, str) else p.key).lower() for p in picks]
+    for a in assets:
+        if a["kind"] != "definition":
+            continue
+        heading = _HEADING.fullmatch(a["parts"][0]["quote"].lower())
+        if heading and _ARTICLE.match(heading[1]) and nlp.literal(text, heading[1]):
+            if any(k != a["key"].lower() and nlp.literal(heading[1], k) for k in keys):
+                return True
+    return False
+
+
 def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, list]:
     """Input must be a complete, already authorized snapshot of one member."""
     if not permitted(question, inventory=nlp.Inventory(assets)):
@@ -304,6 +349,8 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
         if prior[0] != "abstained":
             if (_relation(question.lower()) or _LISTED.fullmatch(text)) and any(
                     not isinstance(p, selection.Pick) or not p.detail for p in prior[1]):
+                return nlp.EMPTY
+            if _shortened(text, assets, prior[1]):
                 return nlp.EMPTY
             return prior
     owners = set(list(dict.fromkeys(ranked))[:evidence.LIMIT])
