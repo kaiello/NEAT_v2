@@ -21,8 +21,8 @@ _RELATION = re.compile(r"\b(?:" + intent.HOST_VERB + r"|shows?|showing|depicting
 _ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
 _DETAIL = re.compile(r"\b(?:rows?|columns?|values?|cells?|how to|why|work out|should we|"
                      r"would you choose|and (?:give|provide|tell|make|draft|suggest|draw))\b")
-_MATH = re.compile(r"[+*/=×÷^−]|\d\s*(?:-|x)\s*\d|\b(?:sum|product|difference|quotient|mean|average|total) of\b|"
-                   r"\b(?:plus|minus|multiplied by|divided by|times)\b")
+_MATH = re.compile(r"[+*/=×÷^−%]|\d\s*(?:-|x)\s*\d|\b(?:sum|product|difference|quotient) of\b|"
+                   r"\b(?:percent(?:age)?|plus|minus|multiplied by|divided by|times)\b")
 _LISTED = re.compile(r"how many [a-z -]+ are listed in (?:table )?[a-z]+[0-9]+[a-z]?")
 _HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
 _SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
@@ -61,14 +61,17 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
     if (_ACTION.search(text) or _DETAIL.search(text) or intent.VISUAL_QUESTION.search(text)
             or re.search(r"\b(?:or|and) (?:how|what|why|can|could|should|is|are)\b", text)):
         return False
+    # A trailing "mean" can request a definition. Other metric words
+    # and operations stay out of navigation, even for a known object.
+    if _MATH.search(text) or intent.METRIC.search(_unframe(text).removesuffix(" mean")):
+        return False
     if _LISTED.fullmatch(text):
         # Never interpret an arbitrary ID as a reviewed table.
         if inventory is None or not isinstance(inventory.by_lower, dict):
             return False
         table = inventory.by_lower.get(text.split()[-1])
         return bool(table and table["kind"] == "table")
-    # Navigation does not convert computation into source lookup.
-    if _MATH.search(text) or nlp.COUNT_INTENT.search(text):
+    if nlp.COUNT_INTENT.search(text):
         return False
     words = nlp.words(text)
     if words & {"entry", "entries"}:
