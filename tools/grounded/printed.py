@@ -4,13 +4,34 @@ import re
 
 from neat import intent, nlp
 from tools.assets8a import contract
-from tools.indexed import selection
 
+ARTICLE = re.compile(r"^(?:the|a|an) ")
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
 ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
 _VISUAL = {"figure", "image", "table"}
+
+
+def body_words(text: str) -> tuple[str, ...]:
+    """Preserve every content word in order, including relational words."""
+    if not re.fullmatch("[a-z]+(?: [a-z]+)*", text) or nlp.NEGATION.search(text):
+        return ()
+    return tuple(ARTICLE.sub("", text).split())
+
+
+def caption_claim(text: str) -> tuple[str, str, tuple] | None:
+    """Typed opening ID or a complete descriptive caption request."""
+    frame = re.fullmatch(
+        r"(?:which |where(?:'s| is) |i(?:'m| am) looking for |take me to |show |find |open )?"
+        r"(?:the )?([a-z]+) (?:of |about |(?:that )?(?:shows|lists|contains) )?(.+)", text)
+    if not frame or (kind := nlp.MODES.get(frame[1])) not in _VISUAL:
+        return None
+    code = ID.fullmatch(frame[2])
+    wanted = body_words(frame[2])
+    if code:
+        return (kind, code[0], ()) if text.endswith(frame[1] + " " + code[0]) else None
+    return (kind, "", wanted) if len(wanted) >= 2 else None
 
 
 def _caption(line: str) -> tuple[str, str, bool] | None:
@@ -63,15 +84,25 @@ def _requested(subject: str) -> tuple[str, str]:
     if kind == "definition":
         return kind, name.removeprefix("of ").removeprefix("for ")
     if kind in _VISUAL:
-        return kind, name if ID.fullmatch(name) else ""
+        return kind, name if ID.fullmatch(name) or name.isalpha() else ""
     return "", subject if ID.fullmatch(subject) else ""
+
+
+def _caption_matches(text: str, asset: dict, label: tuple) -> bool:
+    claim = caption_claim(text)
+    if not claim or claim[0] != label[0]:
+        return False
+    if claim[1]:
+        return claim[1] == label[1]
+    title = asset["parts"][0]["quote"].lower().partition(": ")[2].removesuffix(".")
+    return claim[2] == body_words(title)
 
 
 def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, inherited: bool) -> tuple:
     """A nomination cannot make a hidden printed alternative go away."""
     status, picks = proposal
     keys = [p if isinstance(p, str) else p.key for p in picks]
-    if not keys or not set(keys) <= owners:
+    if not keys or len(inv.assets) != len(inv.by_key) or not set(keys) <= owners:
         return nlp.EMPTY
     subject = intent.NAV_VERB.sub("", text)
     named = SOURCE.fullmatch(subject)
@@ -88,13 +119,16 @@ def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, i
         labels[key] = label
         if label:
             groups[label].append(a)
-    if not set(keys) <= labels.keys():
+    # The same identifier can occur in several kinds. Neither the
+    # catalog key nor the order of nominees supplies a missing type.
+    modes = {k for k, name in groups if name == requested and (not mode or mode == k)}
+    if len(modes) > 1 or not set(keys) <= labels.keys():
         return nlp.EMPTY
     for key in keys:
         asset, label = inv.by_key[key], labels[key]
         if mode and asset["kind"] != mode:
             return nlp.EMPTY
-        if requested and status != "ambiguous":
+        if requested and (status != "ambiguous" or modes):
             # Indefinite articles are framing only when they do not
             # introduce a different printed heading.
             if not label or (label[1] != requested and not (
@@ -107,6 +141,8 @@ def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, i
             return nlp.EMPTY
         kind, name = label
         if kind in _VISUAL and not _consistent(asset, label):
+            return nlp.EMPTY
+        if kind in _VISUAL and not inherited and not _caption_matches(text, asset, label):
             return nlp.EMPTY
         if inherited:
             # The inherited selector binds names to internal keys. Only

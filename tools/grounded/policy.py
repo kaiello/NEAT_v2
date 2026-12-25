@@ -17,17 +17,26 @@ _ACTION = re.compile(
     r"step by step|how (?:to|do i|can i|should i|would i|would you|do you)|"
     r"(?:is|are) .+ (?:safe|compliant))\b")
 _VISUAL = re.compile(r"\b(?:figure|image|photo|picture|illustration|drawing|diagram|schematic)s?\b")
-_ARTICLE = re.compile(r"^(?:the|a|an) ")
 _RELATION = re.compile(r"\b(?:" + intent.HOST_VERB + r"|shows?|showing|depicting|containing|displays?|mentions?|lists?)\b")
 _DETAIL = re.compile(r"\b(?:rows?|columns?|values?|cells?|how to|why|work out|should we|"
                      r"would you choose|and (?:give|provide|tell|make|draft|suggest|draw))\b")
 _OPERATION = frozenset("""
-add addition sum plus subtract subtraction difference minus multiply multiplied multiplication
-product times divide divided division quotient remainder ratio percent percentage
+add addition sum plus subtract subtraction difference minus multiply multiplication
+product times divide division quotient remainder ratio percent percentage less
 """.split())
 _SYMBOL = re.compile(r"[+*/=×÷^−%]|\d\s*(?:-|x)\s*\d")
 _OPERAND = re.compile(nlp.NUMBER)
 _LISTED = re.compile(r"how many [a-z -]+ are listed in (?:table )?[a-z]+[0-9]+[a-z]?")
+
+
+def _operation(word: str) -> bool:
+    if word in _OPERATION or nlp.singular(word) in _OPERATION:
+        return True
+    for suffix in ("ing", "ed"):
+        if word.endswith(suffix):
+            stem = word.removesuffix(suffix)
+            return stem in _OPERATION or stem + "e" in _OPERATION
+    return False
 
 
 def _relation(text: str) -> bool:
@@ -66,7 +75,7 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
     # A trailing "mean" can request a definition. Other metric words
     # and operations stay out of navigation, even for a known object.
     words = nlp.words(text)
-    if (words & _OPERATION or _SYMBOL.search(text) or len(_OPERAND.findall(text)) > 1
+    if (any(map(_operation, words)) or _SYMBOL.search(text) or len(_OPERAND.findall(text)) > 1
             or intent.METRIC.search(_unframe(text).removesuffix(" mean"))
             or words & {"edition", "version", "generation"}):
         return False
@@ -128,13 +137,6 @@ def _name(noun: str) -> str:
     return noun[1:-1] if len(noun) > 2 and noun[0] in ("'", '"') and noun[-1] == noun[0] else noun
 
 
-def _body(text: str) -> tuple[str, ...]:
-    """Preserve every content word in order, including relational words."""
-    if not re.fullmatch("[a-z]+(?: [a-z]+)*", text) or nlp.NEGATION.search(text):
-        return ()
-    return tuple(_ARTICLE.sub("", text).split())
-
-
 def _contains(text: str, wanted: tuple) -> bool:
     # Punctuation or extra details may veto uniqueness, never establish support.
     words = tuple(re.findall("[a-z]+", text))
@@ -191,7 +193,7 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
         if heading:
             definitions.append((a, heading[1], heading[2].removesuffix(".")))
     if inverse:
-        wanted = _body(inverse[1] or inverse[2])
+        wanted = printed.body_words(inverse[1] or inverse[2])
         if len(wanted) < 2:
             return nlp.EMPTY
         target = _purpose(wanted)
@@ -202,7 +204,7 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
             return nlp.EMPTY
         matches = []
         for a, _, body in definitions:
-            if _purpose(_body(body)) == target:
+            if _purpose(printed.body_words(body)) == target:
                 if len(a["parts"]) != 1 or body.startswith("see "):
                     return nlp.EMPTY
                 matches.append(selection.Pick(a["key"], (a["parts"][0]["id"],), detail=True))
@@ -228,7 +230,7 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
             if purpose and (title != term or "for" not in body.split()):
                 continue
             suffix = title.partition(" ")[2]
-            if term and (term == title or not exact and _ARTICLE.sub("", term) == suffix):
+            if term and (term == title or not exact and printed.ARTICLE.sub("", term) == suffix):
                 pick = selection.Pick(a["key"], tuple(p["id"] for p in a["parts"]), terminal_kind="definition")
                 (matches if term == title else family).append(pick)
         vote = _choice(matches or family, owners, family=not matches)
@@ -242,17 +244,10 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
 
 def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list] | None:
     """Match the whole opening title. No inference from images, cells or neighboring captions."""
-    frame = re.fullmatch(
-        r"(?:which |where(?:'s| is) |i(?:'m| am) looking for |take me to |show |find |open )?"
-        r"(?:the )?([a-z]+) (?:of |about |(?:that )?(?:shows|lists|contains) )?(.+)", text)
-    if not frame or (kind := nlp.MODES.get(frame[1])) not in ("figure", "image", "table"):
+    claim = printed.caption_claim(text)
+    if not claim:
         return None
-    code = printed.ID.fullmatch(frame[2])
-    wanted = _body(frame[2])
-    if code and not text.endswith(frame[1] + " " + code[0]):
-        return nlp.EMPTY
-    if not code and len(wanted) < 2:
-        return nlp.EMPTY
+    kind, code, wanted = claim
     matches = []
     for a in assets:
         if a["kind"] != kind:
@@ -263,7 +258,7 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
             label, _, title = p["quote"].lower().partition(": ")
             codeword = label.removesuffix(" (continued)").removeprefix(kind + " ")
             if code:
-                if i or codeword != code[0]:
+                if i or codeword != code:
                     continue
                 captions = [part for part in a["parts"] if part.get("role") != "row"]
                 for part in captions[1:]:
@@ -274,7 +269,7 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
             else:
                 # A more specific title or a matching continuation can
                 # veto uniqueness but cannot supply the whole-title proof.
-                words = _body(title.removesuffix("."))
+                words = printed.body_words(title.removesuffix("."))
                 if not _contains(title, wanted):
                     continue
                 if i or words != wanted:
@@ -291,7 +286,7 @@ _TIME = re.compile(r"at (?:noon|midnight|sunrise|sunset|dawn|dusk)|"
 
 
 def _clause(text: str) -> tuple[str, ...]:
-    return tuple(nlp.singular(w) for w in _body(text))
+    return tuple(nlp.singular(w) for w in printed.body_words(text))
 
 
 _LANDMARKS = frozenset("gate door doorway entrance exit hall desk counter platform station stop pier".split())
