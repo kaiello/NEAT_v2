@@ -1,0 +1,82 @@
+"""R07/R15/R46. Controlled shortlist omissions on the synthetic collection."""
+from collections import Counter
+from unittest import TestCase
+from unittest.mock import patch
+
+from tools.grounded import collection
+from . import collection_search, test_collection_search
+
+
+class GroundedSearch(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Share only the established synthetic setup and observing rank double.
+        example = test_collection_search.Collection
+        cls.addClassCleanup(example.doClassCleanups)
+        example.setUpClass()
+
+    def setUp(self):
+        self.case = case = test_collection_search.Collection()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        self.counts = Counter()
+        self.api = collection.enable(case.reader, counts=self.counts)
+        self.first = "What is L1 in atlas r1 printing-1?"
+
+    def test_declines_whole_request_before_member_reads(self):
+        with patch.object(collection_search._Member, "snapshot") as opened:
+            for text in ("Explain figure G3", "Find the difference between nine and six",
+                         "How many seats are listed in table L1?", "Show the cell of L1",
+                         "Show G3 and calculate the rate", "What is L1 in atlas?",
+                         "What is L1 in atlas r1 printing-1.?", "What is L1 in atlas r2 printing-1?",
+                         "Show G3 and show G2", "What does G2 refer to in the diagram?", "X"*241, {}):
+                with self.subTest(text=text):
+                    self.assertEqual(self.api.ask(text), dict(status="abstained"))
+            opened.assert_not_called()
+        self.assertFalse(self.case.calls)
+
+    def test_member_abstention_cannot_promote_a_rival(self):
+        self.case.rank.side_effect = lambda engine, *a, **kw: (
+            [] if engine.head["edition"] == "r2" else self.case.nominate(engine, *a, **kw))
+        self.assertEqual(self.api.ask("What is L1?"), dict(status="abstained"))
+        self.assertGreater(self.counts["no_nominees"], 0)
+        self.assertEqual(self.api.ask(self.first)["evidence"][0]["quote"], "L1: Blue strip.")
+
+    def test_no_nominees_no_options_and_no_answers(self):
+        self.case.rank.side_effect = lambda *args, **kw: []
+        for text in (self.first, "What is L1?", "What does G2 refer to?"):
+            self.assertEqual(self.api.ask(text), dict(status="abstained"))
+
+    def test_both_grants_before_binding_and_no_hidden_sibling_promotion(self):
+        self.case.actor = "partial"
+        for text in ("What is L1?", "What is L1 in atlas r2 printing-2?", "What does G2 refer to?"):
+            self.assertEqual(self.api.ask(text), dict(status="withheld"))
+        self.assertNotIn("r2", self.case.calls)
+        self.case.calls.clear()
+        self.assertEqual(self.api.ask(self.first)["evidence"][0]["edition"], "r1")
+        self.assertEqual(self.case.calls, ["r1"])
+
+    def test_change_during_nomination_stops_remaining_work(self):
+        def switch(*args, **kw):
+            keys = self.case.nominate(*args, **kw)
+            self.case.actor = "limited"
+            return keys
+
+        self.case.rank.side_effect = switch
+        self.assertEqual(self.api.ask("What is L1?"), dict(status="withheld"))
+        self.assertEqual(len(self.case.calls), 1)
+
+    def test_default_and_qualified_options(self):
+        text = "Show G3 and show G2"
+        self.assertEqual(self.api.ask(text), dict(status="abstained"))
+        self.assertEqual(self.case.reader.ask(text)["status"], "sources")
+        self.assertEqual(self.api.ask("What is L1?"), self.case.reader.ask("What is L1?"))
+        self.assertEqual(self.api.ask(self.first), self.case.reader.ask(self.first))
+        self.assertGreater(self.counts["nominations"], 0)
+        self.assertTrue(all(type(n) is int for n in self.counts.values()))
+
+    def test_last_catalog_must_be_pinned_before_first_nomination(self):
+        last = next(e for e in self.case.live.engines.values() if e.head["edition"] == "r3")
+        with patch.object(last.inventory, "assets", []):
+            self.assertEqual(self.api.ask("What is L1?"), dict(status="withheld"))
+        self.assertFalse(self.case.calls)
