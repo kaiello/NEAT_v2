@@ -72,6 +72,7 @@ class Collection(unittest.TestCase):
         for row in rows:
             self.assertEqual((row["page"], row["index"], row["label"]), (2, 1, "2"))
             self.assertEqual(sha256(b"".join(self.reader.open(row["locator"]).body)).hexdigest(), row["sha256"])
+            self.assertEqual((row["part_role"], row["role"]), ("passage", "support"))
             self.assertNotIn("link", row)
         self.assertCountEqual(self.calls, ["r1", "r2", "r3"]*2)
 
@@ -142,6 +143,7 @@ class Collection(unittest.TestCase):
     def test_bridge_requires_both_current_grants(self):
         linked = self.reader.ask("What does G2 refer to?")
         self.assertEqual([(r["key"], r["edition"]) for r in linked["evidence"]], [("G2", "r3"), ("L1", "r2")])
+        self.assertEqual([r["role"] for r in linked["evidence"]], ["support", "support"])
         self.calls.clear()
         self.actor = "partial"
         self.assertEqual(self.reader.ask("What does G2 refer to?"), dict(status="withheld"))
