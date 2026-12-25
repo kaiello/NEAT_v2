@@ -84,8 +84,16 @@ def _destination(plan, check, origin):
     return None
 
 
-def _deliver(client, origin, proofs):
-    result = client.search(dict(targets=[asdict(origin)], follow=len(proofs) == 2))
+def _deliver(client, who, origin, proofs):
+    # Structured Search opens a fresh session. Keep it bound to the same
+    # principal whose eligible catalogs determined this answer.
+    def pinned():
+        session = client.session()
+        require(session == (client.live.head["scope"], who))
+        return session
+
+    current = edition_reader.Reader(client.live, pinned)
+    result = current.search(dict(targets=[asdict(origin)], follow=len(proofs) == 2))
     if result["status"] != "verified":
         return result
     wanted = [(p.key, eid) for p in proofs for eid in p.support]
@@ -129,7 +137,16 @@ class _Collection(edition_reader.Reader):
             return dict(base._EMPTY)
         require(not any(t.document in hidden for t in targets))
         origin = targets[0]
-        if follow:
+        if not follow:
+            # A printed pointer is not a self-contained answer. Never reveal
+            # its destination as a side effect of a direct lookup.
+            for t in targets:
+                if t in plan.links:
+                    check(plan.assets[plan.links[t]][0])
+                    return dict(base._EMPTY)
+                if any(re.match(r"^[^:]+: see ", p["quote"], re.I) for p in plan.assets[t][1]["parts"]):
+                    return dict(base._EMPTY)
+        else:
             if origin.key.lower() != text.lower():
                 return dict(base._EMPTY)
             destination = _destination(plan, check, origin)
@@ -143,10 +160,14 @@ class _Collection(edition_reader.Reader):
             if not _local(rt.indexed, who, lookup, expected):
                 return dict(base._EMPTY)
             check(mid)
+        if len(targets) > 1:
+            result = dict(status="ambiguous", clarification=True,
+                          prompt="Please specify the document, edition, version and key.",
+                          options=[asdict(t) for t in targets])
+        else:
+            result = _deliver(self, who, origin, [*proofs, destination] if follow else proofs)
         for mid in eligible:
             check(mid)
-        if len(targets) > 1:
-            return dict(status="ambiguous", clarification=True,
-                        prompt="Please specify the document, edition, version and key.",
-                        options=[asdict(t) for t in targets])
-        return _deliver(self, origin, [*proofs, destination] if follow else proofs)
+        if follow:
+            check(plan.assets[plan.links[origin]][0])
+        return result
