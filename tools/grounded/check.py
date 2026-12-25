@@ -11,7 +11,7 @@ from neat import core
 from neat.core import require
 from neat.local_client import ask, open_source
 from tools.indexed.__main__ import launcher
-from . import sample, truth
+from . import reader, sample, truth
 from .pack import QUESTIONS
 
 
@@ -78,7 +78,13 @@ def main():
     args = parser.parse_args()
     with launcher(args.standalone) as graph:
         rt, pdf = sample.build(graph)
-        print(core.canonical(measure(rt, pdf)).decode(), flush=True)
+        baseline = measure(rt, pdf)
+        candidate = measure(reader.enable(rt), pdf)
+    print(core.canonical(dict(baseline=baseline, candidate=candidate)).decode())
+    require(set(candidate["misses"]) <= set(baseline["misses"]))
+    require(candidate["delivery"] >= baseline["delivery"] + 8 and candidate["ambiguous"] >= 3)
+    require(candidate["abstained"] == 8 and candidate["blocked"] == 4)
+    require(candidate["extra"] == candidate["incorrect_delivery"] == 0)
 
 
 if __name__ == "__main__":
