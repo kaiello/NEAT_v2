@@ -129,3 +129,29 @@ independent review of the integrated revision and native verification
 before freezing a successor. Private Corpus validation and sealed NLQ
 evaluation remain separate gates. Keep the [roadmap](build-plan.md#card-15--corpus-and-independent-evaluation)
 and authorization boundaries in force.
+
+
+## Integrated synthetic closure
+
+At `797d6d514021c1c9091779ba8678390020eb2338` (tree
+`e29624ca442d9a4865092813ca8d760e5fae27aa`), independent Cloud review
+reproduced the earlier four failing assertions and verified the correction.
+Both modes passed 39 focused controls and seven skill controls; live
+Neo4j/E5 verified five unsupported detailed abstentions, two whole-table
+lookups, four full/range pairs, explicit citation-free clarification,
+six Search and eight Source denials, and revocation. The optimized
+public CLI matched 17/17 with ten original reopenings; 941 links resolved.
+
+Independent native Windows verification on that same revision passed
+76/76 indexed controls in both modes, four unsupported detail
+abstentions, two whole-table lookups, four full/range pairs, genuine
+clarification without citations, all fourteen Search/Source denials,
+17/17 public book CLI cases and ten original reopenings per mode.
+The CLI output matched the Linux reference after line-ending
+normalization; four disposable graphs were removed. Native receipt
+SHA-256: `55b9eec04aec33b51db7016baf9ebf7039094bbfebecd715fcd7b1619faf5d27`.
+The preceding failures remain recorded. This is bounded public synthetic
+engineering verification only, not real-corpus acceptance or an unseen
+score. The incumbent stays the default. A successor private adapter,
+separate validation and one-use independent evaluation are still required.
+Hosted CI and publication are separate checks.
