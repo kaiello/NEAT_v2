@@ -165,3 +165,21 @@ CI, independent real-cell review or deployment was exercised. The
 separate pointer and projection changes require their own combined
 rehearsal. [MatrixAcceptance](table-xy.md#acceptance-still-pending)
 and the collection pilot gates remain open.
+
+## Combined collection contract
+
+R07, R08, R17, R42 and R52. The [combined synthetic check](../tools/tablexy/combined_check.py)
+uses two table books and two pointer originals in one approved collection.
+A matrix review establishes placement. It cannot turn a printed
+reference into terminal evidence. Check the selected table's caption
+and continuations and the selected slot's printed evidence in both
+lookup and reopen. Preserve every competing table and axis until the
+ordinary identity checks have run. Keep qualified page navigation
+available without presenting a reference as a cell answer.
+
+The test uses only the approved source and review digests for these
+fixtures. Replacing the collection removes authorized explicit hops.
+Rollback must restore them under current grants and fresh table tickets,
+without reviving any old locator. Reattach read-only before rechecking.
+The separate spans schema remains text and definition only. Its
+navigation fragments must never become matrix cells.
