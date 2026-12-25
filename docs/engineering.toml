@@ -60,10 +60,12 @@ LegacyMap = {title="Accept crosswalk - read-only legacy inventory and mapping ac
 LegacyScope = {title="Owner approval of legacy source scope", requirements=["R70"], status="proposed", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=[], gates=[]}
 C16 = {title="Card 16A - Freeze migration criteria after baseline", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["NLQ"], gates=[]}
 LegacyPilot = {title="Card 16A - One-document migration pilot", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["C16","LegacyMap","LegacyScope"], gates=[]}
-LegacyMigration = {title="Card 16A - Wider pilot and verified staged integration", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["LegacyPilot"], gates=[]}
-C16B = {title="Card 16B - Fresh cross-document NLQ and measured acceptance", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration"], gates=[]}
-C9 = {title="Owner and cloud approval for packaging", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16"], gates=[]}
-C17 = {title="Card 17 - Lambda packages and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C16B","C9"], gates=[]}
+LegacyMigration = {title="Card 16A - Ingest and verify every distinct approved original", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["LegacyPilot"], gates=[]}
+LegacyParity = {title="Card 16B - Source-validated known legacy NLQ parity", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration"], gates=[]}
+C16B = {title="Card 16B - Fresh independent cross-document NLQ acceptance", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration"], gates=[]}
+Review16 = {title="Card 16B - Independent review of full corpus and both NLQ results", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration","LegacyParity","C16B"], gates=[]}
+C9 = {title="Owner and cloud approval for Lambda implementation", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16","Review16"], gates=[]}
+C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=[]}
 
 [component]
 IndexedReader = {card="C14A", path="tools/indexed/reader.py"}

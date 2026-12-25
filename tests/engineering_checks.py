@@ -99,7 +99,13 @@ class Trace(unittest.TestCase):
         plans = dict(PR13=("proposed", ["PR12"], ["CorrectedCloud"]),
                      Corpus=("deferred", ["PR13", "Adopt14"], []),
                      NLQ=("deferred", ["Corpus"], []), C16=("deferred", ["NLQ"], []),
-                     C9=("deferred", ["C8A", "NLQ", "C16"], []))
+                     LegacyPilot=("deferred", ["C16", "LegacyMap", "LegacyScope"], []),
+                     LegacyMigration=("deferred", ["LegacyPilot"], []),
+                     LegacyParity=("deferred", ["LegacyMigration"], []),
+                     C16B=("deferred", ["LegacyMigration"], []),
+                     Review16=("deferred", ["LegacyMigration", "LegacyParity", "C16B"], []),
+                     C9=("deferred", ["C8A", "NLQ", "C16", "Review16"], []),
+                     C17=("deferred", ["LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"], []))
         owners = {row["card"] for row in self.original["component"].values()}
         for key, (status, needs, gates) in plans.items():
             with self.subTest(card=key):
@@ -136,6 +142,19 @@ class Trace(unittest.TestCase):
         eng.validate(self.data)
         self.assertNotIn("Review PR12", eng.ready(self.data))
         self.assertIn("Handoff", eng.ready(self.data))
+
+        # Simulate the five decisions independently of the historical evidence.
+        keys = ("LegacyMigration", "LegacyParity", "C16B", "Review16", "C9")
+        cards = {k: {"status": "implemented"} for k in keys}
+        checked = {k: {"candidate"} for k in keys}
+        eng.check_milestones(cards, checked)
+        for key in keys:
+            with self.subTest(card=key):
+                with self.assertRaises(ValueError):
+                    eng.check_milestones(dict(cards, **{key: {"status": "experimental"}}), checked)
+                for missing_or_stale in (set(), {"previous"}):
+                    with self.assertRaises(ValueError):
+                        eng.check_milestones(cards, dict(checked, **{key: missing_or_stale}))
 
         # A passing synthetic gate alone never advances a downstream proposal.
         self.data = deepcopy(self.original)

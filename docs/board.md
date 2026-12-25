@@ -10,16 +10,18 @@ Human review only. No actions or approvals.
 
 - Hold Adopt14 (proposed) · [Owner decision on wider indexed use](../docs/card14.md)
 - Hold C16 (NLQ, deferred) · [Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
-- Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
-- Hold C17 (C16B, C9, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
-- Hold C9 (C16, NLQ, deferred) · [Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh independent cross-document NLQ acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
+- Hold C17 (C16B, C9, LegacyMigration, LegacyParity, Review16, deferred) · [Card 17 - Lambda implementation and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold C9 (C16, NLQ, Review16, deferred) · [Owner and cloud approval for Lambda implementation](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
 - Hold Corpus (Adopt14, PR13, deferred) · [Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold LegacyMap (proposed) · [Accept crosswalk - read-only legacy inventory and mapping active](../docs/build-plan.md#legacy-inventory-and-crosswalk)
-- Hold LegacyMigration (LegacyPilot, deferred) · [Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold LegacyMigration (LegacyPilot, deferred) · [Card 16A - Ingest and verify every distinct approved original](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold LegacyParity (LegacyMigration, deferred) · [Card 16B - Source-validated known legacy NLQ parity](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
 - Hold LegacyPilot (C16, LegacyMap, LegacyScope, deferred) · [Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 - Hold LegacyScope (proposed) · [Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 - Hold NLQ (Corpus, deferred) · [Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold PR13 (proposed) · [Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold Review16 (C16B, LegacyMigration, LegacyParity, deferred) · [Card 16B - Independent review of full corpus and both NLQ results](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
 
 ## Kanban
 
@@ -30,13 +32,15 @@ Human review only. No actions or approvals.
 | proposed | [LegacyScope · Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | — | — |
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
 | deferred | [C16 · Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | NLQ | — |
-| deferred | [C16B · Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
-| deferred | [C17 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9 | — |
-| deferred | [C9 · Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ | — |
+| deferred | [C16B · Card 16B - Fresh independent cross-document NLQ acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
+| deferred | [C17 · Card 17 - Lambda implementation and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9, LegacyMigration, LegacyParity, Review16 | — |
+| deferred | [C9 · Owner and cloud approval for Lambda implementation](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ, Review16 | — |
 | deferred | [Corpus · Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Adopt14, PR13 | — |
-| deferred | [LegacyMigration · Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyPilot | — |
+| deferred | [LegacyMigration · Card 16A - Ingest and verify every distinct approved original](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyPilot | — |
+| deferred | [LegacyParity · Card 16B - Source-validated known legacy NLQ parity](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
 | deferred | [LegacyPilot · Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, LegacyMap, LegacyScope | — |
 | deferred | [NLQ · Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Corpus | — |
+| deferred | [Review16 · Card 16B - Independent review of full corpus and both NLQ results](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, LegacyMigration, LegacyParity | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pass)](../docs/card14.md#synthetic-engineering-decision), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pass)](../docs/card14.md#combined-windows-review), [LinuxFocus14 (pass)](../docs/card14.md#combined-linux-review) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
