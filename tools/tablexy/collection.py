@@ -8,6 +8,7 @@ from neat import core
 from neat.core import require
 from tools.assets8a.contract import parse as caption
 from tools.etl import collection_search as base, edition_reader, editions
+from tools.grounded import printed
 from . import question
 from .contract import Review
 from .reader import Matrix
@@ -48,6 +49,14 @@ def _owners(client, session, pin, table):
     for mid in eligible:
         check(mid)
     return matches
+
+
+def _terminal(asset: dict, proof: dict) -> bool:
+    """Keep competing owners and axes. Only screen the selected factual witness."""
+    nodes = [proof["cell"], *proof["row"]["headers"], *proof["column"]["headers"],
+             proof["footnote"], proof["span_scope"]]
+    return printed.terminal(asset) and not any(
+        printed._reference(node["text"], anywhere=True) for node in nodes if node is not None)
 
 
 def _locator(who, ticket, mid, digest, slot, anchor):
@@ -112,6 +121,8 @@ class Collection:
             require(row["asset_id"] == asset["id"] and row["role"] == "support" and row["part_role"] == "cell")
             require(proof["review"] == matrix.review.digest and proof["state"] in ("value", "range"))
             require(member.occurrences[proof["caption"]] == row["occurrence"])
+            if not _terminal(asset, proof):
+                return dict(status="abstained")
             # Never export the single-member URL from a collection.
             row.pop("link")
             locator = _locator(who, head["ticket"], mid, proof["review"], row["id"], proof["caption"])
@@ -140,6 +151,8 @@ class Collection:
             require(path["state"] in ("value", "range"))
             require(locator == _locator(who, head["ticket"], mid, matrix.review.digest, slot, anchor["caption"]))
             require(anchor["source"] == member.ref and member.occurrences[anchor["caption"]] == anchor["occurrence"])
+            asset, = (a for a in member.index["assets"] if a["key"] == anchor["table"])
+            require(asset["kind"] == "table" and _terminal(asset, path))
             part = dict(id=anchor["caption"], page=anchor["page"])
             original = edition_reader._locator(self.client.live, who, member, part)
 
