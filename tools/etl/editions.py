@@ -5,7 +5,7 @@ from hashlib import sha256
 
 from neat import core, rank
 from neat.core import canonical, require
-from neat.store import MAX_BYTES
+from neat.store import MAX_BYTES, _change
 from tools.assets8a import portable
 from tools.assets8a.portable import Ref
 from . import embeddings, source_blocks, volumes
@@ -151,19 +151,48 @@ def _ticket(head: dict, mid: str, m: Member, seal: Ref) -> dict:
     return dict(ticket, ticket=core.identify("ticket", ticket))
 
 
-def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access: dict,
-             *, expected: int, operator: str) -> Release:
-    """One private builder. The sole visible change is the final collection CAS."""
+@dataclass(frozen=True)
+class _ReadOnly:
+    driver: object
+
+    def prepare(self, index, ticket, readers):
+        # qualified.load reconstructs the expected projection. Native.verify reads the existing one.
+        pass
+
+
+def _validate(scope: str, head: dict) -> None:
+    core.shape(head, "scope generation build seal access ticket")
+    require(head["scope"] == scope and type(head["generation"]) is int and core.matches(core.ID, head["build"]))
+    _change("EDITIONS#" + scope, head["generation"] - 1, head)
+    require(head["ticket"] == core.identify("editions-ticket", {k: v for k, v in head.items() if k != "ticket"}))
+    access = head["access"]
+    require(type(access) is dict and access and all(core.grants(g) == g for g in access.values()))
+
+
+def _sealed(store: Objects, scope: str, approved: str, seal: Ref) -> tuple[bytes, Plan]:
+    raw = store.get(Ref(key=f"editions/{approved}.json", version=approved, sha256=approved))
     plan = parse(raw, approved)
-    slot = "EDITIONS#" + plan.scope
-    old = store.read(slot)
-    require(type(expected) is int and expected == (old["generation"] if old else 0))
+    require(plan.scope == scope)
     record = root(store, approved, seal, raw)
-    require(access.keys() == record["seals"].keys() == record["receipts"].keys() == plan.members.keys())
-    head = dict(scope=plan.scope, generation=expected+1, build=approved,
-                seal=seal, access={k: core.grants(v) for k, v in access.items()})
+    require(record["seals"].keys() == record["receipts"].keys() == plan.members.keys())
+    return raw, plan
+
+
+def _active(store: Objects, scope: str, operator: str) -> tuple[dict, bytes, Plan]:
+    require(core.matches(core.SLUG, scope))
+    head = store.read("EDITIONS#" + scope)
+    _validate(scope, head)
     require(all(operator in g["source"] for g in head["access"].values()))
-    head["ticket"] = core.identify("editions-ticket", head)
+    raw, plan = _sealed(store, scope, head["build"], head["seal"])
+    require(head["access"].keys() == plan.members.keys())
+    return head, raw, plan
+
+
+def _load(store: Objects, graph, raw: bytes, plan: Plan, head: dict, old: dict | None,
+          operator: str, *, build: bool) -> Release:
+    slot, approved, seal = "EDITIONS#" + plan.scope, head["build"], head["seal"]
+    record = root(store, approved, seal, raw)
+    require(head["access"].keys() == record["seals"].keys() == record["receipts"].keys() == plan.members.keys())
     engines = {}
     live = Release(store, raw, head, engines)
 
@@ -183,11 +212,16 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
         read = partial(volumes.check, store, k, pin)
         engine, index = qualified.load(graph, staging, operator, k, read, lambda d: canonical(d) == m.raw, volume=True)
         require(index == m.index and engine.head == ticket)
-        engine.build()
+        if build:
+            engine.build()
+        else:
+            engine.read_only = True
         return engine
 
     replay()
     preflight(plan)
+    if not build:
+        graph = _ReadOnly(graph.driver)
     for k, m in plan.members.items():
         engines[k] = prepare(k, m)
     replay()
@@ -197,5 +231,54 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
         require(engine.verify() == dict(assets=len(m.index["assets"]), pages=len(pages),
                                         passages=len(m.occurrences), visuals=0, online=["fulltext", "vector"]))
         engine.read_only, engine.current = True, partial(live.current, k)
+    require(store.read(slot) == old)
+    return live
+
+
+def attach(store: Objects, graph, scope: str, operator: str) -> Release:
+    """Reconstruct the active ticket from persisted evidence without preparing or repairing it."""
+    head, raw, plan = _active(store, scope, operator)
+    return _load(store, graph, raw, plan, head, head, operator, build=False)
+
+
+def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access: dict,
+             *, expected: int, operator: str) -> Release:
+    """One private builder. The sole visible change is the final collection CAS."""
+    plan = parse(raw, approved)
+    slot = "EDITIONS#" + plan.scope
+    old = store.read(slot)
+    if old is not None:
+        _validate(plan.scope, old)
+    require(type(expected) is int and expected == (old["generation"] if old else 0))
+    require(type(access) is dict and access.keys() == plan.members.keys())
+    head = dict(scope=plan.scope, generation=expected+1, build=approved,
+                seal=seal, access={k: core.grants(v) for k, v in access.items()})
+    require(all(operator in g["source"] for g in head["access"].values()))
+    head["ticket"] = core.identify("editions-ticket", head)
+    _change(slot, expected, head)  # Enforce the exact persisted state budget before any graph work.
+    replacing = old is not None and old["build"] != approved
+    if replacing:
+        _, prior = _sealed(store, plan.scope, old["build"], old["seal"])
+        require(old["access"].keys() == prior.members.keys())
+    live = _load(store, graph, raw, plan, head, old, operator, build=True)
+    if replacing:
+        # Checkpoint only an observed active predecessor. A losing candidate gets no history.
+        store.checkpoint(f"EDITION-PRIOR#{plan.scope}#{old['build']}", old["seal"])
     require(store.read(slot) == old and store.cas(slot, expected, head))
     return live
+
+
+def rollback(store: Objects, graph, scope: str, approved: str, *, expected: int, operator: str) -> Release:
+    """Reissue an earlier approval under current grants for exactly the same originals."""
+    require(core.matches(core.ID, approved) and type(expected) is int)
+    old, _, current = _active(store, scope, operator)
+    require(expected == old["generation"] and approved != old["build"])
+    prior = store.read(f"EDITION-PRIOR#{scope}#{approved}")
+    core.shape(prior, "generation ref")
+    require(type(prior["generation"]) is int and prior["generation"] == 1)
+    raw, target = _sealed(store, scope, approved, prior["ref"])
+    grants = {canonical(m.ref): old["access"][k] for k, m in current.members.items()}
+    require(grants.keys() == {canonical(m.ref) for m in target.members.values()})
+    access = {k: grants[canonical(m.ref)] for k, m in target.members.items()}
+    require(store.read("EDITIONS#" + scope) == old)
+    return activate(store, graph, raw, approved, prior["ref"], access, expected=expected, operator=operator)
