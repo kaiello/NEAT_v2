@@ -273,3 +273,45 @@ Freeze the failures, a merged span, duplicate rows, punctuation in
 either axis and a literal unit suffix. Check the approved originals,
 qualified member handlers, current grants, and full and range reopens.
 Keep MatrixAcceptance pending for independent collection review.
+
+### Literal path checks
+
+Freeze `6dbe0be859f762423b24eeea80c50c9885634e69` adds the third
+synthetic original and controls on the unchanged rejected parser. Seven
+subcases failed and the real handler failed the first ambiguity check.
+The PDF SHA-256 is
+`d3a8d2e6d92975340d64bfe796abfbffc2cbdbb623b55447fc7a40bacda0d10e`.
+Its independently pinned synthetic review is
+`caab3eb2deddff2992273e87ccccd714ca5485af096e2f96be005fa4957469a9`.
+
+Measured `7a7fed99cec870b91b8e4f417cd0fa8e77800104`, tree
+`12dede1df0f29a1eba71504791ca9597d1091f7b` on Linux CPython 3.12.14,
+Neo4j Community 5.26.12, driver 6.0.3, local pinned E5, ONNX Runtime
+1.23.2, tokenizers 0.21.4, PDFium binding 4.30.0, ReportLab 4.4.9,
+Poppler 25.03.0 and Tesseract 5.5.0. Use the local archive and model
+settings above and run each module in a fresh process.
+
+```sh
+for mode in -B -OB; do
+  python "$mode" -m unittest tools.tablexy.test_contract tools.tablexy.test_question tools.indexed.test_integration tools.indexed.test_normalized
+  python "$mode" -S tools/engineering.py --check
+  python "$mode" -m tools.tablexy.literals
+  python "$mode" -m tools.tablexy.check
+  python "$mode" -m tools.tablexy.competition
+done
+```
+
+The focused suite passed 19 tests in each mode. The new handler run
+had six source-free clarifications and 11 exact supports with full and
+range readback. Withdrawing review denied all eight distinct links.
+The checks include ambiguous columns over one merged range, an exact
+question mark before a page qualifier and two exact X/Y spellings.
+
+The first original retained 47 declared positions per syntax, 86 cell
+and two page full/range pairs, four blanks, four dashes, two absent
+corners, 20 abstentions, four duplicate clarifications and 43 distinct
+links denied after grant rotation. The second retained 41/41 with 13
+clarifications, nine absent requests, two blanks, two dashes, 15
+full/range pairs and ten distinct links denied after review withdrawal.
+These results cover synthetic member lookups only. Independent review,
+collection integration and MatrixAcceptance remain open.
