@@ -15,7 +15,7 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
-def pdf_bytes(security="plain", lines=None):
+def pdf_bytes(security="plain", lines=None, *, footer=None, hidden=False):
     from reportlab.lib.pdfencrypt import StandardEncryption
     from reportlab.pdfgen.canvas import Canvas
 
@@ -31,6 +31,13 @@ def pdf_bytes(security="plain", lines=None):
         writer.setFont("Helvetica", 11)
         for i, text in enumerate(sheet):
             writer.drawString(16, 184-26*i, text)
+        if footer:
+            writer.drawString(262, 10, footer)
+        if hidden:
+            text = writer.beginText(16, 24)
+            text.setTextRenderMode(3)
+            text.textLine("H9: Hidden strip.")
+            writer.drawText(text)
         writer.showPage()
     writer.save()
     return buf.getvalue()
@@ -149,6 +156,41 @@ class Proof(unittest.TestCase):
                                            replay=True, local_pages=True),
                              editions.root(self.store, digest(raw), seal, raw)["seals"][mid])
         self.assertIsNone(self.store.read("EDITIONS#rig"))
+
+    def test_recheck_permissions_before_graph_replay(self):
+        import pypdfium2 as pdfium
+
+        member, data = fixture(security="allowed")
+        seal = stage(self.store, member, data)
+        mid = digest(core.canonical(member))
+        raw = core.canonical(dict(schema="editions/v1", scope="rig", members=[member], links=[]))
+        access = {mid: dict(read=["reader"], source=["reader"])}
+        with patch.object(pdfium.raw, "FPDF_GetDocUserPermissions", return_value=0), \
+                patch.object(editions, "preflight", side_effect=AssertionError("admission must precede E5")), \
+                self.assertRaises(ValueError):
+            editions.activate(self.store, None, raw, digest(raw), seal, access,
+                              expected=0, operator="reader", local_pages=True)
+
+    def test_wrong_definition_key_or_alias(self):
+        member, data = fixture()
+        asset = member["documents"]["atlas"]["assets"][0]
+        for kind in ("definition", "text"):
+            with self.subTest(kind=kind), patch.dict(asset, kind=kind, key="B2"), self.assertRaises(ValueError):
+                stage(self.store, member, data)
+        with patch.dict(asset, kind="text", key="page-2-line-2"):
+            stage(self.store, member, data)
+
+    def test_conflicting_footer_and_nonpainting_text(self):
+        from . import local_pages
+
+        for option in (dict(footer="8"), dict(hidden=True)):
+            pages = []
+            data = pdf_bytes(**option)
+            result = local_pages.review(data, source(data), 2, observe=lambda *args: pages.append(args))
+            with self.subTest(option=option):
+                self.assertEqual(len(pages), 2)
+                self.assertFalse(any(page[2] for page in pages))
+                self.assertGreater(result["page_proof"]["quarantined"], 0)
 
     def test_tampered_approval_or_unverified_locator(self):
         member, data = fixture(padding=b"\0")

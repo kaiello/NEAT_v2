@@ -15,7 +15,8 @@ production paths unchanged. No silent conversion or automatic fallback.
   must prevent preparation and activation of the candidate.
 * Accept only an original PDF header, a valid structural cross-reference
   and a terminal EOF followed by at most 1,024 bytes of PDF whitespace
-  including NUL. Reject extra payloads, conflicting markers, repaired
+  including NUL after the optional EOF line ending. Reject extra
+  payloads, conflicting markers, repaired
   tables, incorrect declared lengths, changed versions and parser
   disagreement. Never trim, rewrite or replace an original.
 * Require ordinary no-password opening. Allow plain PDFs and confirmed
@@ -36,3 +37,12 @@ production paths unchanged. No silent conversion or automatic fallback.
   original full/range readback in both Python modes. Load pinned E5
   before mixed parser imports. No system-wide renderer or runtime change.
   Keep the separate evaluation, full migration and cloud gates open.
+
+### Review constraints
+
+A selected definition must carry its printed key. A text passage needs
+its exact printed heading or a neutral physical page and line key.
+Reconcile explicit labels with isolated footer numbers. Exclude pages
+with nonpainting native text and require independent visible-page review
+for other rendering ambiguities. Recheck the original's structural and
+permission classification on every build replay, including attachment.
