@@ -178,6 +178,7 @@ class LiteralCompetition(TestCase):
             for question, literal in ((command, "text " + key), (command, command),
                                       (command.upper(), "text   " + key),
                                       (command.replace(" ", "  "), "text " + key),
+                                      (command.replace(" ", "  ") + "?", "text " + key + "?"),
                                       (command + "?", "text " + key + "?"), (command + "?", command + "?")):
                 rival = item(literal, kind, "Other catalog item.", "two")
                 for assets in ([owner, rival], [rival, owner]):
