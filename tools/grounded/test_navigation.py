@@ -328,3 +328,42 @@ class PoliteNavigation(TestCase):
                 self.assertTrue(policy.permitted(q, inventory=nlp.Inventory(assets)))
                 self.assertTrue(policy.select(q, assets, ["E7"])[1][0].navigation)
                 self.assertTrue(scope.witnesses(q, assets)[0].navigation)
+
+
+class PunctuatedAddress(TestCase):
+    def test_terminal_mark_competes_after_removing_type_and_politeness(self):
+        from itertools import product
+
+        for key, verb, prefix in product(("R5.2", "P5", "page-1-line-2", "text-Z8"),
+                                         ("Open", "Show", "Find", "Look up"), ("", "text ")):
+            a = item(key, "text", "A map.")
+            cmd = f"{verb} {prefix}{key}"
+            rivals = (item(key + "?", "text", "A ferry.", "two"),
+                      item("notice", "definition", key + "?: A sign.", "two"),
+                      item(key + "?", "definition", key + "?: A sign.", "two"))
+            for q, b in product((cmd, "Please " + cmd, cmd + ", please", "Please, " + cmd + " please"), rivals):
+                with self.subTest(q=q, alias=b["key"], kind=b["kind"]):
+                    assets = [a, b]
+                    split = [dict(x, document=x["id"]) for x in assets[::-1]]
+                    self.assertFalse(policy.permitted(q + "?", inventory=nlp.Inventory(assets)))
+                    self.assertEqual(policy.select(q + "?", assets, [key]), nlp.EMPTY)
+                    self.assertEqual(selection.select(q + "?", assets, [key], text_navigation=True), nlp.EMPTY)
+                    self.assertFalse(scope.witnesses(q + "?", assets))
+                    self.assertFalse(scope.witnesses(q + "?", split))
+                    # No punctuation in the request, or no eligible rival.
+                    for request, inventory in ((q, assets), (q + "?", [a])):
+                        pick, = policy.select(request, inventory, [key])[1]
+                        self.assertTrue(pick.navigation and pick.key == key)
+                        proof, = scope.witnesses(request, inventory)
+                        self.assertTrue(proof.navigation and proof.key == a["id"])
+
+    def test_veto_preserves_only_complete_supplied_forms(self):
+        a = item("R5.2", "text", "Timetable.")
+        for q in ("Look up R5.2?", "Look up text R5.2?", "Please look up text R5.2?"):
+            for literal in ("R5?", "5.2?", "R5.2!", "R5.2??", "R5.2? extension", "R5.2.1?"):
+                b = item("notice", "definition", literal + ": A sign.", "two")
+                self.assertTrue(policy.select(q, [a, b], [a["key"]])[1][0].navigation)
+                self.assertTrue(scope.witnesses(q, [a, b])[0].navigation)
+        b = item("notice", "definition", "text R5.2?: A sign.", "two")
+        self.assertTrue(scope.witnesses("Look up R5.2?", [a, b])[0].navigation)
+        self.assertFalse(scope.witnesses("Look up text R5.2?", [a, b]))
