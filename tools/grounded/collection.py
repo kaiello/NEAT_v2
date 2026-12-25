@@ -6,7 +6,7 @@ import re
 from neat import handlers, nlp
 from neat.core import require
 from tools.etl import collection_search as base, edition_reader, editions
-from tools.indexed.selection import Pick
+from tools.indexed.selection import Pick, polite_command
 from . import policy, printed, reader, scope
 from .scope import destination as _destination
 
@@ -17,13 +17,20 @@ def enable(client: edition_reader.Reader, *, counts: Counter | None = None) -> e
     return _Collection(client.live, client.session, counts)
 
 
-def _parse(question: str) -> tuple[str, tuple | None, bool] | None:
+def _parse(question: str) -> tuple[str, tuple | None, bool, bool] | None:
     if type(question) is not str or not question.isprintable() or not 0 < len(question) <= 240:
         return None
     text = question.strip().removesuffix("?")
+    after_pin = False
     pin = base._PIN.fullmatch(text)
     if pin:
         text = pin[1]
+    elif (end := re.search(r",? please$", text, re.I)) and (pin := base._PIN.fullmatch(text[:end.start()])):
+        # Exclude only the exact pin. Keep the suffix for the literal veto.
+        after_pin = True
+        text = pin[1] + end[0]
+        if not polite_command(" ".join(text.lower().split())):
+            return None
     if (not text or text != text.strip() or text.endswith((".", "!", "?"))
             or re.search(r"\b(?:in|from|within|or)\b", text, re.I)
             or nlp.JOIN.search(text.lower()) or nlp.COUNT_INTENT.search(text.lower())):
@@ -31,7 +38,7 @@ def _parse(question: str) -> tuple[str, tuple | None, bool] | None:
     edge = base._FOLLOW.fullmatch(text)
     if not edge and nlp.REDIRECT.search(text.lower()):
         return None
-    return edge[1] if edge else text, pin.groups()[1:] if pin else None, bool(edge)
+    return edge[1] if edge else text, pin.groups()[1:] if pin else None, bool(edge), after_pin
 
 
 def _eligible(live, session, text, pin):
@@ -157,7 +164,7 @@ class _Collection(edition_reader.Reader):
         request = _parse(question)
         if not request:
             return self._reject("input_rejected")
-        text, pin, follow = request
+        text, pin, follow, after_pin = request
         # This exact collection shorthand is solely a definition request.
         # Resolve the untyped ID globally first and reject every other kind.
         shorthand = re.fullmatch(r"what is ([a-z]+[0-9]+[a-z]?)", text, re.I)
@@ -182,7 +189,7 @@ class _Collection(edition_reader.Reader):
         # for the collision veto only, without adding source pins to the key.
         command = text + ("?" if question.strip().endswith("?") else "")
         proofs = scope.witnesses(command, [a for mid, a in plan.assets.values() if mid in eligible])
-        if not proofs or follow and len(proofs) != 1:
+        if not proofs or follow and len(proofs) != 1 or after_pin and not all(p.navigation for p in proofs):
             return self._reject("scope_rejected")
         targets = [owners[p.key][0] for p in proofs]
         if shorthand and any(plan.assets[t][1]["kind"] != "definition" for t in targets):

@@ -24,6 +24,12 @@ def text_key(text: str, *, typed: bool = False) -> str:
     return match[2] if match and (match[1] or not typed) and re.search("[0-9]", match[2]) else ""
 
 
+def polite_command(text: str) -> str | None:
+    """Remove at most one please per edge, only around a complete text command."""
+    command = re.sub(r"^please,? |,? please$", "", text)
+    return command if command != text and text_key(command) else None
+
+
 _VERB = re.compile(r"^(?:what is |show |find |open |look up )")
 
 
@@ -31,6 +37,20 @@ def _literals(question: str) -> tuple[str, str, str, str]:
     raw = question.lower().strip()
     text = " ".join(raw.split()).rstrip("?.!")
     return raw, _VERB.sub("", raw), text, _VERB.sub("", text)
+
+
+def _catalog_literals(original: str) -> set[str]:
+    """A framing word may itself be part of an eligible literal key."""
+    literals = _literals(" ".join(original.split()))
+    raw, _, clean, _ = literals
+    forms = set(literals)
+    if command := polite_command(clean):
+        # Full command, unframed command, payload and address can each
+        # own the suffix or the final punctuation. Use these only to veto.
+        before, _, after = clean.partition(command)
+        stems = (before + command, command, _VERB.sub("", command), text_key(command))
+        forms.update(stem + end + mark for stem in stems for end in ("", after) for mark in ("", raw[len(clean):]))
+    return forms
 
 
 def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dict] | None:
@@ -43,7 +63,7 @@ def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dic
         return [] if text_key(text, typed=True) else None
     # Treat full commands and verb-stripped payloads as potential competing
     # literals. Folding whitespace can veto but never establish ownership.
-    forms = set(_literals(" ".join(original.split()))) | {text, _VERB.sub("", text)}
+    forms = _catalog_literals(original) | {text, _VERB.sub("", text)}
     forms.discard(key)
     if (any(a["kind"] != "text" for a in matches)
             or any(" ".join(a["key"].lower().split()) in forms for a in assets)):
@@ -310,10 +330,12 @@ def select(question: str, assets: list[dict], ranked: list[str], *,
         return nlp.EMPTY
     forms = _literals(question)
     raw, _, text, term = forms
-    passages = text_candidates(text, assets, original=question) if text_navigation else None
+    command = (polite_command(text) or text) if text_navigation else text
+    passages = text_candidates(command, assets, original=question) if text_navigation else None
     if passages is not None:
+        strict = command != text or text_key(command, typed=True)
         if (len(passages) != 1 or len(inv.by_lower) != len(assets)
-                or text_key(text, typed=True) and " ".join(raw.split()).removesuffix("?") != text):
+                or strict and " ".join(raw.split()).removesuffix("?") != text):
             return nlp.EMPTY
         literal, = passages
     else:

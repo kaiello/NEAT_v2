@@ -78,7 +78,8 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
     words = nlp.words(text)
     # The native projection names one passage by its original page, line
     # and optional offset. Only an intact address can have multiple numbers.
-    address = re.fullmatch(r"page-[1-9][0-9]*-line-[1-9][0-9]*(?:-at-[1-9][0-9]*)?", selection.text_key(text))
+    key = selection.text_key(selection.polite_command(text) or text)
+    address = re.fullmatch(r"page-[1-9][0-9]*-line-[1-9][0-9]*(?:-at-[1-9][0-9]*)?", key)
     if (any(map(_operation, words)) or _SYMBOL.search(text) or (not address and len(_OPERAND.findall(text)) > 1)
             or intent.METRIC.search(_unframe(text).removesuffix(" mean"))
             or words & {"edition", "version", "generation"}):
@@ -132,6 +133,8 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
 
 def _unframe(question: str) -> str:
     text = " ".join(question.lower().replace("’", "'").split()).rstrip("?.!")
+    if command := selection.polite_command(text):
+        return command
     text = re.sub(r"(?:,? please| for me|,? in that order)$", "", text)
     return re.sub(r"^(?:please )?(?:(?:could|would|can) you |i(?:'d| would) like |"
                   r"(?:could|can|may) i see )?(?:please )?(?:(?:tell|give|show) me |remind me )?", "", text)
