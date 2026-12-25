@@ -1,10 +1,10 @@
-"""R01/R04/R10/R70. Synthetic receipt metadata only. No source or reader."""
+"""R01–R04/R07–R08/R10/R17/R70. Synthetic receipt metadata only. No source or reader."""
 from dataclasses import replace
 from hashlib import sha256
 import unittest
 
 from neat.core import canonical, identify
-from .disposition import Pins, route
+from .disposition import Pins, ReviewPin, plan
 
 
 def digest(raw):
@@ -12,18 +12,24 @@ def digest(raw):
 
 
 SOURCE = dict(key="sources/demo/notice", version="v1", sha256="1"*64)
-IDENTITY = identify("source/v1", "demo", "notice", "first", SOURCE)
+IDENTITY = identify("source/v1", "demo", "notice", "first", SOURCE, 128)
 HELD = dict(schema="preflight/v1", scope="demo", document="notice", edition="first",
-            source=SOURCE, run="2"*64, issuer="intake", outcome="held", reason="inconclusive")
+            source=SOURCE, size=128, run="2"*64, issuer="intake", outcome="held", reason="inconclusive")
 ACCEPTED = dict(HELD, outcome="accepted", reason=None)
 REVIEW = dict(schema="format-review/v1", preflight=digest(canonical(HELD)), reviewer="peer",
               decision="recommend_recheck", evidence="3"*64, replacement=None)
-COPY = dict(SOURCE, version="v2", sha256="4"*64)
+COPY = dict(source=dict(SOURCE, version="v2", sha256="4"*64), size=160)
 
 
 def pins(observation, review=None):
     return Pins(IDENTITY, HELD["run"], digest(canonical(observation)),
-                None if review is None else digest(canonical(review)))
+                None if review is None else ReviewPin("peer", digest(canonical(review)), "3"*64))
+
+
+def route(current, raw, review=None):
+    # Rehearse classification with an empty slot or a previously recorded hold.
+    prior = (replace(current, review=None),) if current and current.review else ()
+    return plan(current, raw, review, history=prior, expected=len(prior))[0]
 
 
 class Disposition(unittest.TestCase):
@@ -44,7 +50,7 @@ class Disposition(unittest.TestCase):
 
     def test_changed_inventory_or_attempt_even_with_matching_receipt_bytes(self):
         for change in (dict(edition="second"), dict(scope="other"), dict(document="other"),
-                       dict(run="5"*64), dict(source=dict(SOURCE, key="sources/demo/other")),
+                       dict(run="5"*64), dict(size=129), dict(source=dict(SOURCE, key="sources/demo/other")),
                        dict(source=dict(SOURCE, version="v2")), dict(source=dict(SOURCE, sha256="6"*64))):
             row = dict(ACCEPTED, **change)
             self.assertEqual(route(pins(row), canonical(row)), "quarantine")
@@ -80,17 +86,61 @@ class Disposition(unittest.TestCase):
         self.assertEqual(route(current, held), "quarantine")
         self.assertEqual(route(current, held, canonical(dict(REVIEW, evidence="7"*64))), "quarantine")
         for change in (dict(preflight="8"*64), dict(reviewer="intake"), dict(evidence=None),
+                       dict(evidence="9"*64), dict(reviewer="other"),
                        dict(decision="accepted"), dict(force=True), dict(replacement=COPY)):
             row = dict(REVIEW, **change)
             self.assertEqual(route(pins(HELD, row), held, canonical(row)), "quarantine")
 
     def test_replacement_requires_separate_intake(self):
         for proposed, expected in ((COPY, "held_replacement"), (None, "quarantine"),
-                                   (SOURCE, "quarantine"), (dict(COPY, version="v1"), "quarantine"),
-                                   (dict(COPY, sha256=SOURCE["sha256"]), "quarantine"),
-                                   (dict(COPY, key="sources/other/notice"), "quarantine"),
+                                   (dict(COPY, source=SOURCE), "quarantine"),
+                                   (dict(COPY, size=True), "quarantine"),
+                                   (dict(COPY, source=dict(COPY["source"], version="v1")), "quarantine"),
+                                   (dict(COPY, source=dict(SOURCE, version="v2")), "quarantine"),
+                                   (dict(COPY, source=dict(SOURCE, key="sources/other/notice")), "quarantine"),
                                    (dict(COPY, edition="second"), "quarantine")):
             review = dict(REVIEW, decision="propose_replacement", replacement=proposed)
             self.assertEqual(route(pins(HELD, review), canonical(HELD), canonical(review)), expected)
-        changed = dict(ACCEPTED, source=COPY)
+        changed = dict(ACCEPTED, **COPY)
         self.assertEqual(route(pins(changed), canonical(changed)), "quarantine")
+
+    def test_missing_authority_or_self_review_cannot_supply_clearance(self):
+        signed = pins(HELD, REVIEW)
+        for reviewer in ("intake", "", "other"):
+            decision = dict(REVIEW, reviewer=reviewer)
+            self.assertEqual(route(signed, canonical(HELD), canonical(decision)), "quarantine")
+        own = dict(REVIEW, reviewer="intake")
+        authority = replace(pins(HELD, own), review=ReviewPin("intake", digest(canonical(own)), "3"*64))
+        self.assertEqual(route(authority, canonical(HELD), canonical(own)), "quarantine")
+
+    def test_invalid_size_even_if_pinned(self):
+        for size in (0, -1, True, 1.5, 2**63):
+            row = dict(ACCEPTED, size=size)
+            current = replace(pins(row), identity=identify("source/v1", "demo", "notice", "first", SOURCE, size))
+            self.assertEqual(route(current, canonical(row)), "quarantine")
+
+    def test_history_is_append_only_with_idempotent_retry(self):
+        first, final = pins(HELD), pins(HELD, REVIEW)
+        held, review = canonical(HELD), canonical(REVIEW)
+        start = plan(first, held, history=(), expected=0)
+        self.assertEqual(start, ("independent_review", (first,)))
+        self.assertEqual(plan(first, held, history=start[1], expected=1), start)
+        closed = plan(final, held, review, history=start[1], expected=1)
+        self.assertEqual(closed, ("held_for_recheck", (first, final)))
+        self.assertEqual(plan(final, held, review, history=closed[1], expected=2), closed)
+        self.assertEqual(start[1], (first,))
+
+    def test_conflict_staleness_or_missing_predecessor_never_rewrites_history(self):
+        first, second = pins(HELD), pins(HELD, REVIEW)
+        closed = (first, second)
+        deny = ("quarantine", None)
+        for history, expected in (((), 0), ((first,), 0), ((first,), True), (closed, 1),
+                                  ((second, first), 2), ((first, first, second), 3)):
+            result = plan(second, canonical(HELD), canonical(REVIEW), history=history, expected=expected)
+            self.assertEqual(result, deny)
+        self.assertEqual(plan(pins(ACCEPTED), canonical(ACCEPTED), history=(first,), expected=1), deny)
+        other = dict(REVIEW, decision="quarantine")
+        args = pins(HELD, other), canonical(HELD), canonical(other)
+        self.assertEqual(plan(*args, history=closed, expected=2), deny)
+        self.assertEqual(plan(*args, history=(first,), expected=1), ("quarantine", (first, args[0])))
+        self.assertEqual(closed, (first, second))
