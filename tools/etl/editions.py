@@ -196,7 +196,7 @@ def _active(store: Objects, scope: str, operator: str) -> tuple[dict, bytes, Pla
 
 
 def _load(store: Objects, graph, raw: bytes, plan: Plan, head: dict, old: dict | None,
-          operator: str, *, build: bool) -> Release:
+          operator: str, *, build: bool, table_reviews: dict | None = None) -> Release:
     slot, approved, seal = "EDITIONS#" + plan.scope, head["build"], head["seal"]
     record = root(store, approved, seal, raw)
     require(head["access"].keys() == record["seals"].keys() == record["receipts"].keys() == plan.members.keys())
@@ -221,6 +221,14 @@ def _load(store: Objects, graph, raw: bytes, plan: Plan, head: dict, old: dict |
         require(index == m.index and engine.head == ticket)
         if build:
             engine.build()
+            if table_reviews and k in table_reviews:
+                # Offline staging only, before this ticket is published or read-only.
+                from tools.tablexy import graph as matrix_graph
+                from tools.tablexy.contract import compile_review
+
+                review = table_reviews[k]
+                _, edges = compile_review(review, ticket, index)
+                matrix_graph.stage(engine, operator, review.digest, edges)
         else:
             engine.read_only = True
         return engine
@@ -250,7 +258,8 @@ def attach(store: Objects, graph, scope: str, operator: str, *, local_pages: boo
 
 
 def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access: dict,
-             *, expected: int, operator: str, local_pages: bool = False) -> Release:
+             *, expected: int, operator: str, local_pages: bool = False,
+             table_reviews: dict | None = None) -> Release:
     """One private builder. The sole visible change is the final collection CAS."""
     plan = parse(raw, approved)
     _admit(plan, local_pages)
@@ -269,7 +278,12 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
     if replacing:
         _, prior = _sealed(store, plan.scope, old["build"], old["seal"])
         require(old["access"].keys() == prior.members.keys())
-    live = _load(store, graph, raw, plan, head, old, operator, build=True)
+    if table_reviews is not None:
+        require(type(table_reviews) is dict and table_reviews.keys() <= plan.members.keys())
+        table_reviews = table_reviews.copy()
+    live = _load(store, graph, raw, plan, head, old, operator, build=True, table_reviews=table_reviews)
+    for mid, review in (table_reviews or {}).items():
+        review.check(live.engines[mid].head["ticket"])
     if replacing:
         # Checkpoint only an observed active predecessor. A losing candidate gets no history.
         store.checkpoint(f"EDITION-PRIOR#{plan.scope}#{old['build']}", old["seal"])
@@ -278,7 +292,7 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
 
 
 def rollback(store: Objects, graph, scope: str, approved: str, *, expected: int, operator: str,
-             local_pages: bool = False) -> Release:
+             local_pages: bool = False, table_reviews: dict | None = None) -> Release:
     """Reissue an earlier approval under current grants for exactly the same originals."""
     require(core.matches(core.ID, approved) and type(expected) is int)
     old, _, current = _active(store, scope, operator)
@@ -293,4 +307,4 @@ def rollback(store: Objects, graph, scope: str, approved: str, *, expected: int,
     access = {k: grants[canonical(m.ref)] for k, m in target.members.items()}
     require(store.read("EDITIONS#" + scope) == old)
     return activate(store, graph, raw, approved, prior["ref"], access, expected=expected, operator=operator,
-                    local_pages=local_pages)
+                    local_pages=local_pages, table_reviews=table_reviews)
