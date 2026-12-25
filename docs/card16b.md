@@ -377,3 +377,29 @@ These results are local author checks. No native Windows replay, hosted
 CI, collection integration, held evaluation, private release, AWS work or
 publication was attempted. Keep the prior failure visible and wait for
 independent review before integration.
+
+## Second corrective contract
+
+Independent review of `72166a0` remains a rejection. The previous wrong
+supports were closed, but navigation could still admit arithmetic or
+visual counting, an opaque table could satisfy an entry request, and
+the inherited shortcut could select one of two printed definitions.
+The rival checks also missed an internal article variation and the
+transformation used to match an inverse purpose. The exact external
+questions were unavailable. Freeze [public variants](../tools/grounded/invariants.py)
+before behavior changes and reproduce the reported classes locally.
+
+* Screen calculation and count intent before accepting any navigation
+  verb. Use the declared object type independent of identifier syntax.
+  Preserve direct table navigation and the reviewed row contract.
+* An inherited literal key cannot suppress a competing printed heading.
+  Explicit document restrictions still apply. Inspect all eligible
+  witnesses before nomination coverage can establish uniqueness.
+  Use the same purpose transformation on the support and veto paths.
+  Ignore incidental articles for veto only.
+* Require no incorrect deliveries, no extra citations, exact Source
+  reopens, typed clarification or abstention on conflicts and zero
+  nominations on blocked cases. Preserve the prior games threshold,
+  theatre controls, source authorization, stage counts and pre-fanout
+  interface. Compare on real local Search and Source in both modes.
+  No collection change, new grammar lane or model dependency.
