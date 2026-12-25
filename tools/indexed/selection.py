@@ -248,7 +248,8 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list
         return []
 
 
-def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, list]:
+def select(question: str, assets: list[dict], ranked: list[str], *,
+           keep_matches: bool = False) -> tuple[str, list]:
     inv = nlp.Inventory(assets)
     owners = list(dict.fromkeys(ranked))[:evidence.LIMIT]
     allowed = set(owners)
@@ -310,6 +311,9 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
         if len(matches) > 1:
             if len(targets) != 1:
                 return nlp.EMPTY
+            # V1 must validate the original witnesses before reducing them to choices.
+            if keep_matches:
+                return "ambiguous", sorted(matches, key=lambda p: p.key)
             return "ambiguous", sorted(p.key for p in matches)
         picks.extend(matches)
     # The parser shares a type across bare list members, never a content

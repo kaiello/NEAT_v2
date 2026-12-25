@@ -55,6 +55,7 @@ Cards 7–8 and asset tests explicitly. These are separate measurements.
 | R70 synthetic ingest and retrieval | [Focused commands and scope](pr13.md#integration-checks) | [CLI](../tools/etl/test_cli.py), [skill examples](../tools/etl/test_skills.py), [windows](../tools/etl/test_capacity.py), [normalized import](../tools/etl/hybrid/test_atlas.py), [mixed editions](../tools/etl/hybrid/test_mixed.py), [votes and routes](../tools/etl/hybrid/test_r70.py) |
 | R70 native compatibility | [Initial failure](pr13.md#r70-native-compatibility-correction) and [corrected 61-test inventory](pr13.md#native-replay) | [Offline runner](../tools/etl/check.py), [two-worker ingest](../tools/etl/test_cli.py), [qualified graph](../tools/etl/hybrid/__main__.py) |
 | R70 final E5 transition | [Two-check replay](pr13.md#transition-replay) and [review receipts](pr13.md#candidate-review) | [RuntimeOrder.test_plan_runtime_order_and_disabled_mode](../tools/etl/test_runtime.py), [Slice.test_e5_shards](../tools/etl/test_pipeline.py) |
+| R70/R71 operator skills | [Card 15 public controls](card15.md#public-acceptance-controls) | [Examples and negative checks](../tools/indexed/test_skills.py), [synthetic CLI](../tools/indexed/rehearsal.py) |
 
 ## Replaying the asset experiment
 

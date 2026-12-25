@@ -71,6 +71,10 @@ def attach(rt: handlers.Runtime, run: str, *, operator: str) -> handlers.Runtime
 @dataclass(frozen=True)
 class Reader:
     adapter: Bundle | normalized.Adapter
+    clarification: str | None = None  # Trusted response contract, never an event field.
+
+    def __post_init__(self) -> None:
+        require(self.clarification in (None, "v1"))
 
     def current(self, who: str) -> dict:
         head = self.adapter.current(who)
@@ -92,19 +96,51 @@ class Reader:
         # Reconstruct witnesses on reopened source data, never on ranked quotes.
         index = self.adapter.snapshot(who)
         require(index["assets"] == engine.inventory.assets)
-        status, picks = selection.select(text, index["assets"], ranked)
+        status, picks = selection.select(text, index["assets"], ranked, keep_matches=self.clarification == "v1")
         if status == "ambiguous":
-            for key in picks:
-                outcome, _, _ = self.adapter.path(who, index, key)
-                if outcome not in ("direct", "redirect"):
-                    return dict(status="abstained")
-            result = dict(status=status, candidates=picks)
+            result = self._ambiguity(who, index, picks)
         elif picks:
             result = self._deliver(who, head, index, status, picks)
         else:
             result = dict(status="abstained")
         require(self.current(who) == head)
         return result
+
+    def _ambiguity(self, who: str, index: dict, choices: list[str | selection.Pick], *,
+                   printed: bool = False) -> dict:
+        keys = [c.key if isinstance(c, selection.Pick) else c for c in choices]
+        # The legacy printed route has already checked the common source and every edge.
+        if self.clarification is None and printed:
+            return dict(status="ambiguous", candidates=keys)
+        if not 2 <= len(keys) <= 3 or len(set(keys)) != len(keys):
+            return dict(status="abstained")
+        assets = {a["key"]: a for a in index["assets"]}
+        options = []
+        for key, choice in zip(keys, choices, strict=True):
+            asset = assets[key]
+            if isinstance(choice, selection.Pick) and choice.detail:
+                # A detail cannot branch. Apply the named request's path, budget and
+                # cell checks to each choice separately. Discard the local evidence.
+                proof = self._deliver(who, self.adapter.engine.head, index, "sources", [choice])
+                if proof["status"] != "sources":
+                    return dict(status="abstained")
+            else:
+                outcome, route, path = self.adapter.path(who, index, key)
+                if outcome not in ("direct", "redirect"):
+                    return dict(status="abstained")
+                if self.clarification is None:
+                    continue
+                require(route and route[0] == key and len(route) == len(path) and path[0]["id"] == asset["id"])
+                require(path[0]["evidence"] == [part["id"] for part in asset["parts"]])
+            require(asset["kind"] in ("definition", "text", "figure", "image", "table"))
+            require(asset["id"] == core.identify("asset", self.adapter.engine.head["build"],
+                                                asset["document"], key, asset["kind"]))
+            options.append(dict(id=asset["id"], kind=asset["kind"]))
+        if self.clarification is None:
+            return dict(status="ambiguous", candidates=keys)
+        require(len({item["id"] for item in options}) == len(keys))
+        return dict(status="ambiguous", clarification=True,
+                    prompt="Please specify the full identifier or qualified name.", options=options)
 
     def _deliver(self, who: str, head: dict, index: dict, status: str, picks: list) -> dict:
         by_key = {a["key"]: a for a in index["assets"]}
@@ -116,7 +152,7 @@ class Reader:
                 return dict(status="abstained")
             route, keys, path = self.adapter.path(who, index, pick.key)
             if route == "ambiguous" and len(picks) == 1 and not pick.detail and not pick.redirect:
-                return dict(status="ambiguous", candidates=keys)
+                return self._ambiguity(who, index, keys, printed=True)
             if (route not in ("direct", "redirect") or pick.redirect and route != "redirect"
                     or route == "redirect" and pick.detail):
                 return dict(status="abstained")

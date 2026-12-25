@@ -2,7 +2,7 @@
 from copy import deepcopy
 from dataclasses import replace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from neat import core, handlers
 from neat.local_client import ask, open_source
@@ -97,6 +97,35 @@ class Handler(unittest.TestCase):
                                 (["Washers", "8"], "abstained"), (["Washers", "7"], "sources")):
             record["cells"] = cells
             self.assertEqual(ask(self.rt, "How many washers in T3?")["status"], expected)
+
+    def test_only_fully_reviewed_table_details_can_clarify(self):
+        rt = replace(self.rt, indexed=replace(self.rt.indexed, clarification="v1"))
+        source = dict(version="r5", sha256="d"*64)
+        tables, paths, rows = [], {}, {}
+        for key in ("T3", "T4", "T5"):
+            aid = core.identify("asset", self.head["build"], "manual", key, "table")
+            parts = [dict(page=1, id=key + str(i), quote=q, line=i, method="native", document="manual")
+                     for i, q in enumerate((f"Table {key}: Spares.", "Washers 7"), 1)]
+            tables.append(dict(key=key, id=aid, kind="table", document="manual", parts=parts))
+            paths[key] = ("direct", [key], [dict(id=aid, evidence=[p["id"] for p in parts])])
+            for part in parts:
+                row = dict(part, evidence=part["id"], asset=aid, key=key, kind="table",
+                           version=source["version"], source_sha256=source["sha256"])
+                self.engine.rows[self.head["ticket"] + ":" + part["id"]] = row
+            row["cells"] = ["Washers", "7"]
+            rows[key] = row
+        self.adapter.snapshot.return_value = dict(assets=tables, sources=dict(manual=source))
+        self.engine.inventory.assets = tables
+        self.engine.nominate.return_value = ["T4", "T5", "T3"]
+        self.adapter.path.side_effect = lambda who, index, key: paths[key]
+        question = "How many washers in the table?"
+        self.assertEqual(ask(rt, question), dict(status="ambiguous", clarification=True,
+                         prompt="Please specify the full identifier or qualified name.",
+                         options=[dict(id=t["id"], kind="table") for t in tables]))
+        for cells in (None, ["Washers", "8"]):
+            with patch.dict(rows["T5"], cells=cells):
+                self.assertEqual(ask(rt, "How many washers in T5?"), dict(status="abstained"))
+                self.assertEqual(ask(rt, question), dict(status="abstained"))
 
     def test_suggestion_cannot_answer_a_redirect(self):
         self.engine.nominate.return_value = ["switch"]
