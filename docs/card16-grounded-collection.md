@@ -592,3 +592,25 @@ python -OB -m tools.grounded.ownership_check
 These are Linux synthetic results. Independent successor review, native
 parity and actual-corpus acceptance remain open. The arithmetic hold on
 `Q35-2` remains in force.
+
+## R07/R08/R13/R17/R71 · Polite text navigation contract
+
+On the opt-in route, allow one whole `please` at either edge of an
+otherwise exact `open`, `show`, `find` or `look up` text command. Allow a
+separating comma and the existing final question mark. A trailing
+`please` may precede or follow a complete document, edition and version
+pin. Keep the optional `text` type and every character of the address.
+This rule supplies no other verbs, aliases, answer types or pin defaults.
+
+Before ranking, check the entire eligible inventory for competing literal
+keys. Preserve the original command and the forms exposed by removing
+framing, the verb or the explicit type, with and without final punctuation.
+A rival of any kind vetoes the lookup. Duplicate actual addresses still
+require clarification. Enforce identical competition on the local member,
+even for an omitted nominee. Keep the native-line exception limited to
+intact addresses. Arithmetic, unsupported detail, unverified figures and
+terminal pointers stay outside text navigation.
+
+Freeze paired synthetic checks first. Compare exact results and authorized
+full and range bytes, include denied and stale access, and repeat in both
+Python modes. Leave earlier exercises and receipts intact.
