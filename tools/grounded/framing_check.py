@@ -30,11 +30,17 @@ BOOKS = (
         ("N5 please", "text", "Visit the garden."),
         ("text B9?", "text", "The pier is closed."),
         ("Open text K4", "definition", "Open text K4: A map stand."))),
+    ("hill", "r3", "v3", (("H7", "definition", "H7: A map."),)),
+    ("pond", "r4", "v4", (
+        ("Please open H7", "text", "A lakeside guide."),
+        ("H7 please", "text", "A different index."))),
 )
 PIN = " in trail r1 v1"
 BAY = " in bay r2 v2"
 PDF = {"r1": "6c7f87f198df3c74224023deefa7c9e3c48cf8093166b2e8f0c953a8e6c1b61b",
-       "r2": "de329620c8d926e7ada3f5c5ee63479fe427794ab9a038403daecb02ffedbc18"}
+       "r2": "de329620c8d926e7ada3f5c5ee63479fe427794ab9a038403daecb02ffedbc18",
+       "r3": "fba3183102a9ab01ee9b8fb2b753498cd250f51cf970a74d822a957b465a7bd9",
+       "r4": "2fca8e6596f9d960d6e85f68385f39ce1468de6e319cbd4bb8a433fda8bf28c5"}
 
 
 def trial(store, graph):
@@ -97,6 +103,8 @@ def trial(store, graph):
         deny(other)
     previous = ask(partial, "Please open P3", "sources", "P3")
     ask(partial, "Open text N5 please?", "sources", "N5")
+    ask(reader, "Please open H7")
+    ask(reader, "Show H7 please")
     if errors:
         raise ValueError(canonical(errors).decode())
 

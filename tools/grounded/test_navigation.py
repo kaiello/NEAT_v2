@@ -279,3 +279,14 @@ class PoliteNavigation(TestCase):
         a = item("text-Z8", "text", "A garden gate.")
         for q in ("Please open text-Z8!", "Please open text-Z8??", "Open text-Z8 please."):
             self.assertEqual(policy.select(q, [a], ["text-Z8"]), nlp.EMPTY)
+
+    def test_polite_literal_can_veto_a_printed_fallback(self):
+        for kind, quote in (("definition", "H7: A map."), ("figure", "Figure H7: A map."),
+                            ("table", "Table H7 - Routes")):
+            a = item("H7", kind, quote)
+            for q, literal in (("Please open H7", "Please open H7"), ("Show H7 please", "H7 please")):
+                with self.subTest(kind=kind, q=q):
+                    b = item(literal, "text", "A different item.", "two")
+                    self.assertEqual(policy.select(q, [a], ["H7"])[0], "sources")
+                    self.assertEqual(policy.select(q, [a, b], ["H7"]), nlp.EMPTY)
+                    self.assertFalse(scope.witnesses(q, [dict(a, document="hill"), dict(b, document="bay")]))
