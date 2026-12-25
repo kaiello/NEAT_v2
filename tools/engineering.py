@@ -165,6 +165,17 @@ def check_cloud(results):
                 "corrected Cloud passes need the corrected runtime")
 
 
+def check_milestones(cards, checked):
+    """A Lambda prerequisite needs its own checked result on the same candidate."""
+    revisions = []
+    for key in ("LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"):
+        status = cards[key]["status"]
+        if status in BUILT:
+            require(status == "implemented" and checked.get(key), f"{key}: missing acceptance")
+            revisions.append(checked[key])
+    require(not revisions or set.intersection(*revisions), "Lambda prerequisites need a common revision")
+
+
 def validate(data):
     records = list(rows(data))
     linked = set()
@@ -211,7 +222,11 @@ def validate(data):
             and {"Synthetic14", "Review14", "NativeReview14"} <= set(cards["Adopt14"]["gates"]),
             "Adoption requires integrated checks and independent Cloud and Windows review")
     for key, needs in (("Corpus", {"PR13", "Adopt14"}), ("NLQ", {"Corpus"}),
-                       ("C16", {"NLQ"}), ("C9", {"C8A", "NLQ", "C16"})):
+                       ("C16", {"NLQ"}), ("LegacyPilot", {"C16", "LegacyMap", "LegacyScope"}),
+                       ("LegacyMigration", {"LegacyPilot"}), ("LegacyParity", {"LegacyMigration"}),
+                       ("C16B", {"LegacyMigration"}), ("Review16", {"LegacyMigration", "LegacyParity", "C16B"}),
+                       ("C9", {"C8A", "NLQ", "C16", "Review16"}),
+                       ("C17", {"LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"})):
         require(key in cards and needs <= set(cards[key]["needs"]), f"{key}: missing roadmap prerequisites")
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
@@ -242,14 +257,18 @@ def validate(data):
         if card["status"] in BUILT:
             require(not unmet(data, card), f"{key}: built with unmet prerequisites")
     measured = set()
+    checked = {}
     for r in results.values():
         test = data["test"][r["test"]]
         owner = data["component"][test["component"]]["card"]
         graph.add(r["release"], owner)
         if r["status"] != "pending":
             measured.add(owner)
+            if data["release"][r["release"]]["status"] == "checked":
+                checked.setdefault(owner, set()).add(r["commit"])
         else:
             require(cards[owner]["status"] != "implemented", f"{owner}: pending checks")
+    check_milestones(cards, checked)
     require(all(c in measured or cards[c]["status"] == "review" for c in owners), "missing measurements")
     graph.prepare()
 
