@@ -74,3 +74,8 @@ class Invariants(TestCase):
                 data = [unrelated, *rivals]
                 ranked = [a["key"] for a in data]
                 self.assertEqual(policy.select("What is baton?", data, ranked), nlp.EMPTY)
+
+    def test_symbolic_percentage_and_aggregate_before_lookup(self):
+        for q in ("Find 20% of 80", "Find the total seats visible in Figure X1"):
+            with self.subTest(q=q):
+                self.assertFalse(policy.permitted(q, inventory=nlp.Inventory(TABLE)))
