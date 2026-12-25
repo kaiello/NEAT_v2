@@ -107,6 +107,38 @@ class Staging(unittest.TestCase):
         self.assertIsNone(self.store.read("VOLUME-PROBE#rig"))
         self.assertIsNone(self.store.read("HEAD#rig"))
 
+    def test_physical_continuation_over_window_boundary(self):
+        from tests.card8a_occurrences import sheets
+        from tools.assets8a.inventory import inventory
+
+        lines = [[f"Note {i}."] for i in range(1, 16)] + [
+            ["Figure A1: Front.", "Figure B1: Other."],
+            ["Figure A1 (continued): Back."], ["Figure A1 (continued): Final."]]
+        pdf = sheets(*(tuple(row) for row in lines))
+        # Compare with one contiguous extraction spanning both production windows.
+        full = inventory(pdf, "rig", "r1", "notes", "rev-12", [16, 17, 18])
+        parts = {}
+        for row in full["assets"]:
+            page = row["page"]
+            self.assertEqual(row["status"], "candidate")
+            part = dict(page=page, label=None, line=lines[page-1].index(row["caption"])+1,
+                        method="native", quote=row["caption"], occurrence=row["id"], region=None,
+                        role="continuation" if row["continued"] else "caption")
+            parts.setdefault(row["name"], []).append(part)
+        self.assertEqual({key: [p["page"] for p in group] for key, group in parts.items()},
+                         {"A1": [16, 17, 18], "B1": [16]})
+        transcript = b"".join(core.canonical([n, None, "native", row])+b"\n" for n, row in enumerate(lines, 1))
+        ref = dict(self.doc["source"], sha256=sha256(pdf).hexdigest())
+        self.doc.update(source=ref, pages=18, size=len(pdf), transcript=sha256(transcript).hexdigest(),
+                        assets=[dict(key=k, kind="figure", parts=v) for k, v in parts.items()])
+        self.original = lambda wanted: (ref, pdf)
+        seal = self.stage()
+        self.assertEqual(self.stage(replay=True), seal)
+        with patch.dict(self.doc, assets=self.doc["assets"][:1]), self.assertRaises(ValueError):
+            self.stage()  # The second same-page caption cannot disappear from approval.
+        with patch.dict(parts["A1"][1], occurrence="0"*64), self.assertRaises(ValueError):
+            self.stage()
+
     def test_identity_and_approval(self):
         raw, digest = self.data()
         with self.assertRaises(ValueError):
