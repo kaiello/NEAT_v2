@@ -1,0 +1,126 @@
+"""R01/R07/R08/R70. Synthetic binary originals, no parser or graph."""
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from . import source_blocks as source
+from .pipeline import Objects
+
+
+class SourceBlocks(unittest.TestCase):
+    def setUp(self):
+        self.store = Objects(self.enterContext(TemporaryDirectory()))
+        self.data = bytes(range(256)) * 1024 + b"b" * 262144 + b"tail"
+        self.size = len(self.data)
+        self.ref = dict(key="sources/rig/r1/notes.pdf", version="rev-3", sha256=sha256(self.data).hexdigest())
+
+    def freeze(self, ref=None):
+        return source.freeze(self.store, ref or self.ref, self.size, BytesIO(self.data))
+
+    def read(self, receipt, start=0, stop=1, guard=lambda: None):
+        return source.blocks(self.store, self.ref, self.size, receipt, start, stop, guard)
+
+    def test_short_reads_and_exact_ranges(self):
+        self.assertEqual((source.BLOCK, source.LIMIT), (262144, 67108864))
+
+        class Partial(BytesIO):
+            def read(self, size=-1):
+                if not 0 < size <= 262144:
+                    raise AssertionError("unbounded read")
+                return super().read(min(size, 3103))
+
+        receipt = source.freeze(self.store, self.ref, self.size, Partial(self.data))
+        self.assertEqual(source.load(self.store, self.ref, self.size, receipt), (self.ref, self.data))
+        for start, stop in ((0, self.size), (262143, 262147), (262144, 524288), (524288, self.size)):
+            chunks = list(self.read(receipt, start, stop))
+            self.assertTrue(all(type(c) is bytes and 0 < len(c) <= 262144 for c in chunks))
+            self.assertEqual(b"".join(chunks), self.data[start:stop])
+        for start, stop in ((True, 4), (0, True), (-1, 1), (1, 1), (2, 1), (0, self.size+1)):
+            with self.subTest(start=start, stop=stop), self.assertRaises(ValueError):
+                next(self.read(receipt, start, stop))
+
+    def test_length_version_digest_and_siblings(self):
+        for size in (0, True, -1, 67108865):
+            with self.assertRaises(ValueError):
+                source.freeze(self.store, self.ref, size, BytesIO(self.data))
+        for ref in (dict(self.ref, version="latest"), dict(self.ref, version="null"),
+                    dict(self.ref, key="../notes.pdf"), dict(self.ref, sha256="0"*64)):
+            with self.assertRaises(ValueError):
+                self.freeze(ref)
+        for actual in (self.data[:-1], self.data+b"x", b"x"+self.data[1:]):
+            with self.assertRaises(ValueError):
+                source.freeze(self.store, self.ref, self.size, BytesIO(actual))
+        receipt = self.freeze()
+        for sibling in (dict(self.ref, version="rev-4"), dict(self.ref, key="sources/rig/r1/other.pdf")):
+            other = self.freeze(sibling)
+            self.assertNotEqual(receipt, other)
+            with self.assertRaises(ValueError):
+                next(self.read(other))
+        with self.assertRaises(ValueError):
+            source.load(self.store, self.ref, self.size-1, receipt)
+
+    def test_retry_and_lost_unrequested_tail(self):
+        with patch.object(self.store, "checkpoint", side_effect=InterruptedError), self.assertRaises(InterruptedError):
+            self.freeze()
+        receipt = self.freeze()
+        with patch.object(self.store, "put", side_effect=AssertionError("unexpected write")):
+            self.assertEqual(self.freeze(), receipt)
+            with closing(sqlite3.connect(self.store.path)) as db, db:
+                self.assertEqual(db.execute("DELETE FROM objects WHERE body=?", (b"tail",)).rowcount, 1)
+            with self.assertRaises(ValueError):
+                next(self.read(receipt))  # Page-independent range must still check the last block.
+            with self.assertRaises(ValueError):
+                self.freeze()
+        self.assertIsNone(self.store.read("HEAD#rig"))
+
+    def test_damage_between_preflight_and_delivery(self):
+        receipt = self.freeze()
+        result = self.read(receipt, 0, self.size)
+        self.assertEqual(next(result), self.data[:262144])
+        get = self.store.get
+
+        def changed(ref):
+            data = get(ref)
+            return b"x" * len(data) if data.startswith(b"b"*16) else data
+
+        with patch.object(self.store, "get", changed), self.assertRaises(ValueError):
+            next(result)
+
+    def test_revocation_during_read_and_between_chunks(self):
+        receipt = self.freeze()
+        active = True
+
+        def guard():
+            if not active:
+                raise PermissionError
+
+        result = self.read(receipt, 0, self.size, guard)
+        self.assertEqual(next(result), self.data[:262144])
+        active = False
+        with patch.object(self.store, "get", side_effect=AssertionError("read after revoke")), self.assertRaises(PermissionError):
+            next(result)
+        active, visits, get = True, 0, self.store.get
+
+        def revoke(ref):
+            nonlocal active, visits
+            raw = get(ref)
+            if raw == self.data[:262144]:
+                visits += 1
+                if visits == 2:
+                    active = False
+            return raw
+
+        with patch.object(self.store, "get", revoke), self.assertRaises(PermissionError):
+            next(self.read(receipt, guard=guard))
+
+    def test_check_reads_all_blocks_without_delivery(self):
+        receipt = self.freeze()
+        with patch.object(self.store, "get", wraps=self.store.get) as get:
+            self.assertIsNone(source.check(self.store, self.ref, self.size, receipt, lambda: None))
+            self.assertEqual(get.call_count, 4)  # One receipt plus three blocks.
+        with patch.object(self.store, "read", return_value=None), self.assertRaises(ValueError):
+            source.check(self.store, self.ref, self.size, receipt, lambda: None)
