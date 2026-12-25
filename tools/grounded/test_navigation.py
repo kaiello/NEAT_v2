@@ -163,3 +163,44 @@ class TypedPrefix(TestCase):
             self.assertEqual(policy.select(bad, [a, b], ["R5.2", "R5"]), nlp.EMPTY, bad)
         for q in ("Open Q35-2", "Open text Q35-2", "Open text 35-2"):
             self.assertFalse(policy.permitted(q), q)
+
+
+class LiteralCompetition(TestCase):
+    def test_every_eligible_literal_vetoes_both_partitions(self):
+        from itertools import product
+
+        misses = []
+        for key, verb, kind in product(("P3", "R5.2", "page-7-line-2-at-16"),
+                                       ("open", "show", "find", "look up"),
+                                       ("definition", "text", "table", "figure", "image")):
+            owner = item(key, "text", "Seed packets.")
+            command = f"{verb} text {key}"
+            for question, literal in ((command, "text " + key), (command, command),
+                                      (command.upper(), "text   " + key),
+                                      (command.replace(" ", "  "), "text " + key),
+                                      (command + "?", "text " + key + "?"), (command + "?", command + "?")):
+                rival = item(literal, kind, "Other catalog item.", "two")
+                for assets in ([owner, rival], [rival, owner]):
+                    status = policy.select(question, assets, [key])[0]
+                    split = [dict(a, document=a["id"]) for a in assets]
+                    if status != "abstained" or scope.witnesses(question, assets) or scope.witnesses(question, split):
+                        misses.append((question, kind, literal))
+        self.assertEqual(len(misses), 0, misses[:4])
+
+    def test_full_command_is_a_literal_even_without_a_type(self):
+        a = item("P3", "text", "Summer map.")
+        b = item("Open P3", "text", "Winter map.", "two")
+        self.assertFalse(scope.witnesses("Open P3", [a, b]))
+        self.assertEqual(policy.select("Open P3", [a, b], ["P3", "Open P3"]), nlp.EMPTY)
+
+    def test_distinct_addresses_still_need_their_own_witnesses(self):
+        a = item("P3", "text", "Summer map.")
+        b = item("P3", "text", "Winter map.", "two")
+        c = item("text P30", "definition", "P30: Map rack.", "three")
+        d = item("text P3", "text", "Visitor guide.", "four")
+        for assets in ([a, b, c], [b, c, a]):
+            picks = scope.witnesses("Open text P3", assets)
+            self.assertEqual({p.key for p in picks if p.navigation}, {"one", "two"})
+            self.assertFalse(scope.witnesses("Open text P3", assets + [d]))
+        self.assertEqual(scope.witnesses("Show P3", [a, d]), scope.witnesses("Show P3", [a]))
+        self.assertEqual(policy.select("Show text P3", [a, c], ["text P30"]), nlp.EMPTY)
