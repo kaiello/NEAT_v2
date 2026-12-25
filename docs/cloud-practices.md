@@ -27,8 +27,10 @@ PR #12 covers [`verify`](../.agents/skills/verify/SKILL.md).
 PR #13 applies practice 13 to the [synthetic integration contract](pr13.md).
 Use [ingest](../.agents/skills/ingest/SKILL.md) for staging and
 [review-ingest](../.agents/skills/review-ingest/SKILL.md) for read-only
-inspection. The [R70 roadmap](build-plan.md#r70-ingest-roadmap) defers
-retrieval and evaluation skills until separate corpus authorization.
+inspection. [Card 15](card15.md) adds public rehearsals for
+[validate-corpus](../.agents/skills/validate-corpus/SKILL.md) and
+[blind-eval](../.agents/skills/blind-eval/SKILL.md). Each private stage
+requires separate authorization and independent review.
 
 ## Maintenance proposal
 
