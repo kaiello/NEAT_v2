@@ -19,7 +19,6 @@ _ACTION = re.compile(
 _VISUAL = re.compile(r"\b(?:figure|image|photo|picture|illustration|drawing|diagram|schematic)s?\b")
 _ARTICLE = re.compile(r"^(?:the|a|an) ")
 _RELATION = re.compile(r"\b(?:" + intent.HOST_VERB + r"|shows?|showing|depicting|containing|displays?|mentions?|lists?)\b")
-_ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
 _DETAIL = re.compile(r"\b(?:rows?|columns?|values?|cells?|how to|why|work out|should we|"
                      r"would you choose|and (?:give|provide|tell|make|draft|suggest|draw))\b")
 _OPERATION = frozenset("""
@@ -54,7 +53,7 @@ def _view_request(text: str, subject: str) -> bool:
         return False
     if text.startswith(("where ", "when ", "which ")) and not nlp.REDIRECT.search(text):
         location = re.fullmatch(r"where is (?:the )?(?:([a-z]+) )?([a-z0-9.-]+)", text)
-        return bool(location and (not location[1] or location[1] in nlp.MODES) and _ID.fullmatch(location[2]))
+        return bool(location and (not location[1] or location[1] in nlp.MODES) and printed.ID.fullmatch(location[2]))
     return True
 
 
@@ -91,7 +90,7 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
     relation = _RELATION.search(subject)
     if relation and re.search(r"\d", subject[relation.end():]):
         return False
-    if _ID.fullmatch(text):
+    if printed.ID.fullmatch(text):
         return True
     if nav and re.search(r"\b(?:how|if|whether|what|why|should)\b", subject):
         return False
@@ -248,7 +247,7 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
         r"(?:the )?([a-z]+) (?:of |about |(?:that )?(?:shows|lists|contains) )?(.+)", text)
     if not frame or (kind := nlp.MODES.get(frame[1])) not in ("figure", "image", "table"):
         return None
-    code = _ID.fullmatch(frame[2])
+    code = printed.ID.fullmatch(frame[2])
     wanted = _body(frame[2])
     if code and not text.endswith(frame[1] + " " + code[0]):
         return nlp.EMPTY
@@ -262,9 +261,9 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
             if p.get("role") == "row":
                 continue
             label, _, title = p["quote"].lower().partition(": ")
-            printed = label.removesuffix(" (continued)").removeprefix(kind + " ")
+            codeword = label.removesuffix(" (continued)").removeprefix(kind + " ")
             if code:
-                if i or printed != code[0]:
+                if i or codeword != code[0]:
                     continue
                 captions = [part for part in a["parts"] if part.get("role") != "row"]
                 for part in captions[1:]:
@@ -281,7 +280,7 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
                 if i or words != wanted:
                     return nlp.EMPTY
                 support = (p["id"],)
-            if p.get("role", "caption") != "caption" or not title or label != kind + " " + printed:
+            if p.get("role", "caption") != "caption" or not title or label != kind + " " + codeword:
                 return nlp.EMPTY
             matches.append(selection.Pick(a["key"], support, terminal_kind=kind))
     return _choice(matches, owners)

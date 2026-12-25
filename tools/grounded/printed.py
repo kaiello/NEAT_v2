@@ -9,6 +9,7 @@ from tools.indexed import selection
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
+ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
 _VISUAL = {"figure", "image", "table"}
 
 
@@ -52,6 +53,20 @@ def _consistent(asset: dict, label: tuple) -> bool:
     return True
 
 
+def _requested(subject: str) -> tuple[str, str]:
+    """An explicit single target is independent of every candidate key."""
+    if nlp.JOIN.search(subject) or nlp.REDIRECT.search(subject):
+        return "", ""
+    subject = subject.removeprefix("where is ").removeprefix("what is ").removeprefix("the ")
+    noun, _, name = subject.partition(" ")
+    kind = nlp.MODES.get(noun, "")
+    if kind == "definition":
+        return kind, name.removeprefix("of ").removeprefix("for ")
+    if kind in _VISUAL:
+        return kind, name if ID.fullmatch(name) else ""
+    return "", subject if ID.fullmatch(subject) else ""
+
+
 def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, inherited: bool) -> tuple:
     """A nomination cannot make a hidden printed alternative go away."""
     status, picks = proposal
@@ -60,8 +75,11 @@ def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, i
         return nlp.EMPTY
     subject = intent.NAV_VERB.sub("", text)
     named = SOURCE.fullmatch(subject)
-    scope = _SCOPE.fullmatch(subject) if inherited and not nlp.REDIRECT.search(subject) else None
+    scope = _SCOPE.fullmatch(subject) if not nlp.REDIRECT.search(subject) else None
     source = named[1] if named else scope[2] if scope else None
+    mode, requested = _requested(scope[1] if scope else subject)
+    if named:
+        mode, requested = "definition", named[2]
     labels, groups = {}, defaultdict(list)
     for a in inv.assets:
         if source and a["document"].lower() != source:
@@ -74,6 +92,15 @@ def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, i
         return nlp.EMPTY
     for key in keys:
         asset, label = inv.by_key[key], labels[key]
+        if mode and asset["kind"] != mode:
+            return nlp.EMPTY
+        if requested and status != "ambiguous":
+            # Indefinite articles are framing only when they do not
+            # introduce a different printed heading.
+            if not label or (label[1] != requested and not (
+                    mode == "definition" and requested in ("a " + label[1], "an " + label[1])
+                    and (mode, requested) not in groups)):
+                return nlp.EMPTY
         if asset["kind"] == "text":
             continue
         if not label:
