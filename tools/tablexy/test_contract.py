@@ -4,7 +4,7 @@ from unittest import TestCase
 
 from neat import core
 from tools.etl.hybrid import bridge
-from . import fixture, sample
+from . import fixture, question, reader, sample
 from .contract import SCHEMA, Review, compile_review
 
 
@@ -26,11 +26,11 @@ class Structure(TestCase):
                                    sample._fragment(5, dict(b, occurrence="5"*64), "T8", ref, a["id"])])
         self.doc = core.decode(core.canonical(self.doc))
 
-    def compile(self, doc, allowed=True):
+    def compile(self, doc, allowed=True, *, axes=None):
         raw = core.canonical(doc)
         # Simulate an independently pinned input to isolate structural rejection.
         review = Review(sha256(raw).hexdigest(), lambda: raw, lambda *_: allowed)
-        return compile_review(review, self.head, self.index)
+        return compile_review(review, self.head, self.index, axes=axes)
 
     def test_independent_authority_and_sparse_slots(self):
         with self.assertRaises(ValueError):
@@ -67,3 +67,38 @@ class Structure(TestCase):
             change(*doc["fragments"])
             with self.subTest(line=change.__code__.co_firstlineno), self.assertRaises(ValueError):
                 self.compile(doc)
+
+    def resolve(self, text):
+        axes = []
+        paths, _ = self.compile(self.doc, axes=axes)
+        digest = sha256(core.canonical(self.doc)).hexdigest()
+        state, slot = reader._choose(axes, paths, digest, text, question.parse(text))
+        return paths[slot]["cell"]["text"] if slot else state
+
+    def test_axes_without_any_slot_still_compete(self):
+        page = self.doc["fragments"][1]
+        # Empty one entire North/Oak row and one entire Dry/Low column.
+        page["cells"]["r1c3"]["text"] = "Low"
+        for item in page["bindings"].copy():
+            if item["row"] == 3 or item["column"] == 3:
+                del page["cells"][item["cell"]]
+                page["bindings"].remove(item)
+        q = "XY T8 | X Dry (kg)/Low | Y North/Oak"
+        self.assertEqual(self.resolve(q + " | ordinal 3"), "ambiguous")
+        self.assertEqual(self.resolve(q + " | column 3"), "ambiguous")
+        self.assertEqual(self.resolve(q + " | ordinal 3 | column 3"), "11")
+        self.assertEqual(self.resolve(q + " | ordinal 4 | column 3"), "absent")
+        self.assertEqual(self.resolve(q + " | ordinal 3 | column 4"), "absent")
+        self.assertEqual(self.resolve(q.replace("North/Oak", "West/Lime")), "12")
+
+    def test_literal_prefixes_before_qualifiers(self):
+        page = self.doc["fragments"][0]
+        page["cells"]["r2c3"]["state"] = "blocked"
+        stem = "Find the value in table T8 for row West/Lime and column Dry (kg)/Low"
+        for suffix in (" on page 4", " at ordinal 3", " at column ordinal 3", " in kg", " for blue bins"):
+            page["cells"]["r1c3"]["text"] = "Low" + suffix
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.resolve(stem + suffix + "?"), "ambiguous")
+        page["cells"]["r1c3"]["text"] = "Low on page 4"
+        self.assertEqual(self.resolve(stem + " on page 4 in kg?"), "ambiguous")
+        self.assertEqual(self.resolve("XY T8 | X Dry (kg)/Low | Y West/Lime | page 4 | unit kg"), "12")
