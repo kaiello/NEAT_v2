@@ -1,0 +1,69 @@
+"""Structural controls without any graph writes, external models or original authority."""
+from hashlib import sha256
+from unittest import TestCase
+
+from neat import core
+from tools.etl.hybrid import bridge
+from . import fixture, sample
+from .contract import SCHEMA, Review, compile_review
+
+
+class Structure(TestCase):
+    def setUp(self):
+        ref = dict(key="sources/test/r1/ledger.pdf", version="v1", sha256="9"*64)
+        parts = [dict(page=n, label=f"S-{n}", quote=fixture.CAP[n], line=1, method="native",
+                      region=None, occurrence=str(n)*64, role="caption" if n == 4 else "continuation")
+                 for n in (4, 5)]
+        doc = dict(schema="qualified/v2", scope="test", edition="r1", links=[],
+                   documents=dict(ledger=dict(pages=5, source=ref, assets=[dict(
+                       key="T8", kind="table", parts=parts)])))
+        raw = core.canonical(doc)
+        self.index, _, _ = bridge.project(raw, sha256(raw).hexdigest(), lambda m: m == doc)
+        self.head = dict(scope="test", edition="r1", build=self.index["build"], ticket="a"*64)
+        a, b = self.index["assets"][0]["parts"]
+        self.doc = dict(schema=SCHEMA, scope="test", edition="r1", build=self.head["build"],
+                        fragments=[sample._fragment(4, dict(a, occurrence="4"*64), "T8", ref, None),
+                                   sample._fragment(5, dict(b, occurrence="5"*64), "T8", ref, a["id"])])
+        self.doc = core.decode(core.canonical(self.doc))
+
+    def compile(self, doc, allowed=True):
+        raw = core.canonical(doc)
+        # Simulate an independently pinned input to isolate structural rejection.
+        review = Review(sha256(raw).hexdigest(), lambda: raw, lambda *_: allowed)
+        return compile_review(review, self.head, self.index)
+
+    def test_independent_authority_and_sparse_slots(self):
+        with self.assertRaises(ValueError):
+            self.compile(self.doc, False)
+        paths, edges = self.compile(self.doc)
+        self.assertEqual((len(paths), len({v["cell"] for v in edges})), (31, 29))
+        self.assertEqual(len({e["column"] for e in edges}), 8)
+        self.assertEqual(len({e["row"] for e in edges}), 8)
+        # One merged span still has its other printed slot. Never fill a missing edge.
+        del self.doc["fragments"][0]["bindings"][9]
+        self.assertEqual(len(self.compile(self.doc)[0]), 30)
+
+    def test_correspondence(self):
+        for change in (
+            lambda a, b: a["columns"][0].update(headers=[]),
+            lambda a, b: a["columns"][0].update(headers=["r0c4", "r1c2"]),
+            lambda a, b: a["rows"][0].update(headers=["r2c0", "r3c1"]),
+            lambda a, b: a["bindings"][2].update(note=None),
+            lambda a, b: a["bindings"][2].update(condition=None),
+            lambda a, b: a["bindings"][2].update(condition="red bins"),
+            lambda a, b: a["bindings"][2].update(unit="g"),
+            lambda a, b: a["bindings"][8].update(scope=None),
+            lambda a, b: a["bindings"][0].update(cell="r2c3"),
+            lambda a, b: a["bindings"].append(a["bindings"][0]),
+            lambda a, b: a["cells"]["r2c2"].update(span=[2, 3, 2, 4]),
+            lambda a, b: a["cells"]["r2c2"].update(box=[1, 2, 900, 910]),
+            lambda a, b: a["cells"]["r2c2"].update(line=0),
+            lambda a, b: a["anchor"]["source"].update(version="v2"),
+            lambda a, b: a["anchor"].update(page=5),
+            lambda a, b: b["anchor"].update(previous=None),
+            lambda a, b: b["anchor"].update(occurrence="8"*64),
+        ):
+            doc = core.decode(core.canonical(self.doc))
+            change(*doc["fragments"])
+            with self.subTest(line=change.__code__.co_firstlineno), self.assertRaises(ValueError):
+                self.compile(doc)
