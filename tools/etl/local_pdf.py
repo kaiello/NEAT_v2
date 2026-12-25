@@ -7,6 +7,7 @@ import re
 from neat import core
 from neat.core import require
 from tools.assets8a import portable
+from . import local_linear
 
 MAX_PADDING = 1024
 _TAIL = re.compile(rb"startxref[ \t]*(?:\r\n?|\n)([0-9]{1,9})[ \t]*(?:\r\n?|\n)"
@@ -14,22 +15,28 @@ _TAIL = re.compile(rb"startxref[ \t]*(?:\r\n?|\n)([0-9]{1,9})[ \t]*(?:\r\n?|\n)"
 _XSTREAM = re.compile(rb"[1-9][0-9]{0,8}\s+[0-9]{1,5}\s+obj\b")
 
 
-def _envelope(data: bytes) -> int:
+def _structure(data: bytes) -> tuple[int, local_linear.Layout | None]:
     require(re.match(rb"%PDF-(?:1\.[0-7]|2\.0)[\r\n]", data) and data.find(b"%PDF-", 1) < 0)
     pos = data.rfind(b"startxref", max(0, len(data)-MAX_PADDING-64))
     require(pos > 0 and data[pos-1] in b"\r\n")
     tail = _TAIL.fullmatch(data, pos)
     require(tail and len(tail[2]) <= MAX_PADDING)
     offset = int(tail[1])
-    # A second terminal marker cannot point back into an earlier payload.
-    require(0 < offset < pos and data.rfind(b"%%EOF", 0, pos) < offset)
+    require(0 < offset < pos)
+    linear = local_linear.inspect(data, offset, pos, len(tail[2]))
+    # Only the specifically validated linearized pair may cross an interior EOF.
+    require(linear is not None or data.rfind(b"%%EOF", 0, pos) < offset)
     ending = data[max(0, pos-128):pos].rstrip(b"\t\n\f\r ")
     require((data.startswith(b"xref", offset) and data[offset+4] in b"\t\n\r " and ending.endswith(b">>"))
             or (_XSTREAM.match(data, offset, min(pos, offset+48)) and ending.endswith(b"endobj")))
-    return len(tail[2])
+    return len(tail[2]), linear
 
 
-def _policy(data, pdf, count):
+def _envelope(data: bytes) -> int:
+    return _structure(data)[0]
+
+
+def _policy(data, pdf, count, linear=None):
     # Use ordinary opens only. A named, parsed handler is required, never
     # infer Standard from a byte pattern, a revision or a successful open.
     from pypdf import PdfReader
@@ -54,6 +61,8 @@ def _policy(data, pdf, count):
             require(revision == -1 and "/Encrypt" not in meta.trailer)
             security = "plain"
         require(len(meta.pages) == count)
+        if linear is not None:
+            linear.agree(data, meta, count)
         return security
 
 
@@ -67,7 +76,7 @@ def opened(data: bytes, ref: dict, count: int):
     portable._ref(ref, ref["key"])
     require(core.matches(rf"sources/{core.SLUG}/{core.SLUG}/{core.SLUG}\.pdf", ref["key"])
             and sha256(data).hexdigest() == ref["sha256"])
-    padding = _envelope(data)
+    padding, linear = _structure(data)
     with closing(pdfium.PdfDocument(data)) as pdf:
-        security = _policy(data, pdf, count)
+        security = _policy(data, pdf, count, linear)
         yield pdf, dict(schema="local-pages/v1", security=security, padding=padding)

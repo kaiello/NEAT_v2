@@ -72,15 +72,16 @@ def _role(kind: str, part: Part, previous: Part | None) -> None:
                     and box[0] < box[2] and box[1] < box[3])
 
 
-def _assets(doc: dict, build: str, document: str, typed: bool, seen: set[str]) -> tuple[dict, dict]:
+def _assets(doc: dict, build: str, document: str, typed: bool, seen: set[str],
+            part_limit=4096, bindings=None) -> tuple[dict, dict]:
     locations = set()
     assets, occurrences, labels = {}, {}, {}
-    for item in doc["assets"]:
+    for ordinal, item in enumerate(doc["assets"]):
         core.shape(item, "key kind parts")
         key, kind, parts = item["key"], item["kind"], item["parts"]
         require(_text(key, 240) and any(c.isalnum() for c in key))
         require(kind in ("definition", "text", "figure", "image", "table"))
-        require(key not in assets and type(parts) is list and 1 <= len(parts) <= 4096 - len(occurrences))
+        require(key not in assets and type(parts) is list and 1 <= len(parts) <= part_limit - len(occurrences))
         aid = core.identify("asset", build, document, key, kind)
         asset = dict(key=key, kind=kind, id=aid, document=document, parts=[])
         previous = (0, 0)
@@ -88,9 +89,10 @@ def _assets(doc: dict, build: str, document: str, typed: bool, seen: set[str]) -
             core.shape(p, "page label line method quote occurrence" + (" role region" if typed else ""))
             n, line, label, occ = p["page"], p["line"], p["label"], p["occurrence"]
             require(type(n) is int and 1 <= n <= doc["pages"] and type(line) is int and 1 <= line < 2**31)
-            require(previous < (n, line) and (n, line) not in locations)
+            offset = bindings[ordinal]["lines"][0]["start"] if bindings is not None else 0
+            require(previous < (n, line) and (n, line, offset) not in locations)
             previous = (n, line)
-            locations.add(previous)
+            locations.add((n, line, offset))
             require((label is None or _text(label, 128)) and labels.setdefault(n, label) == label)
             require(p["method"] in ("ocr", "native") and _text(p["quote"], 2048))
             if typed:
@@ -164,12 +166,18 @@ def _documents(doc: dict) -> dict:
 def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool], *,
             volume: bool = False) -> tuple[dict, dict, list[dict]]:
     """The trusted adapter must check every original, segment, reviewed region and anchor."""
-    limit = MAX_BYTES if volume else 16 * 1024**2
+    if volume:
+        from .. import local_manifest, local_spans
+    limit = local_manifest.LIMIT if volume else 16 * 1024**2
     require(type(raw) is bytes and 0 < len(raw) <= limit and sha256(raw).hexdigest() == expected_sha256)
     doc = core.decode(raw)
     require(type(doc) is dict and doc.get("schema") in schemas(volume) and core.canonical(doc) == raw)
     typed = doc["schema"] != "qualified/v1"
     documents = _documents(doc)
+    spans = volume and any(type(d) is dict and "projection" in d for d in documents.values())
+    require(not volume or spans or len(raw) <= MAX_BYTES)
+    require(not spans or len(documents) == 1 and doc["links"] == [])
+    asset_limit, part_limit = (local_spans.MEMBER, local_spans.MEMBER) if spans else (2048, 4096)
     scope, edition = doc["scope"], doc["edition"]
     require(core.matches(core.SLUG, scope) and core.matches(core.SLUG, edition))
     require(type(doc["links"]) is list and len(doc["links"]) <= 4096)
@@ -179,7 +187,7 @@ def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool], *,
     for name, item in documents.items():
         page_only = volume and isinstance(item, dict) and "page_proof" in item
         core.shape(item, "source pages assets" + (" size transcript" if volume else "")
-                   + (" page_proof" if page_only else ""))
+                   + (" page_proof" if page_only or spans else "") + (" projection" if spans else ""))
         ref = item["source"]
         validate_ref(ref)
         require(core.matches(core.SLUG, name) and ref["key"] == f"sources/{scope}/{edition}/{name}.pdf"
@@ -190,20 +198,25 @@ def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool], *,
             require(all(other["sha256"] != ref["sha256"] for other in sources.values()))
         remaining = min(1024, 2048 - pages) if volume else 192 - pages
         require(type(item["pages"]) is int and 1 <= item["pages"] <= remaining)
-        require(type(item["assets"]) is list and 1 <= len(item["assets"]) <= 2048 - len(assets))
+        require(type(item["assets"]) is list and 1 <= len(item["assets"]) <= asset_limit - len(assets))
         pages += item["pages"]
         sources[name] = ref
-        group, parts = _assets(item, build, name, typed, seen)
-        if page_only:
+        if spans:
+            local_spans.profile(item, edition)
+        group, parts = _assets(item, build, name, typed, seen, part_limit,
+                               item["projection"]["bindings"] if spans else None)
+        if page_only and not spans:
             from ..local_pages import profile
             profile(item)
-        require(assets.keys().isdisjoint(group) and len(parts) <= 4096 - len(occurrences))
+        require(assets.keys().isdisjoint(group) and len(parts) <= part_limit - len(occurrences))
         assets.update(group)
         occurrences.update(parts)
     require(len({normalize("NFC", key).casefold() for key in assets}) == len(assets))
     edges = _edges(assets, doc["links"], bundle=typed)
     require(verify(doc) is True and core.canonical(doc) == raw)
     index = dict(scope=scope, edition=edition, build=build, sources=sources, assets=list(assets.values()))
+    if spans:
+        index["page_inventory"] = next(iter(documents.values()))["projection"]["pages"]
     index["projection"] = core.identify("qualified-route", index, edges)
     return index, occurrences, edges
 

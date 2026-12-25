@@ -7,6 +7,7 @@ from neat import core
 from neat.core import canonical, require
 from tools.assets8a import contract, portable
 from tools.assets8a.portable import Ref
+from . import local_manifest
 from .hybrid import bridge
 from .pipeline import Objects, _object
 
@@ -113,7 +114,10 @@ def _document(store: Objects, job: str, name: str, item: dict, original: Origina
         # Reopen the same immutable original on replay. Only a completed
         # proof for this exact manifest can replace the full page scan.
         from . import local_pages
-        if prior is None:
+        if prior is None and "projection" in item:
+            from . import local_spans
+            local_spans.verify(pdf, item)
+        elif prior is None:
             local_pages.verify(pdf, item)
         else:
             local_pages.recheck(pdf, item)
@@ -146,7 +150,7 @@ def stage(store: Objects, raw: bytes, approved: str, original: Original, *,
     slot = "VOLUME#seal#" + approved
     locked = store.read(slot) is not None
     require(not replay or locked)
-    ref = _object(store, "volumes/" + approved + ".json", raw, not locked)
+    ref = local_manifest.put(store, "volumes/" + approved + ".json", raw, not locked)
     documents = {name: _document(store, _job(approved, name), name, item, original, locked)
                  for name, item in manifest["documents"].items()}
     # One atomic, immutable pointer. Failed work never advances HEAD.
@@ -164,8 +168,8 @@ def check(store: Objects, approved: str, seal: Ref) -> bytes:
     core.shape(root, "manifest documents")
     ref = root["manifest"]
     portable._ref(ref, "volumes/" + approved + ".json")
-    require(ref["version"] == ref["sha256"] == approved)
-    raw = store.get(ref)
+    require(ref["version"] == approved)
+    raw = local_manifest.get(store, ref)
     docs = core.decode(raw)["documents"]
     require(root["documents"].keys() == docs.keys())
     for name, receipt in root["documents"].items():

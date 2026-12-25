@@ -95,7 +95,7 @@ def recheck(data: bytes, item: dict) -> None:
         raise ValueError("local_pdf_policy_failed") from None
 
 
-def review(data: bytes, ref: dict, pages: int, *, observe=None) -> dict:
+def review(data: bytes, ref: dict, pages: int, *, observe=None, _inspect=None) -> dict:
     """Trusted offline review. Stream one page at a time. Never log the input."""
     try:
         with local_pdf.opened(data, ref, pages) as (pdf, proof):
@@ -116,6 +116,8 @@ def review(data: bytes, ref: dict, pages: int, *, observe=None) -> dict:
                         label, accepted, excluded, extra, visible = _page(page, lines)
                         quarantine += len(excluded)+extra
                         transcript.update(canonical([n, label, lines, visible, list(excluded.items())]) + b"\n")
+                        if _inspect:
+                            _inspect(n, label, accepted, excluded, extra, lines, visible)
                         if observe:
                             observe(n, label, accepted, excluded, extra)
                         parser.unload_pages((n, n+1))

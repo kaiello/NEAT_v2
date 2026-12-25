@@ -1642,6 +1642,17 @@ The [local PDF compatibility experiment](card16-local-pages.md#synthetic-measure
 covers separately approved native page passages, reader agreement,
 ordinary extraction permission and unchanged original delivery.
 
+See the [local native span profile and evidence](card16-spans.md#synthetic-checks)
+for explicit edition approval, dense manifest bounds, held pages, legacy
+witnesses and one-hop discovery. Independent and native review remain open.
+
+The separate [linearized original controls](card16-linear.md#synthetic-checks)
+cover bounded forward references, permissions, hidden text and readback.
+
+The [first-page and split-run corrections](card16-linear.md#focused-verification)
+record both review failures, live navigation and evidence checks, and the
+requirement to regenerate and review earlier opt-in span projections.
+
 ## Card 16 · R07, R13, R15, R17 and R71 synthetic integration
 
 The [opt-in collection rehearsal](card16-grounded-collection.md#synthetic-linux-results)
