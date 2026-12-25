@@ -523,3 +523,25 @@ done
 
 Independent successor review, native parity and actual-corpus acceptance
 remain separate gates. No broader interpretation or release is authorized.
+
+## R07/R08/R13/R17/R71 · Authorized literal competition
+
+The independent review of `09214dac` found an ownership mismatch.
+A member containing both `P3` and the literal `text P3` abstained on
+`Show text P3`. Splitting those keys between two eligible members
+let the stripped key supply navigation. A local abstention is insufficient
+evidence that the other member has no competing owner.
+
+Freeze a synthetic comparison before changing selection. Check the full
+command, its verb-stripped payload and the actual address, including raw
+and normalized spellings, against every eligible asset of every kind.
+Use one collision rule in the collection and member selector. A collision
+must abstain before nomination and without a locator. A document, edition
+and version pin restricts eligibility. Exclude unauthorized members while
+preserving the hidden-sibling veto. Two eligible text owners of the actual
+address alone still need qualified clarification and both nominations.
+
+Check member order, same-member and split catalogs, different kinds,
+dotted and native line addresses, exact original full/range bytes, grant
+rotation, stale releases and membership changes in both modes. Keep
+arithmetic, pointer, navigation role and source constraints intact.
