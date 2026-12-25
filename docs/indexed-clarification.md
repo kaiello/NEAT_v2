@@ -29,6 +29,22 @@ exact, supported, abstained and denied responses retain their shapes.
 A transport must forward the explicit field unchanged and keep ranked
 candidates separate. It must never infer clarification from a list.
 
+## Eligibility of descriptive choices
+
+A v1 clarification is useful only if the reader can satisfy the request
+after the user resolves the ambiguity. Retain each matching description
+and its evidence through the same eligibility checks used for a single
+named request. Offer the full set only when every choice qualifies.
+If even one lacks support, abstain. Never drop it and offer a smaller
+set, infer cells from text, interpret figures or disclose evidence in
+the question. A failed identity or grant check still withholds access.
+
+An imported table can support whole-table navigation. Its printed rows
+alone cannot authorize detail requests, even when several tables match.
+For ordinary reviewed tables each alternative must have the exact
+header and cell evidence required for named delivery. Keep the default
+candidate contract, prefix families and printed branches unchanged.
+
 ## Synthetic CLI
 
 Pass `--clarification-v1` to the local indexed command to opt in for

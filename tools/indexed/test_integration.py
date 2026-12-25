@@ -14,7 +14,9 @@ from .reader import Reader
 
 class Imported(TestCase):
     def setUp(self):
-        doc = fixture()
+        self._bind(fixture())
+
+    def _bind(self, doc):
         blobs = {k: b"synthetic " + k.encode() for k in doc["documents"]}
         for key, ref in doc["documents"].items():
             ref["source"]["sha256"] = sha256(blobs[key]).hexdigest()
@@ -74,6 +76,28 @@ class Imported(TestCase):
         self.assertEqual([p["part_role"] for p in ask(self.rt, "Show both pages of T8")["evidence"]],
                          ["caption", "continuation"])
         self.assertEqual(ask(self.rt, "parts", who="limited"), dict(status="withheld"))
+
+    def test_unreviewed_table_details_are_not_choices(self):
+        doc = fixture()
+        assets = doc["documents"]["atlas"]["assets"]
+        parts = [dict(p, page=2, label="18", occurrence="4"*64, quote=p["quote"].replace("T8", "T9"))
+                 for p in assets[0]["parts"][:2]]
+        assets.append(dict(key="T9", kind="table", parts=parts))
+        self._bind(doc)
+        self.adapter.engine.nominate.return_value = ["T9", "T8", "drum", "F4"]
+        rt = replace(self.rt, indexed=replace(self.rt.indexed, clarification="v1"))
+        for query in ("How many caps in the table?", "Which table lists caps?"):
+            with self.subTest(query=query):
+                self.assertEqual(ask(self.rt, query), dict(status="ambiguous", candidates=["T8", "T9"]))
+                self.assertEqual(ask(rt, query), dict(status="abstained"))
+                self.assertEqual(ask(rt, query, who="limited"), dict(status="withheld"))
+        for key in ("T8", "T9"):
+            self.assertEqual(ask(rt, f"How many caps in {key}?"), dict(status="abstained"))
+            result = ask(rt, f"Show table {key}")
+            self.assertEqual(result, ask(self.rt, f"Show table {key}"))
+            self.assertEqual(result["status"], "sources")
+            self.assertTrue(all("cells" not in part for part in result["evidence"]))
+        self.assertEqual([o["kind"] for o in ask(rt, "drum")["options"]], ["figure", "table"])
 
     def test_source_boundaries(self):
         self.assertEqual(self.adapter.snapshot("reader"), self.index)

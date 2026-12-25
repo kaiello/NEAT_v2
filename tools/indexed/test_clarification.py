@@ -60,6 +60,23 @@ class Clarification(unittest.TestCase):
                         prompt="Please specify the full identifier or qualified name.",
                         options=[dict(id=self.ids[k], kind="figure") for k in keys]))
 
+    def test_supported_description_requires_every_choice(self):
+        question = "Find the plate figure"
+        self.assertEqual(ask(self.rt, question), ask(self.rt, "B8"))
+        original = Adapter.path
+
+        def redirect(adapter, who, index, key):
+            if key == "B8C":
+                return "redirect", ["B8C", "A2"], [original(adapter, who, index, k)[2][0]
+                                                    for k in ("B8C", "A2")]
+            return original(adapter, who, index, key)
+
+        with patch.object(Adapter, "path", redirect):
+            self.assertEqual(ask(self.rt, question), dict(status="abstained"))
+        row = next(r for r in self.engine.rows.values() if r["key"] == "B8C")
+        with patch.dict(row, version="stale"):
+            self.assertEqual(ask(self.rt, question), dict(status="withheld"))
+
     def test_non_choices_and_incomplete_inventory(self):
         for text in ("...", "B8D", "Which figure does switch point to?"):
             self.assertEqual(ask(self.rt, text), dict(status="abstained"))
