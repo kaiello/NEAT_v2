@@ -19,12 +19,18 @@ class _Source:
     store: Objects
     ref: Ref
     pdf: bytes
+    job: str
+
+    def _key(self, key: str) -> str:
+        # Keep portable references stable but never repopulate another review's shards.
+        require(key.startswith("asset-packages/v1/"))
+        return f"volumes/{self.job}/{key}"
 
     def get(self, ref: Ref) -> bytes:
-        return self.pdf if ref == self.ref else self.store.get(ref)
+        return self.pdf if ref == self.ref else self.store.get(dict(ref, key=self._key(ref["key"])))
 
     def put(self, key: str, raw: bytes) -> Ref:
-        return self.store.put(key, raw)
+        return dict(self.store.put(self._key(key), raw), key=key)
 
 
 def _saved(store: Objects, slot: str, ref: Ref) -> None:
@@ -87,19 +93,18 @@ def _page(page: dict, rows: list, anchors: dict, previous: list, transcript) -> 
     return resolved
 
 
-def _job(name: str, item: dict) -> str:
-    return core.identify("volume-job/v1", contract.PROFILE, name, item)
+def _job(approved: str, name: str) -> str:
+    return core.identify("volume-job/v1", contract.PROFILE, approved, name)
 
 
-def _document(store: Objects, name: str, item: dict, original: Original, locked: bool) -> Ref:
-    job = _job(name, item)
+def _document(store: Objects, job: str, name: str, item: dict, original: Original, locked: bool) -> Ref:
     slot = "VOLUME#document#" + job
     prior = store.read(slot)
     require(not locked or prior is not None)
     observed, pdf = original(dict(item["source"]))
     require(observed == item["source"] and type(pdf) is bytes and len(pdf) == item["size"]
             and sha256(pdf).hexdigest() == observed["sha256"])
-    source = _Source(store, item["source"], pdf)
+    source = _Source(store, item["source"], pdf, job)
     anchors = {(p["page"], p["line"]): (a["key"], a["kind"], p)
                for a in item["assets"] for p in a["parts"]}
     transcript = sha256()
@@ -126,7 +131,7 @@ def stage(store: Objects, raw: bytes, approved: str, original: Original, *, repl
     locked = store.read(slot) is not None
     require(not replay or locked)
     ref = _object(store, "volumes/" + approved + ".json", raw, not locked)
-    documents = {name: _document(store, name, item, original, locked)
+    documents = {name: _document(store, _job(approved, name), name, item, original, locked)
                  for name, item in manifest["documents"].items()}
     # One atomic, immutable pointer. Failed work never advances HEAD.
     seal = _commit(store, slot, dict(manifest=ref, documents=documents), not locked)
@@ -148,7 +153,7 @@ def check(store: Objects, approved: str, seal: Ref) -> bytes:
     docs = core.decode(raw)["documents"]
     require(root["documents"].keys() == docs.keys())
     for name, receipt in root["documents"].items():
-        job = _job(name, docs[name])
+        job = _job(approved, name)
         _saved(store, "VOLUME#document#" + job, receipt)
         doc = portable._json(store, receipt, portable.ROOT_LIMIT)
         require(doc["job"] == job and len(doc["windows"]) == (docs[name]["pages"]+15)//16)

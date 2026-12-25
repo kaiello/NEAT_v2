@@ -51,13 +51,13 @@ def run(graph, store, raw: bytes, digest: str, seal: dict, original,
         def verify(doc):
             return doc == manifest
 
-        for doc in docs.values():
-            checked(doc["source"])
+        require(volumes.stage(store, raw, digest, original, replay=True) == seal)
         engine, _ = qualified.load(graph, staging, "reader", digest, read, verify, volume=True)
         ready = engine.build()  # Includes Native.verify and exact ticket membership.
         require(ready == dict(assets=len(assets), pages=len(pages), passages=parts, visuals=0,
                               online=["fulltext", "vector"]))
-        require(read() == raw and staging("reader") == head and store.cas(slot, expected, head))
+        require(volumes.stage(store, raw, digest, original, replay=True) == seal)
+        require(staging("reader") == head and store.cas(slot, expected, head))
         engine.read_only, engine.current = True, current
         adapter = normalized.Adapter(engine, digest, read, verify, lambda who, ref: checked(ref), volume=True)
         require(adapter.current("reader") == head)
