@@ -1,5 +1,7 @@
-"""R01/R07/R08/R70. Immutable local originals with guarded binary delivery."""
+"""R01/R04/R07/R08/R70. Immutable local originals with guarded binary delivery."""
+from contextlib import closing
 from hashlib import sha256
+import sqlite3
 from typing import BinaryIO, Callable, Iterator
 
 from neat import core
@@ -21,6 +23,15 @@ def _prefix(ref: dict, size: int) -> str:
     return "source-blocks/" + core.identify("source-blocks/v1", ref)
 
 
+def _slot(store: Objects, ref: dict) -> str:
+    """Old digest-keyed stores can contain conflicting versions. Require a fresh store."""
+    with closing(sqlite3.connect(store.path)) as db:
+        if db.execute("SELECT 1 FROM state WHERE pk GLOB 'FROZEN#source-blocks/*' LIMIT 1").fetchone():
+            raise ValueError("legacy_frozen_sources_require_a_fresh_store")
+    # All competing digests and approvals must contend for the same checkpoint.
+    return "SOURCE-VERSION#" + core.identify("frozen-version/v2", ref["key"], ref["version"])
+
+
 def _take(stream: BinaryIO, length: int) -> bytes:
     buf = bytearray()
     while len(buf) < length:
@@ -38,8 +49,12 @@ def freeze(store: Objects, ref: dict, size: int, opened: tuple[Ref, BinaryIO]) -
     observed, stream = opened
     require(type(observed) is dict and observed == ref)
     observed = Ref(**observed)
-    slot = "FROZEN#" + prefix
-    fresh = store.read(slot) is None
+    slot = _slot(store, observed)
+    prior = store.read(slot)
+    fresh = prior is None
+    if not fresh:
+        core.shape(prior, "generation ref")
+        portable._ref(prior["ref"], prefix + "/receipt.json")
     whole, digests = sha256(), []
     for offset in range(0, size, BLOCK):
         part = _take(stream, min(BLOCK, size-offset))
@@ -67,7 +82,9 @@ def _preflight(store: Objects, ref: dict, size: int, receipt: Ref, guard: Guard)
     portable._ref(receipt, prefix + "/receipt.json")
     require(receipt["version"] == receipt["sha256"])
     guard()
-    require(store.read("FROZEN#" + prefix) == dict(generation=1, ref=receipt))
+    slot = _slot(store, ref)
+    guard()
+    require(store.read(slot) == dict(generation=1, ref=receipt))
     guard()
     doc = portable._json(store, receipt, portable.ROOT_LIMIT)
     guard()
