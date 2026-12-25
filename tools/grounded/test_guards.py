@@ -42,6 +42,15 @@ class Guards(TestCase):
         for q in ("How does the manual define The Crown?", "How does the atlas define Crown?"):
             self.assertEqual(policy.select(q, [a, b], ["record:2", "record:1"]), ("abstained", []))
 
+    def test_shorter_catalog_key_does_not_override_printed_name(self):
+        data = [item("rec", "definition", "The Elm: An arts journal."),
+                item("elm", "definition", "Elm: A tree.")]
+        for q in ("What is The Elm?", "Show the definition for The Elm", "Show The Elm entry"):
+            status, picks = policy.select(q, data, ["elm", "rec"])
+            self.assertEqual((status, [p.key for p in picks]), ("sources", ["rec"]), q)
+            self.assertEqual(policy.select(q, data, ["elm"]), ("abstained", []))
+        self.assertEqual(policy.select("What's The Elm for?", data, ["elm", "rec"]), ("abstained", []))
+
     def test_unsupported_detail_cannot_inherit_navigation(self):
         data = [item("V9", "figure", "Figure V9: Roof."), item("X2", "table", "Table X2: Costs."),
                 item("Oak", "figure", "Figure Oak: Site plan.")]
@@ -73,7 +82,8 @@ class Screen(TestCase):
         for q in [q for q, status, _ in QUESTIONS if status == "blocked"] + [
                 "Is the door closed in V9?", "Trace the outline in V9", "What is shown in V9?",
                 "Size a pump for the pool", "Suggest the correct current", "How should we wire the lights?",
-                "Open V9 and work out the distance", "Which photo includes V9?", "Show the row in X2"]:
+                "Can you show me why V9 failed?", "Find V9 and provide installation instructions",
+                "Show a diagram depicting V9", "Open V9 and work out the distance", "Which photo includes V9?", "Show the row in X2"]:
             self.assertEqual(ask(rt, q), dict(status="abstained"), q)
         adapter.engine.nominate.assert_not_called()
         adapter.snapshot.assert_not_called()

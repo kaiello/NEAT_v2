@@ -1,7 +1,7 @@
 """R71. Member-local fallback witnesses. Similarity never authorizes support."""
 import re
 
-from neat import evidence, intent, nlp
+from neat import evidence, intent, nlp, plan
 from tools.indexed import selection
 
 # Screen the entire request before touching any index. Ordinary lookup
@@ -17,15 +17,56 @@ _ACTION = re.compile(
     r"(?:is|are) .+ (?:safe|compliant))\b")
 _VISUAL = re.compile(r"\b(?:figure|image|photo|picture|illustration|drawing|diagram|schematic)s?\b")
 _ARTICLE = re.compile(r"^(?:the|a|an) ")
+_RELATION = re.compile(r"\b(?:" + intent.HOST_VERB + r"|shows?|showing|depicting|containing|displays?|mentions?|lists?)\b")
+_ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
+_DETAIL = re.compile(r"\b(?:rows?|columns?|values?|cells?|how to|why|work out|should we|"
+                     r"would you choose|and (?:give|provide|tell|make|draft|suggest|draw))\b")
+_LISTED = re.compile(r"how many [a-z -]+ are listed in (?:table )?[a-z]+[0-9]+[a-z]?")
+_SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 
 
-def permitted(question: str) -> bool:
-    text = " ".join(question.lower().split())
-    if _ACTION.search(text):
+def _relation(text: str) -> bool:
+    subject = intent.NAV_VERB.sub("", text)
+    return bool(_RELATION.search(subject) and (subject.startswith("which ") or
+                nlp.words(subject) & nlp.MODES.keys() or intent.PAGE.search(subject)))
+
+
+def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
+    """Local preflight only. Bare names need a catalog already authorized by the caller."""
+    text = " ".join(question.lower().replace("’", "'").split()).rstrip("?.!")
+    if (_ACTION.search(text) or _DETAIL.search(text) or intent.VISUAL_QUESTION.search(text)
+            or re.search(r"\b(?:or|and) (?:how|what|why|can|could|should|is|are)\b", text)):
         return False
-    if _VISUAL.search(text) or nlp.CODE.search(text):
-        return not re.search(r"\b(?:mean|imply|depict|count|how many .* (?:see|shown|visible))\b", text)
-    return True
+    if _LISTED.fullmatch(text):
+        return True  # Still requires an aligned reviewed table row at delivery.
+    nav = intent.NAV_VERB.match(text)
+    subject = text[nav.end():] if nav else text
+    relation = _RELATION.search(subject)
+    if relation and re.search(r"\d", subject[relation.end():]):
+        return False
+    if _ID.fullmatch(text):
+        return True
+    if (_VISUAL.search(text) or nlp.CODE.search(text)) and (
+            text.startswith(("what ", "what's ", "how ", "why "))
+            or nlp.words(text) & (plan.PROPERTIES | plan.AXES.keys() | {"mean", "depict", "imply"})):
+        return False
+    if nav and not re.search(r"\b(?:give|provide|i want|i need)\b", nav[0]):
+        return True
+    frame = _unframe(text)
+    if re.match(r"(?:definitions? of |(?:the )?(?:definition|meaning) of |define |entry for |"
+                r"i(?:'m| am) looking for |(?:where|when) (?:do|does|is|are) |where's |"
+                r"which (?:[a-z]+ )?(?:does|do) |(?:which|what) term means |"
+                r"what do (?:you|they) call |is there a (?:name|term) for )", frame):
+        return True
+    if (frame.startswith("which ") and relation or _SOURCE.fullmatch(frame)
+            or re.fullmatch(r"(?:what does .+ mean|what .+ is called|.+[.] what does that mean|"
+                            r"which .+ do you mean|where (?:should|can) i .+)", frame)):
+        return True
+    if re.match(r"what(?: is|'s) ", frame) and not nlp.words(frame) & plan.PROPERTIES:
+        return True
+    return bool(inventory is not None and
+                any(isinstance(group, dict) and text in group
+                    for group in (inventory.by_lower, inventory.prefix, inventory.families)))
 
 
 def _unframe(question: str) -> str:
@@ -35,8 +76,7 @@ def _unframe(question: str) -> str:
                   r"(?:could|can|may) i see )?(?:please )?(?:(?:tell|give|show) me |remind me )?", "", text)
 
 
-def _name(text: str) -> str:
-    noun = _ARTICLE.sub("", text)
+def _name(noun: str) -> str:
     return noun[1:-1] if len(noun) > 2 and noun[0] in ("'", '"') and noun[-1] == noun[0] else noun
 
 
@@ -79,16 +119,23 @@ def _choice(matches: list[selection.Pick], owners: set[str], *, family=False) ->
 
 def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list] | None:
     """A printed headword or a complete one-passage description can identify a definition."""
+    source = _SOURCE.fullmatch(text)
+    if source:
+        # The named document identifies the origin. Never silently
+        # interpret a missing document as the current book.
+        text = "define " + source[2]
+    purpose = re.fullmatch(r"what(?:'s| is) (.+) for", text)
+    if purpose:
+        text = "define " + purpose[1]
     inverse = re.fullmatch(
         r"(?:(?:(?:which|what) term means|what do (?:you|they) call|"
         r"(?:what(?:'s| is) (?:the )?|is there a )(?:term|name) for) (.+)"
         r"|what (.+) is called)", text)
     named = re.fullmatch(
         r"(?:(?:what does (?:the term )?(.+) mean)|(?:what(?:'s| is) |which )?(?:the )?"
-        r"(?:(?:definitions?|meaning) of |entry for |define |"
-        r"how does the (?:handbook|manual|guide|glossary|book) define )(.+)"
+        r"(?:(?:definitions?|meaning) (?:of|for) |entry for |define )(.+)"
         r"|(?:i (?:saw|read|keep seeing|came across) )?['\"](.+?)['\"][.] what does that mean"
-        r"|(?:the )?(.+) entry|which (.+) do you mean|what(?:'s| is) (.+))", text)
+        r"|(.+) entry|which (.+) do you mean|what(?:'s| is) (.+))", text)
     if not (named or inverse):
         return None
     definitions = []
@@ -120,9 +167,19 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
     picks = []
     for noun in names:
         term = _name(noun)
+        # Resolve the complete printed name across the whole member
+        # before considering an indefinite article or a family suffix.
+        exact = any(title == term for _, title, _ in definitions)
+        if term == noun and not exact:
+            term = re.sub(r"^(?:a|an) ", "", term)
         matches, family = [], []
-        for a, title, _ in definitions:
-            if term and term in (title, title.partition(" ")[2]):
+        for a, title, body in definitions:
+            if source and a["document"].lower() != source[1]:
+                continue
+            if purpose and (title != term or "for" not in body.split()):
+                continue
+            suffix = title.partition(" ")[2]
+            if term and (term == title or not exact and _ARTICLE.sub("", term) == suffix):
                 pick = selection.Pick(a["key"], tuple(p["id"] for p in a["parts"]), terminal_kind="definition")
                 (matches if term == title else family).append(pick)
         vote = _choice(matches or family, owners, family=not matches)
@@ -141,7 +198,7 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
         r"(?:the )?([a-z]+) (?:of |about |(?:that )?(?:shows|lists|contains) )?(.+)", text)
     if not frame or (kind := nlp.MODES.get(frame[1])) not in ("figure", "image", "table"):
         return None
-    code = re.fullmatch(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*", frame[2])
+    code = _ID.fullmatch(frame[2])
     wanted = _body(frame[2])
     if code and not text.endswith(frame[1] + " " + code[0]):
         return nlp.EMPTY
@@ -188,8 +245,11 @@ def _clause(text: str) -> tuple[str, ...]:
     return tuple(nlp.singular(w) for w in _body(text))
 
 
+_LANDMARKS = frozenset("gate door doorway entrance exit hall desk counter platform station stop pier".split())
+
+
 def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list]:
-    """Fill one explicit time or place slot in an otherwise complete printed clause."""
+    """One complete clause must identify both the event and the requested slot."""
     frame = re.fullmatch(r"(when|where) (?:does|do i|do|should i|can i) (.+)", text)
     if not frame:
         return nlp.EMPTY
@@ -201,40 +261,56 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
         if a["kind"] != "text":
             continue
         for p in a["parts"]:
-            words = _clause(p["quote"].lower().removesuffix("."))
-            if len(words) <= len(wanted) or {"if", "never", "unless", "no", "only", "or", "and"} & set(words):
+            line = p["quote"].lower().removesuffix(".")
+            # Veto plausible rivals without parsing their values. Numbers,
+            # punctuation and unfamiliar time/place terms may intervene.
+            tokens = iter(nlp.singular(w) for w in re.findall("[a-z]+", line))
+            if not all(w in tokens for w in wanted):
                 continue
+            words = _clause(line)
             gap = len(words) - len(wanted)
+            if gap <= 0 or {"if", "never", "unless", "no", "only", "or", "and"} & set(words):
+                return nlp.EMPTY
             for i in range(2, len(wanted)+1):
                 if i < len(wanted) and wanted[i] not in ("on", "before", "after"):
                     continue
                 if words[:i] + words[i+gap:] != wanted:
                     continue
                 slot = words[i:i+gap]
-                # A preposition alone could equally introduce a time or a manner.
                 place = (len(slot) == 4 and slot[0] in ("at", "in", "beside", "inside", "outside")
-                         and slot[1] == "the" and slot[2] in intent.DIRECTIONS)
+                         and slot[1] == "the" and slot[2] in intent.DIRECTIONS and slot[3] in _LANDMARKS)
                 if (_TIME.fullmatch(" ".join(slot)) if frame[1] == "when" else place):
                     matches.append(selection.Pick(a["key"], (p["id"],), detail=True))
                     break
-    if len({p.key for p in matches}) != len(matches):
-        return nlp.EMPTY
-    return _choice(matches, owners)
+            else:
+                return nlp.EMPTY
+    return _choice(matches, owners) if len(matches) == 1 else nlp.EMPTY
 
 
 def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, list]:
     """Input must be a complete, already authorized snapshot of one member."""
-    if not permitted(question):
+    if not permitted(question, inventory=nlp.Inventory(assets)):
         return nlp.EMPTY
-    prior = selection.select(question, assets, ranked, keep_matches=True)
-    if prior[0] != "abstained":
-        return prior
+    text = _unframe(question)
+    # A shorter key may be embedded in a longer printed title.
+    subject = intent.NAV_VERB.sub("", text)
+    restricted = (_SOURCE.fullmatch(subject) or subject.endswith(" entry")
+                  or re.search(r"\b(?:definitions?|meaning) (?:of|for) ", subject)
+                  or re.fullmatch(r"what(?:'s| is) (?:(?:the|an?) .+|.+ for)", subject)
+                  or (subject.startswith(("what does ", "when ", "where "))
+                      and not nlp.REDIRECT.search(subject) and not subject.startswith("where is ")))
+    if not restricted:
+        prior = selection.select(question, assets, ranked, keep_matches=True)
+        if prior[0] != "abstained":
+            if (_relation(question.lower()) or _LISTED.fullmatch(text)) and any(
+                    not isinstance(p, selection.Pick) or not p.detail for p in prior[1]):
+                return nlp.EMPTY
+            return prior
     owners = set(list(dict.fromkeys(ranked))[:evidence.LIMIT])
     by_key = {a["key"]: a for a in assets}
     if not owners or not owners <= by_key.keys():
         return nlp.EMPTY
-    text = _unframe(question)
-    status, picks = (_definitions(text, assets, owners) or _caption(text, assets, owners)
+    status, picks = (_definitions(subject, assets, owners) or _caption(text, assets, owners)
                      or _passage(text, assets, owners))
     if not picks or not selection.within_budget([by_key[p.key] for p in picks]):
         return nlp.EMPTY
