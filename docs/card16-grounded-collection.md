@@ -208,3 +208,11 @@ claim an unresolved See entry as its terminal witness.
   valid and denied lookups, exact ordered source identities and full and
   range readback with synthetic originals and live local indexes in both
   modes. Preserve earlier results and independent acceptance gates.
+
+The same synthetic requests exposed both failures in the older local
+collection binding. Apply the same terminal and grant rules there.
+Preserve its explicit multi-item navigation grammar. A named, approved
+pointer requested for navigation may retain its own page with the role
+`navigation` only after the destination passes the same checks. A
+definition request still abstains. No changes to the default indexed
+reader, structured Search, Source, link approval grammar or payload limits.

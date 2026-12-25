@@ -148,3 +148,12 @@ class GroundedSearch(TestCase):
                 self.assertEqual(collection._destination(current, check, origin).key, asset["id"])
         for line in ("Fig. F3: See B2.", "See Q4."):
             self.assertFalse(collection._standalone(view(line), check, [target]))
+
+    def test_explicit_local_navigation_keeps_the_granted_origin_only(self):
+        answer = self.case.reader.ask("Show G3 and show G2")
+        self.assertEqual(answer["status"], "sources")
+        self.assertEqual([(r["key"], r["role"]) for r in answer["evidence"]],
+                         [("G3", "support"), ("G2", "navigation")])
+        self.assertEqual(self.case.reader.ask("What is G2?"), dict(status="abstained"))
+        self.case.actor = "partial"
+        self.assertEqual(self.case.reader.ask("Show G3 and show G2"), dict(status="withheld"))

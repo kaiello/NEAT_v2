@@ -30,8 +30,13 @@ def _probe(store, graph, raw, seal, mids, originals, pins, truth):
     grants = {mid: dict(read=["reader", "partial"], source=["reader", "partial"] if ed == "e3" else ["reader"])
               for ed, mid in mids.items()}
     live = editions.activate(store, graph, raw, sha256(raw).hexdigest(), seal, grants, expected=0, operator="reader")
-    reader = collection.enable(edition_reader.Reader(live, lambda: ("rig", "reader")))
-    partial = collection.enable(edition_reader.Reader(live, lambda: ("rig", "partial")))
+    return {mode: _questions(live, bind, originals, truth) for mode, bind in
+            (("grounded", collection.enable), ("local", lambda api: api))}
+
+
+def _questions(live, bind, originals, truth):
+    reader = bind(edition_reader.Reader(live, lambda: ("rig", "reader")))
+    partial = bind(edition_reader.Reader(live, lambda: ("rig", "partial")))
     counts, failures = Counter(), []
 
     def ask(api, question, status, *tags):
@@ -61,6 +66,7 @@ def _probe(store, graph, raw, seal, mids, originals, pins, truth):
     ask(partial, valid, "withheld")
     ask(partial, "What is J2 in catalog e2 v2?", "withheld")
     ask(reader, "What is N7?", "abstained")
+    ask(partial, "Show N7", "withheld")
     ask(partial, "What is B4?", "sources", ("e3", "B4"))
     ask(reader, "What is J2?", "sources", ("e2", "J2"))
     linked = ask(reader, valid, "sources", *LINKS[1])
