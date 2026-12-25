@@ -1,5 +1,5 @@
 """R71. Independent printed evidence and operation checks for a print shop."""
-from unittest import TestCase, main
+from unittest import TestCase
 
 from neat import nlp
 from tools.grounded import policy
@@ -68,7 +68,23 @@ class PrintedEvidence(TestCase):
     def test_operation_before_any_nomination(self):
         for q in ("Find the difference between 42 and 17.", "Show me 42 minus 17."):
             self.assertFalse(policy.permitted(q, inventory=nlp.Inventory(FEES)), q)
+    def test_competing_opening_is_independent_of_nomination_or_order(self):
+        other = record("manual", "folio", "figure", "Fig. F6: Ink well.")
+        for data in ([other, MAPS[0]], [MAPS[0], other]):
+            self.check(data, "Show figure F6", [("abstained", ())], ["F6"])
+        for title in ("Figure G1.2: North booth.", "Table G1: North booth."):
+            wrong = record("manual", "G1", "figure", title)
+            self.check([wrong], "Show figure G1", [("abstained", ())])
 
+    def test_definition_heading_does_not_inherit_an_opaque_key(self):
+        for q in ("Open definition awl", "What is awl?", "Find awl from the guide"):
+            self.check(TOOLS[:1], q, [("abstained", ())])
 
-if __name__ == "__main__":
-    main()
+    def test_document_and_role_restrictions_survive_shortcuts(self):
+        self.check(MAPS, "Open figure F6 from the guide", [("sources", ("F6",))])
+        self.check(MAPS, "Find figure F6 from the manual", [("abstained", ())], ["F6"])
+        self.check(FEES, "Show table T8 and figure F6", [("abstained", ())])
+        for q in ("Show me the difference between 15 and 6", "Find the sum for nine and twelve",
+                  "Locate 48 divided by 2", "Show 39 less 8"):
+            with self.subTest(q=q):
+                self.assertFalse(policy.permitted(q, inventory=nlp.Inventory(FEES)))
