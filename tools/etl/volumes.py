@@ -115,6 +115,8 @@ def _document(store: Objects, job: str, name: str, item: dict, original: Origina
         from . import local_pages
         if prior is None:
             local_pages.verify(pdf, item)
+        else:
+            local_pages.recheck(pdf, item)
         return _commit(store, slot, _receipt(job, item), prior is None)
     source = _Source(store, item["source"], pdf, job)
     anchors = {(p["page"], p["line"]): (a["key"], a["kind"], p)

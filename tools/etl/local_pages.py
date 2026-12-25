@@ -19,14 +19,29 @@ def profile(item: dict) -> None:
             and type(proof["quarantined"]) is int and 0 <= proof["quarantined"] <= 4096*item["pages"])
     for asset in item["assets"]:
         require(asset["kind"] in ("definition", "text"))
-        for p in asset["parts"]:
-            require(p["method"] == "native" and p["role"] == "passage"
-                    and p["occurrence"] is None and p["region"] is None)
+        # Bind one passage independently. A local page identifier is
+        # navigation metadata, never a synthetic definition or alias.
+        require(len(asset["parts"]) == 1)
+        p, = asset["parts"]
+        key, quote = asset["key"], p["quote"]
+        printed = quote.startswith(key + ": ") and bool(quote[len(key)+2:].strip())
+        require(printed or (asset["kind"] == "text" and key in
+                            (quote, f"page-{p['page']}-line-{p['line']}")))
+        require(p["method"] == "native" and p["role"] == "passage"
+                and p["occurrence"] is None and p["region"] is None)
 
 
 def _visible(page):
+    from pypdfium2 import raw
+
     with closing(page.get_textpage()) as tp:
         require(tp.count_chars() <= 128_000)
+        # An invisible scan layer, clipping path or unknown rendering
+        # mode cannot establish visible passage evidence on this page.
+        for i in range(tp.count_chars()):
+            if not chr(raw.FPDFText_GetUnicode(tp, i)).isspace():
+                if raw.FPDFText_GetTextRenderMode(tp, i) not in (0, 1, 2, 4, 5, 6):
+                    return []
         return [s.strip() for s in tp.get_text_bounded().splitlines() if s.strip()]
 
 
@@ -35,12 +50,13 @@ def _label(page, parsed, visible):
     from tools.assets8a.layout import footer
 
     marks = [[s for s in rows if LABEL.fullmatch(s)] for rows in (parsed, visible)]
+    label = footer(page)
     if any(marks):
         if marks[0] != marks[1] or len(marks[0]) != 1:
             return None, None, False
         marker, = marks[0]
-        return LABEL.fullmatch(marker)[1], marker, True
-    label = footer(page)
+        explicit = LABEL.fullmatch(marker)[1]
+        return explicit, marker, not label or label == explicit
     if label and parsed.count(label) == visible.count(label) == 1:
         return label, label, True
     return None, None, True
@@ -56,7 +72,7 @@ def _page(page, lines: list[str]):
     for i, line in enumerate(lines, 1):
         if not agreed or left[line] != 1 or right[line] != 1:
             excluded[i] = "conflict"
-        elif line == marker:
+        elif line == marker or line == label:
             continue
         elif contract.parse(line) or re.match(r"(?i)^(?:fig\.?|figure|image|table|plate)\b", line):
             excluded[i] = "caption"
@@ -68,6 +84,15 @@ def _page(page, lines: list[str]):
     if not accepted and not excluded:
         excluded[0] = "no_native_passage"
     return label, accepted, excluded, unmatched, visible
+
+
+def recheck(data: bytes, item: dict) -> None:
+    """Reconfirm the original policy without re-extracting immutable pages."""
+    try:
+        with local_pdf.opened(data, item["source"], item["pages"]) as (_, proof):
+            require(all(item["page_proof"][k] == value for k, value in proof.items()))
+    except Exception:
+        raise ValueError("local_pdf_policy_failed") from None
 
 
 def review(data: bytes, ref: dict, pages: int, *, observe=None) -> dict:

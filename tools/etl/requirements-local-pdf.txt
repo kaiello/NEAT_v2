@@ -1,0 +1,2 @@
+# Additional metadata reader for the opt-in local page proof only.
+pypdf==6.21.4
