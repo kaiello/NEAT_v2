@@ -98,3 +98,26 @@ class GroundedSearch(TestCase):
         self.assertEqual(self.api.ask("What is G2?"), dict(status="withheld"))
         self.assertEqual(self.api.ask("What does G2 refer to in guide r3 printing-3?"), dict(status="withheld"))
         self.assertNotIn("r2", self.case.calls)
+
+    def test_general_request_screen_precedes_member_fanout(self):
+        with patch.object(collection, "_eligible", wraps=collection._eligible) as available:
+            for q in ("Explain figure L1", "Show the entry in table L1", "Calculate loan terms",
+                      "Find the product of six times five"):
+                self.assertEqual(self.api.ask(q), dict(status="abstained"))
+            available.assert_not_called()
+        self.assertFalse(self.case.calls)
+
+    def test_link_destination_must_agree_with_printed_identity(self):
+        from dataclasses import replace
+        _, check, _, plan = self.api._begin()
+        origin, = plan.links
+        target = plan.links[origin]
+        mid, asset = plan.assets[target]
+        member = plan.members[mid]
+        self.assertEqual(collection._destination(plan, check, origin).key, asset["id"])
+        for rival in (dict(asset, parts=[dict(asset["parts"][0], quote="L2: Orange strip.")]),
+                      dict(asset, key="other", id="other")):
+            assets = [rival] if rival["id"] == asset["id"] else [asset, rival]
+            changed = replace(member, index=dict(member.index, assets=assets))
+            view = replace(plan, members={**plan.members, mid: changed})
+            self.assertIsNone(collection._destination(view, check, origin))
