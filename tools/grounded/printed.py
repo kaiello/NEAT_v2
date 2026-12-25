@@ -7,6 +7,7 @@ from tools.assets8a import contract
 
 ARTICLE = re.compile(r"^(?:the|a|an) ")
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
+_SEE = re.compile(r"see\b")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
 ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
@@ -45,6 +46,20 @@ def _caption(line: str) -> tuple[str, str, bool] | None:
     if match and (match[1] == "image" or match[2].isalpha()):
         return match[1], match[2], bool(match[3])
     return None
+
+
+def terminal(asset: dict) -> bool:
+    """A See instruction can identify a route, never its final witness."""
+    for part in asset["parts"]:
+        line = part["quote"].lower().strip()
+        heading = HEADING.fullmatch(line)
+        body = heading[2].lstrip() if heading else line
+        # A continuation may begin with See. Preserve the colon check for
+        # captions with a preceding abbreviation such as "Fig. F3: See ...".
+        if (_SEE.match(line) or _SEE.match(body) or _SEE.match(line.partition(":")[2].lstrip())
+                or not any(ch.isalnum() for ch in body)):
+            return False
+    return True
 
 
 def identity(asset: dict) -> tuple[str, str] | None:
