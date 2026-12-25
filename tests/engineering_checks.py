@@ -89,6 +89,7 @@ class Trace(unittest.TestCase):
                 self.reject()
         for key, field, item in (("C14", "needs", "C14B"), ("C14", "gates", "ReaderReview14"),
                                  ("Adopt14", "gates", "NativeReview14"),
+                                 ("C17", "gates", "MatrixSynthetic"), ("C17", "gates", "MatrixAcceptance"),
                                  ("C14", "gates", "RegistryReview14"), ("Adopt14", "gates", "Review14")):
             with self.subTest(card=key, missing=item):
                 self.data = deepcopy(self.original)
@@ -105,7 +106,8 @@ class Trace(unittest.TestCase):
                      C16B=("deferred", ["LegacyMigration"], []),
                      Review16=("deferred", ["LegacyMigration", "LegacyParity", "C16B"], []),
                      C9=("deferred", ["C8A", "NLQ", "C16", "Review16"], []),
-                     C17=("deferred", ["LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"], []))
+                     C17=("deferred", ["LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"],
+                          ["MatrixSynthetic", "MatrixAcceptance"]))
         owners = {row["card"] for row in self.original["component"].values()}
         for key, (status, needs, gates) in plans.items():
             with self.subTest(card=key):
@@ -168,7 +170,7 @@ class Trace(unittest.TestCase):
         keys = ("LegacyMigration", "LegacyParity", "C16B", "Review16", "C9")
         data = deepcopy(self.original)
         data["adoption"] = dict(commit=head, release="Frozen")
-        data["card"]["C17"]["gates"] = ["Frozen"]
+        data["card"]["C17"]["gates"].append("Frozen")
         for gate in ("Earlier", "Frozen", "Other"):
             data["release"][gate] = dict(status="checked", path="docs/build-plan.md")
         for key in (*keys, "PR13", "Adopt14", "Corpus", "NLQ", "C16", "LegacyMap", "LegacyScope", "LegacyPilot"):
@@ -180,6 +182,11 @@ class Trace(unittest.TestCase):
             if key in keys:
                 data["result"]["Now" + key] = dict(prior, release="Frozen", commit=head)
                 data["result"]["Other" + key] = dict(prior, release="Other", commit=head)
+        eng.validate(data)
+        self.assertIn("Hold C17 (MatrixAcceptance, deferred)", eng.ready(data))
+        # Simulate independent acceptance only in this local copy of the manifest.
+        data["result"]["MatrixIndependent"].update(status="pass", commit=head)
+        data["release"]["MatrixAcceptance"]["status"] = "checked"
         eng.validate(data)
         self.assertIn("Hold C17 (deferred)", eng.ready(data))
         self.assertIn(head, eng.render(data))

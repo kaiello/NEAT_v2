@@ -1681,3 +1681,8 @@ The [combined regression](table-collection.md#combined-regression)
 records two pointer instructions that crossed the typed cell boundary.
 The [combined results](table-collection.md#combined-results) cover
 the correction, mixed original readbacks, authorization and rollback.
+
+At `d628a2e` offline verification passed 53 of 54 controls in each mode
+and 22 reader checks. The roadmap test still expected no C17 gates.
+R70 requires both existing matrix gates to remain in the board and
+in the simulated adoption check. Removing either must fail validation.
