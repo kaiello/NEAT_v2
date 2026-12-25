@@ -290,3 +290,41 @@ class PoliteNavigation(TestCase):
                     self.assertEqual(policy.select(q, [a], ["H7"])[0], "sources")
                     self.assertEqual(policy.select(q, [a, b], ["H7"]), nlp.EMPTY)
                     self.assertFalse(scope.witnesses(q, [dict(a, document="hill"), dict(b, document="bay")]))
+
+    def test_all_preserved_forms_compete_by_heading_independently_of_alias(self):
+        cases = (("Please open E5", "Please open E5", "E5", "definition"),
+                 ("Show E6 please", "E6 please", "E6", "definition"),
+                 ("Please open text E7", "text E7", "E7", "text"),
+                 ("Open text E7", "text E7", "E7", "text"),
+                 ("Please look up text R5.2?", "Look up text R5.2?", "R5.2", "text"),
+                 ("Please look up text R5.2?", "R5.2?", "R5.2", "text"),
+                 ("Please, find E8, please?", "E8, please?", "E8", "figure"),
+                 ("Open T9 please", "Open T9 please", "T9", "table"))
+        for q, heading, key, kind in cases:
+            line = {"definition": key + ": A gate.", "text": "A garden.",
+                    "figure": "Figure E8: A bridge.", "table": "Table T9 - Fares"}[kind]
+            a = item(key, kind, line)
+            self.assertTrue(policy.select(q, [a], [key])[1], q)
+            for alias in ("sign", heading):
+                for sep in (": ", ". ", " – ", " — "):
+                    with self.subTest(q=q, heading=heading, alias=alias, sep=sep):
+                        line = heading.upper().replace(" ", "  ") + sep + "A sign."
+                        b = item(alias, "definition", line, "two")
+                        for assets in ([a, b], [b, a]):
+                            self.assertFalse(policy.permitted(q, inventory=nlp.Inventory(assets)))
+                            self.assertEqual(policy.select(q, assets, [key]), nlp.EMPTY)
+                            self.assertEqual(selection.select(q, assets, [key], text_navigation=True), nlp.EMPTY)
+                            self.assertFalse(scope.witnesses(q, assets))
+                            self.assertFalse(scope.witnesses(q, [dict(x, document=x["id"]) for x in assets]))
+
+    def test_body_words_and_titles_never_supply_competing_headings(self):
+        q = "Please open text E7"
+        a = item("E7", "text", "A footpath.")
+        for kind, line in (("text", "text E7: A display."), ("definition", "S6: text E7"),
+                           ("figure", "Figure F2: text E7"), ("table", "Table T5 - text E7"),
+                           ("definition", "text E7 extension: A display.")):
+            with self.subTest(kind=kind, line=line):
+                assets = [a, item("sign", kind, line, "two")]
+                self.assertTrue(policy.permitted(q, inventory=nlp.Inventory(assets)))
+                self.assertTrue(policy.select(q, assets, ["E7"])[1][0].navigation)
+                self.assertTrue(scope.witnesses(q, assets)[0].navigation)
