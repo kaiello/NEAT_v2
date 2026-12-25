@@ -36,3 +36,152 @@ release boundaries and outstanding evaluation gates stay in place.
 This is a bounded engineering check. It cannot establish independent NLQ
 acceptance, corpus coverage, production access, cost, deployment approval
 or the suitability of inferred relationships or table answers.
+
+## Local use and limits
+
+Pass an existing trusted [edition reader](../tools/etl/edition_reader.py)
+to [the opt-in binding](../tools/grounded/collection.py). The following
+example uses a synthetic release and a host-supplied session callback.
+
+~~~python
+from collections import Counter
+from tools.etl.edition_reader import Reader
+from tools.grounded.collection import enable
+
+stages = Counter()
+client = enable(Reader(live, session), counts=stages)
+answer = client.ask("What does G2 refer to?")
+if answer["status"] == "sources":
+    for row in answer["evidence"]:
+        response = client.open(row["locator"], "bytes=17-40")
+        if response.status == 206:
+            sample = b"".join(response.body)
+~~~
+
+The counter measures member-local activity. Count final outcomes and bytes
+separately. No caller request field enables the experiment. The existing
+structured `search` and authenticated `open` remain available. The original
+collection binding keeps its ordered multi-clause grammar.
+
+The [scope check](../tools/grounded/scope.py) uses the complete typed
+assets of each authorized source. The member build, document, key and
+kind determine an asset ID. Only pure description checks use these IDs
+as owner tokens across books. Each member retains its original routing
+keys and its own native ranking. A global veto can prevent ranking.
+A surviving proof still needs its exact owner and evidence on the local
+verified path. Match all local proposals to the required proofs before
+returning options or reopening the selected originals. No member score
+can promote a missing proof. Search stays bound to the initial subject
+through delivery. Source rechecks the grant for every locator read.
+
+This narrower English route accepts one request of at most 240 printable
+characters. It supports printed ID and heading lookup, complete purpose
+or caption wording, bounded event time and location, and an explicit
+one-hop printed reference. The shorthand “What is L1?” requires a
+definition and no competing kind. Use “What does G2 refer to?” to request
+both pages of the approved link. An exact origin pin never changes the
+printed target. Simple numeric-bearing IDs are the tested reference form.
+Word-only links, partial source qualifiers, compounds, inferred joins,
+ambiguous descriptions and other unsupported wording may abstain.
+Whole-table navigation yields caption evidence only. No cells, inferred
+values, crops or interpretation are added.
+
+## Development findings
+
+The first focused implementation rejected the collection's short
+definition question before ranking. Four of seven controls failed. The
+narrow definition form restored them without accepting an untyped visual
+request. A live normal-mode run on `23c9fbc` then passed 25 requests,
+but two additional controls on `28d582a` exposed an end-of-Search session
+change and standalone delivery of a printed pointer. Both failed before
+`e409415`. A stricter timing control on `4a78f86` also showed general
+refusals could visit member metadata before rejection. General screening
+now precedes that loop and catalog-specific screening precedes ranking.
+The printed-destination disagreement check passed on first run. All
+earlier controls and [single-member misses](card16b.md) remain visible.
+
+## Reproduction
+
+Linux x86-64. The two parents merged without conflicts at
+`6d676d370058b1d5efdbb4884026da58bc7a31c7`. Synthetic expectations were
+in place at `058d6780b46a71999e2fa73c1fd4683ac08bde9e`. Corrected runtime
+`21d2f43fe415cf160f400bc1bb32321c3b6d1844`, tree
+`0f9deea4b02c68ad961196528060c342c83c8ec5`. Use Python 3.12.14, Neo4j
+Community 5.26.12, OpenJDK 21.0.13, Python driver 6.0.3, Docling Parse
+4.7.1, Docling Core 2.51.1, ReportLab 4.4.9, pypdfium2 4.30.0,
+PDFium 126.0.6462.0, NumPy 2.2.6, ONNX Runtime
+1.23.2 and tokenizers 0.21.4. Set `NEAT_NEO4J_ARCHIVE` to the checked
+Unix archive and `NEAT_MODEL_DIR` to the pinned local E5-small-v2 files
+at revision `ffb93f3bd4047442299a41ebb6fa998a38507c52`. Each live
+command creates its own disposable loopback graph.
+
+~~~sh
+export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+export AWS_EC2_METADATA_DISABLED=true
+export NEAT_RANK_TEST=1
+for mode in "" -O; do
+  python -B $mode -S -m unittest discover -s tools/grounded -t .
+  python -B $mode -S -m unittest discover -s tools/indexed -t .
+  python -B $mode -c 'from tools.etl import embeddings; embeddings.initialize(); import unittest; unittest.main(module=None)' tools.etl.test_grounded_search tools.etl.test_collection_search tools.etl.test_edition_lifecycle tools.etl.test_editions tools.etl.test_source_blocks
+  python -B $mode -S tools/engineering.py --check
+done
+python -B -m tools.grounded.collection_check
+python -B -O -m tools.grounded.collection_check
+python -B -m tools.grounded.printed_check --standalone
+python -B -m tools.etl.collection_smoke
+python -B -O -m tools.grounded.printed_check --standalone
+python -B -O -m tools.etl.collection_smoke
+python -B -I -S tools/verify.py --offline --expect "$(git rev-parse HEAD)"
+~~~
+
+## Synthetic Linux results
+
+Both Python modes agreed on the [three-original exercise](../tools/grounded/collection_check.py).
+The 14 anchors include a duplicate figure ID across editions, a shared
+printed heading under different routing keys, conflicting purpose and
+time passages, an explicit printed reference and a destination that also
+exists in a different edition. Each positive checks ordered row equality,
+including exact part ID, source version, digest, physical and printed
+page, occurrence, role and locator prefix. The reader reopens the full
+original and a range for every returned row.
+
+| Per mode | Result |
+| --- | ---: |
+| Requests matching expected outcomes | 25/25 |
+| Supported / exact clarifications | 7 / 2 |
+| Abstained / withheld | 10 / 6 |
+| Wrong or extra evidence rows | 0 |
+| Full original and range pairs | 9/9 |
+| Denied locator reads returning no bytes | 5/5 |
+| Native full-text / vector calls | 25 / 25 |
+| Controls explicitly requiring zero ranking calls | 9/9 |
+| Same-build grant rotations | 1 |
+
+The count of nine covers four intent controls and five eligibility
+controls with explicit no-call assertions. It is not a count of every
+early exit. The explicit follow returns two ordered source rows. The
+pinned figure query searches only its specified edition. Revoked readers
+and stale locators cannot recover evidence after rotation.
+
+Both modes passed 41 grounded controls, 76 indexed controls and 49
+focused collection, lifecycle and streaming controls. The latter include
+11 new scoped-reader checks. Four new pure scope checks are among the
+41. The engineering board remained at 37 cards and 69 results. The
+offline verifier passed 54 controls in each mode plus 22 reader checks.
+
+For comparison, the existing printed-identity exercise passed 20/20
+with six readback pairs, no wrong supports and no extras per mode.
+The incumbent collection exercise passed 18/18 with 11 pairs, four
+denied locator reads, one reattachment, one grant rotation and one
+rollback in each mode. These separate live regressions started at
+`23c9fbc` and ran alongside the opt-in follow-ups. All files they use
+are identical at the corrected runtime. Their requests are excluded
+from the 25 integrated requests.
+
+No broad benchmark, Windows parity run, separate projection or cell
+adapter integration, private release, legacy or independent questions,
+external inference, cloud operations or hosted CI were attempted here.
+The existing [pilot gates](card16-search.md#pilot-gates) remain open.
+Full catalog checks and member-local readback have no measured
+large-collection latency or cost guarantee.

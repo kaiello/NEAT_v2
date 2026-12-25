@@ -1641,3 +1641,11 @@ and [pilot gates](card16-search.md#pilot-gates) remain separate.
 The [local PDF compatibility experiment](card16-local-pages.md#synthetic-measurements)
 covers separately approved native page passages, reader agreement,
 ordinary extraction permission and unchanged original delivery.
+
+## Card 16 · R07, R13, R15, R17 and R71 synthetic integration
+
+The [opt-in collection rehearsal](card16-grounded-collection.md#synthetic-linux-results)
+checks competing printed witnesses, explicitly authorized references and
+original readback. See the [development findings](card16-grounded-collection.md#development-findings)
+and [reproduction commands](card16-grounded-collection.md#reproduction).
+Default readers and release gates remain unchanged.
