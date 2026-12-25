@@ -46,3 +46,109 @@ Reconcile explicit labels with isolated footer numbers. Exclude pages
 with nonpainting native text and require independent visible-page review
 for other rendering ambiguities. Recheck the original's structural and
 permission classification on every build replay, including attachment.
+
+## Operator contract
+
+Use a fresh isolated local store and graph. In addition to the
+[pinned Linux environment](card14b-acceptance.md#reproduction), install
+the [local metadata dependency](../tools/etl/requirements-local-pdf.txt)
+in the pilot interpreter only. In a process shared with E5, call
+`tools.etl.embeddings.initialize()` before importing Docling, PDFium,
+PyArrow or the graph driver. The [smoke entry point](../tools/etl/local_pages_smoke.py)
+checks this order without changing font selection. Keep third-party
+parser diagnostics and the review callback inside the trusted host.
+
+1. Verify the approved provider key, version, size and SHA-256 against
+   the unchanged original. Freeze through `source_blocks.freeze` and
+   reopen that exact receipt. The existing 64 MiB input, 1,024 pages
+   per document, aggregate limits and E5 token budget apply.
+2. Call [local_pages.review](../tools/etl/local_pages.py) with the
+   unchanged bytes, observed reference, independently established page
+   count and a private `observe` callback. For each physical page it
+   receives `(page, label, accepted, excluded, unmatched)`. The maps
+   use one-based Docling nonempty line numbers. Zero marks a page
+   without native passage evidence. Each eligible line must also appear
+   uniquely and exactly on the same PDFium page after stripping outer
+   whitespace. Layout engines may order lines differently. The last
+   argument counts surplus PDFium observations. Review the original
+   page independently for clipping, overpainting and visibility. A
+   text match or painting mode alone cannot establish pixel visibility.
+3. Record the returned `transcript` and `page_proof` alongside
+   `source`, `size`, `pages` and `assets` in the reviewed document.
+   The transcript commits to both readers' line sets in order, original
+   identity, classifications and exclusions. The proof holds schema
+   `local-pages/v1`, security class, trailing padding length and total
+   excluded observations. This count includes surplus lines, duplicate
+   or conflicting candidates and pages with no usable native text.
+   It does not measure full coverage. Never promote a quarantined
+   alternative or claim uniqueness from an incomplete inventory.
+4. Each approved asset has one native `passage` part with exact label
+   or null, page, line, quote and null occurrence and region. A
+   definition must literally begin with its key followed by a colon,
+   space and content. A text key may also equal the whole line or use
+   `page-2-line-3` for physical page 2, line 3. A document with no
+   approved passage cannot activate. Keep unresolved objects and scans
+   in private review. No page label is inferred from the viewer index.
+5. Independently approve the canonical member and collection. Pass
+   `local_pages=True` only as a trusted operator to [editions.stage,
+   activate, attach and rollback](../tools/etl/editions.py). Staging
+   rechecks every selected anchor and seals the exact proof. Build
+   replay verifies source bytes, policy and immutable receipts, reusing
+   the completed transcript. Changed policy or parser versions require
+   fresh review. Use exact document, edition, version and key pins for
+   isolated readback. Keep broader selection and evaluation separate.
+
+The [admission check](../tools/etl/local_pdf.py) accepts only PDF
+whitespace bytes 00, 09, 0A, 0C, 0D and 20 (hex) after an optional
+terminal line ending. It checks an exact initial header, terminal
+`startxref` offset and table or stream boundary, PDFium xref validity,
+strict pypdf metadata and physical page count. The plain class requires
+agreement on absence of security metadata. The Standard class requires
+a parsed handler name, matching revision and positive effective user
+extraction rights from both libraries. A required password, unavailable
+reader capability or disagreement closes the job. Never use this check
+as general file sanitization or to infer permission to redistribute.
+
+## Synthetic measurements
+
+Base `227d295cc9b157b6f7a40e69882df550f36de811` had prior native
+parity on the bounded collection exercise. This successor needs its
+own independent and native checks. Earlier strict extraction remains
+unchanged. At `8784289` the first live run succeeded. Further controls
+at `f8ada33` reproduced five failures involving unsupported key aliases,
+a conflicting footer, invisible text and missed permission drift on
+replay. All controls remain.
+
+Runtime `724b984f697a2bd552ffeefbc6f23efb02e4102c`, tree
+`44ad149ac511913bcffd20392cc223e9c2afdf66`, passed both Linux modes.
+The test-only extension at `da8d6a0` added parser disagreement,
+per-page reporting and import order checks. Run each Python command
+again with `-O` after `-B`. Use Python 3.12.14, pypdf 6.21.4 and the
+pinned environment above.
+
+~~~sh
+export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false AWS_EC2_METADATA_DISABLED=true
+export NEAT_RANK_TEST=1
+python -B -m unittest -v tools.etl.test_local_pages
+python -B -c 'from tools.etl import embeddings; embeddings.initialize(); import unittest; unittest.main(module=None)' -v tools.etl.test_editions tools.etl.test_edition_lifecycle tools.etl.test_source_blocks tools.etl.test_collection_search tools.etl.test_volumes tools.etl.hybrid.test_volumes
+python -B -m tools.etl.local_pages_smoke
+~~~
+
+Per mode, 12/12 focused checks expanded to 15/15, and 48/48 related
+controls passed. Generated Standard R2 and R3 originals with extraction
+permission opened normally. Denied, password-required and unknown
+handlers failed before Docling extraction. The padding boundary passed
+at 1,024 NUL bytes and failed one byte over. No AES compatibility
+claim is made.
+
+Each live Neo4j/E5 run used a padded original and a permitted Standard
+R3 original, two pages each. Four pinned questions and an ordered
+two-source lookup verified six full files and six 32-byte suffixes
+including the unchanged terminal padding. Read-only attachment and
+one grant rotation succeeded. Three searches and four original opens
+were denied. The synthetic graph had no optional relationships and
+Neo4j reported absent optional edge types. No live OCR, visual-region
+review, private ingestion, sealed evaluation, deployment or full-corpus
+acceptance was exercised. The [migration gates](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+remain in force.

@@ -1637,3 +1637,7 @@ The [collection search checks](card16-search.md#synthetic-linux-results)
 cover authorized hybrid retrieval, exact readback, state limits, reader
 reattachment and grant-preserving rollback. The [earlier failures](card16-search.md#earlier-failures)
 and [pilot gates](card16-search.md#pilot-gates) remain separate.
+
+The [local PDF compatibility experiment](card16-local-pages.md#synthetic-measurements)
+covers separately approved native page passages, reader agreement,
+ordinary extraction permission and unchanged original delivery.
