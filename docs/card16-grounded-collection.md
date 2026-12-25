@@ -738,3 +738,40 @@ a heading with an unrelated key, a local rival and an excluded member.
 Require abstention before ranking when both alternatives are eligible.
 Check full and range readback when a pin or grant excludes the rival.
 Retain the existing nomination, role, edition, terminal and Source gates.
+
+## Address punctuation results
+
+R07/R08/R13/R17/R71. Independent review rejected `bcbb7e31` for plain
+typed commands that lost the final question mark on the address.
+The [live comparison](../tools/grounded/punctuation_check.py) at `533d0ae`
+reproduced all four reported deliveries. Across four verbs and a pinned
+same-member case, 13 collection requests and four direct requests
+returned unwanted navigation links per mode. The [selector matrix](../tools/grounded/test_navigation.py)
+at `1e08922` missed 48 of 384 collision cases per mode.
+
+Runtime `5fb8ae941d2233f03264f0e95544fd78e8bc716c`, tree
+`65bde0b920f22d4810bf89fd4297d83cd1c54ddb`, uses the same complete
+address forms for plain and polite commands. It preserves punctuation
+for the collision check only. The exact address still needs a nomination
+and an authorized original. The arithmetic restriction on `Q35-2` and
+the figure and terminal checks remain.
+
+Both Linux modes passed the 384 cases and all 112 new live requests
+per mode. All 102 abstentions and two withheld results had no links or
+ranking calls. Eight navigation results reopened the exact full original
+and bytes 17 through 40. Ten denied opens returned no bytes. The prior
+75 printed-heading and 40 polite-command requests produced byte-identical
+reports. All 72 grounded, 76 indexed and 24 collection tests passed per
+mode. Independent successor review, native parity and actual acceptance
+remain open.
+
+Use the [pinned environment](#reproduction) and run the following.
+
+~~~sh
+for mode in -B -OB; do
+  python "$mode" -S -m unittest tools.grounded.test_navigation
+  python "$mode" -m tools.grounded.punctuation_check
+  python "$mode" -m tools.grounded.heading_check
+  python "$mode" -m tools.grounded.framing_check
+done
+~~~

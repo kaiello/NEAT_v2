@@ -1709,3 +1709,7 @@ readbacks after the correction. Independent successor review is pending.
 The [printed ownership comparison](card16-grounded-collection.md#printed-literal-ownership-results)
 records the later failure on unrelated routing keys, the shared veto,
 authorized exact readbacks and remaining review gates.
+
+The [address punctuation comparison](card16-grounded-collection.md#address-punctuation-results)
+records the later plain typed command failure, verified ownership across
+both routes, exact readback and outstanding gates.
