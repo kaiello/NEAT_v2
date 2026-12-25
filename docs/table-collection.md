@@ -42,3 +42,126 @@ an unambiguous third table, exact pins, competing paths, sparse and merged
 coordinates, both syntaxes, printed conditions, negatives, full and range
 bytes, attachment, withdrawal and changed grants. Repeat with optimized
 Python. Retain earlier failed measurements and the independent release gates.
+
+## Trusted binding
+
+Use the [member review contract](table-xy.md#operator-binding). Each key in
+`reviews` is the SHA-256 of an approved canonical member. Its value is a
+`Review` with an independently approved digest, a byte reader and an
+approval callback for that exact member ticket. Review pins belong in the
+operator's configuration. Never take them from the request or approve a
+proposal by hashing it on demand.
+
+```python
+from tools.etl import edition_reader, editions
+from tools.grounded import collection as grounded
+from tools.tablexy import collection
+
+live = editions.activate(store, graph, raw, digest, seal, grants, expected=generation,
+                         operator=operator, table_reviews=reviews)
+api = collection.enable(grounded.enable(edition_reader.Reader(live, session)), reviews=reviews)
+pin = dict(document="ledger", edition="r1", version="v1")
+hit = api.ask("Find the value in table T8 for row West/Lime and column Dry (kg)/Low?", source=pin)
+exact = api.search(dict(question="XY T8 | X Dry (kg)/Low | Y West/Lime", source=pin))
+if exact["status"] == "sources":
+    locator = exact["evidence"][0]["locator"]
+    full = api.open(locator)
+    part = api.open(locator, "bytes=11-49")
+```
+
+The X/Y port uses a separate source field. It never strips a possible
+literal label to infer a document pin from free text. Omit the field to
+check all members. A printed table ID with multiple owners requires a
+pin even if one owner has no reviewed cell or differs in its axes. With
+a unique table, the member resolver compares every eligible printed path
+before joining declared slots. Only table and axis identities establish
+the lookup. Index scores cannot certify values.
+
+The [activation hook](../tools/etl/editions.py) builds the reviewed slots
+under the unpublished member ticket. Supply current ticket approvals again
+on rotation or rollback. Attachment only reads. A missing review cannot
+remove a competing table. Missing or withdrawn authority withholds the
+selected owner's cell lookup. A reviewed cell locator commits to the
+principal, collection-bound member ticket, review digest, logical slot and
+caption or continuation ID. The reader verifies the graph and original
+again, then reuses authorized collection streaming with a review guard.
+The legacy standalone URL is discarded. Existing structured page search
+and ordinary grounded navigation remain separate.
+
+## Development findings
+
+The first attempt to reuse the mixed single-member fixture failed full
+collection inventory placement. Its distant captions and mixed third
+page could not establish every required anchor. The new [synthetic
+fixture](../tools/tablexy/collection_fixture.py) uses three fresh native
+printings with adjacent captions, a single vector path per ruled grid and
+independent Poppler word, rule, blank, note and page readback. All 16 pages,
+including F12 and its continuation in each book, enter volume staging.
+The prior scanned fixture remains a separate single-member check.
+
+At freeze `c0500d4` the grounded reader abstained on the exact and English
+unique T9 cells and the two unpinned T8 collision controls. Original page
+requests still worked. The first implementation `3317a61` returned an extra
+absent-cell disposition for an unknown source version. Both live runs
+stopped at that check. Its dispatch guard also swallowed an ordinary
+definition request containing the word “entry”. The regression in
+`fb250ad` failed there. The correction in `336e416` preserves ordinary
+entries, returns plain abstention for unknown pins and rechecks approval
+after reading the review before writing slots.
+
+## Reproduction
+
+Use the [local collection environment](card16-grounded-collection.md#reproduction)
+with the pinned Neo4j archive and offline E5 files. On Linux the checks used
+CPython 3.12.14, Neo4j Community 5.26.12, driver 6.0.3, ONNX Runtime 1.23.2,
+tokenizers 0.21.4, Docling Parse 4.7.1, pypdfium2 4.30.0, ReportLab 4.4.9,
+Poppler 26.05.0 and Tesseract 5.5.0. Run each command in a separate
+process, then repeat with `-OB` in place of `-B`.
+
+```sh
+python -B -S tools/engineering.py --check
+python -B -c 'from tools.etl import embeddings; embeddings.initialize(); import unittest; unittest.main(module=None)' tools.tablexy.test_collection tools.tablexy.test_contract tools.tablexy.test_question tools.indexed.test_integration tools.indexed.test_normalized tools.etl.test_grounded_search tools.etl.test_collection_search tools.etl.test_edition_lifecycle tools.etl.test_editions tools.etl.test_source_blocks
+python -B -m tools.tablexy.collection_check
+python -B -m tools.tablexy.check
+python -B -m tools.tablexy.literals
+```
+
+## Synthetic Linux results
+
+At `f5519906b1b79b37d31fa6cf68eea8348135ec7c` the [live check](../tools/tablexy/collection_check.py)
+agreed under normal and optimized Python. Each run used disposable
+Neo4j and pinned local E5 with three synthetic originals. Indexes were
+built for the collection. Reviewed identities alone resolved the cells.
+
+* Across seven table fragments, 107 declared coordinates comprised
+  99 exact values or ranges, four blanks and four dashes. The five
+  adjacent holes were absent. All 99 returned one matching witness,
+  representing 93 distinct physical value cells because of merged spans.
+  All 99 original PDFs and byte ranges 11 through 49 matched. No blank,
+  dash or absent coordinate emitted a witness.
+* The 41 focused requests overlapped this grid. They gave 15 correct
+  full and range pairs, nine clarifications without links, nine absent,
+  one blank, one dash and six other abstentions. Checks included duplicate
+  paths, literal punctuation, qualifiers, ordinals, span scope, units,
+  continuation, applicability and footnotes. There were no wrong or
+  extra supports. A stricter replacement review separately blocked one
+  lookup and left another unresolved.
+* Both original page links and one cell after read-only attachment
+  reopened exactly. All 99 distinct cell links denied full and range
+  reads on review withdrawal and again after generation and grant
+  rotation. Withdrawal before the first streamed block emitted no
+  bytes. An attempted activation with withdrawn approvals left the
+  previous head intact.
+* The standalone member checks retained 86 full and range pairs,
+  two page pairs and 43 revoked links. Literal controls retained
+  11 pairs, six clarifications and eight revoked links in each mode.
+  The focused unit suite passed 69 tests in each mode.
+
+The concurrent live collection runs took 106.667 and 111.189 seconds
+respectively including setup, indexing and shutdown. These times do
+not measure request latency. The checks used the local reader API.
+No hosted handler, CLI for this opt-in port, native parity, external
+CI, independent real-cell review or deployment was exercised. The
+separate pointer and projection changes require their own combined
+rehearsal. [MatrixAcceptance](table-xy.md#acceptance-still-pending)
+and the collection pilot gates remain open.

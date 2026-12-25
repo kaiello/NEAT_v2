@@ -1649,3 +1649,10 @@ checks competing printed witnesses, explicitly authorized references and
 original readback. See the [development findings](card16-grounded-collection.md#development-findings)
 and [reproduction commands](card16-grounded-collection.md#reproduction).
 Default readers and release gates remain unchanged.
+
+## Card 16 · R07, R08, R17, R42, R52 and R71 reviewed table lookup
+
+The [collection results](table-collection.md#synthetic-linux-results) cover
+cell identity, original readback and withdrawal in both Python modes.
+See [earlier failures](table-collection.md#development-findings) and
+[reproduction](table-collection.md#reproduction). MatrixAcceptance is pending.
