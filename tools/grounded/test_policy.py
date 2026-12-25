@@ -58,6 +58,40 @@ class Witness(TestCase):
                   "Definitions of paper flower and silk crane", "What do you call a bird made of steel?"):
             self.assertEqual(self.resolve(q), ("abstained", []), q)
 
+    def test_printed_names_and_codes_on_opaque_owners(self):
+        self.assets.extend([item("def:3", "definition", "leaf frame. A border of leaves."),
+                            item("catalog:4", "figure", "Figure G2.3: Leaf border.")])
+        self.assertEqual(self.resolve("What does leaf frame mean?"), ("sources", ["def:3"]))
+        self.assertEqual(self.resolve("Which term means a border of leaves?"), ("sources", ["def:3"]))
+        self.assertEqual(self.resolve("Where is figure G2.3?"), ("sources", ["catalog:4"]))
+        self.assertEqual(self.resolve("Where is figure G2?"), ("abstained", []))
+        self.assertEqual(self.resolve("Where is table G2.3?"), ("abstained", []))
+
+    def test_omitted_partial_or_continued_competitor(self):
+        q = "Which illustration shows the panel below the handle?"
+        second = item("F8", "figure", "Figure F8: Panel below the handle at night.")
+        self.assets.append(second)
+        self.assertEqual(self.resolve(q, ["F9"]), ("abstained", []))
+        second["parts"][0]["quote"] = "Figure F8: Case."
+        second["parts"].append(dict(id="F8-c", page=2, role="continuation",
+                                    quote="Figure F8 (continued): Panel below the handle."))
+        self.assertEqual(self.resolve(q, ["F9"]), ("abstained", []))
+        d = item("entry:4", "definition", "folded note: A bird made of folded paper.")
+        d["parts"].append(dict(id="other", page=2, role="passage", quote="Only for holidays."))
+        self.assets.append(d)
+        self.assertEqual(self.resolve("What do you call a bird made of folded paper?", ["entry:1"]),
+                         ("abstained", []))
+
+    def test_single_letter_qualifiers_remain_content(self):
+        self.assets[-1] = item("T5", "table", "Table T5: Gate A dimensions.")
+        for q in ("Which drawing shows panel A below the handle?", "Where is the table of gate dimensions?"):
+            self.assertEqual(self.resolve(q), ("abstained", []))
+
+    def test_no_location_from_an_arbitrary_preposition(self):
+        for tail in ("in July", "at noon on Friday", "in silence", "at the weekend"):
+            self.assets[-1] = item("note", "text", f"The parade starts {tail}.")
+            self.assertEqual(self.resolve("Where does the parade start?"), ("abstained", []))
+
     def test_no_time_inferred_from_adjacent_words(self):
         for line in ("The store opens on Fridays.", "The store opens at the corner on Fridays.",
                      "The store never opens at noon on Fridays.", "The store opens at noon on Fridays if requested."):
@@ -81,7 +115,8 @@ class Policy(TestCase):
         for q in ("Compute the stress on the pin", "Can you design a mounting plate?",
                   "Interpret Figure X7", "What does the drawing X7 mean?",
                   "Show X7 and calculate the area", "Please write code to draw a pin.",
-                  "How do I configure the motor?", "Recommend a safe speed", "Diagnose the fault"):
+                  "How do I configure the motor?", "Recommend a safe speed", "Diagnose the fault",
+                  "Build a circuit", "Propose an electrical circuit", "What size motor should I use?"):
             self.assertEqual(ask(self.rt, q), dict(status="abstained"), q)
         for kw in (dict(who="limited"), dict(edition="r2"), dict(generation=2)):
             self.assertEqual(ask(self.rt, "Compute the area", **kw), dict(status="withheld"))
