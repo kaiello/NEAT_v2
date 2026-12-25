@@ -4,11 +4,11 @@ from hashlib import sha256
 import re
 
 from neat import handlers, query
-from neat.core import require
+from neat.core import identify, require
 from tools.indexed.normalized import Adapter
 from tools.indexed.reader import Reader
 from . import graph, question
-from .contract import Review, compile_review
+from .contract import Axes, Review, compile_review
 
 
 def stage(rt: handlers.Runtime, review: Review, *, operator: str) -> None:
@@ -31,24 +31,39 @@ def enable(rt: handlers.Runtime, *, review: Review) -> handlers.Runtime:
     return replace(rt, indexed=Matrix(rt.indexed, review))
 
 
-def _choose(paths: dict, q: dict) -> tuple[str, str | None]:
-    # Keep blocked and unresolved competitors until ambiguity has been decided.
-    found = []
-    for uid, p in paths.items():
-        a, col, row = p["anchor"], p["column"], p["row"]
-        if (a["table"].casefold() == q["table"].casefold()
-                and q["page"] in (None, a["page"])
-                and q["ordinal"] in (None, row["position"] + 1)
-                and col["path"][-len(q["x"]):] == q["x"]
-                and row["path"][-len(q["y"]):] == q["y"]):
-            found.append(uid)
-    if len(found) > 1:
+def _coordinates(axes: list[Axes], q: dict) -> tuple[list, list]:
+    """Resolve physical identities using reviewed axes alone, including empty ones."""
+    rows, columns = [], []
+    for f in axes:
+        if f.table.casefold() != q["table"].casefold() or q["page"] not in (None, f.page):
+            continue
+        local = [y for y in f.rows.values() if q["ordinal"] in (None, y["position"] + 1)
+                 and y["path"][-len(q["y"]):] == q["y"]]
+        if local:
+            rows.extend(local)
+            # Repeated headers on another fragment do not compete for this row.
+            columns.extend(x for x in f.columns.values() if q.get("column") in (None, x["position"] + 1)
+                           and x["path"][-len(q["x"]):] == q["x"])
+    return rows, columns
+
+
+def _choose(axes: list[Axes], paths: dict, digest: str, text: str, q: dict) -> tuple[str, str | None]:
+    # A printed suffix can look exactly like a unit, page or other qualifier.
+    # Test longer literals before allowing the shorter parse to choose a cell.
+    for probe in question.longer_headers(text, q):
+        if all(_coordinates(axes, probe)):
+            return "ambiguous", None
+    rows, columns = _coordinates(axes, q)
+    if not rows or not columns:
+        return "absent", None
+    if len(rows) != 1 or len(columns) != 1:
         return "ambiguous", None
-    if found:
-        p = paths[found[0]]
-        if (p["column"]["path"] == q["x"] and p["row"]["path"] == q["y"]
-                and q["unit"] in (None, p["unit"]) and q["condition"] == p["condition"]):
-            return p["state"], found[0]
+    row, col = rows[0], columns[0]
+    if row["path"] == q["y"] and col["path"] == q["x"]:
+        slot = identify("xy-slot", digest, row["id"], col["id"])
+        p = paths.get(slot)
+        if p and q["unit"] in (None, p["unit"]) and q["condition"] == p["condition"]:
+            return p["state"], slot
     return "absent", None
 
 
@@ -64,13 +79,14 @@ class Matrix:
     def current(self, who: str) -> dict:
         return self.base.current(who)
 
-    def _snapshot(self, who: str, head: dict) -> tuple[dict, dict]:
+    def _snapshot(self, who: str, head: dict) -> tuple[dict, dict, list[Axes]]:
         self.review.check(head["ticket"])
         index = self.adapter.snapshot(who)
-        paths, edges = compile_review(self.review, head, index)
+        axes = []
+        paths, edges = compile_review(self.review, head, index, axes=axes)
         graph.verify(self.adapter.engine, who, self.review.digest, edges)
         require(self.current(who) == head)
-        return index, paths
+        return index, paths, axes
 
     def _finish(self, who: str, head: dict) -> None:
         self.review.check(head["ticket"])
@@ -84,11 +100,11 @@ class Matrix:
             if re.fullmatch(r"(?:show|open) table [\w][\w.()-]*", body["question"].strip(), re.I):
                 return self.base.lookup(who, body)
             return dict(status="abstained")
-        index, paths = self._snapshot(who, head)
-        state, slot = _choose(paths, q)
+        index, paths, axes = self._snapshot(who, head)
+        state, slot = _choose(axes, paths, self.review.digest, body["question"], q)
         if state == "ambiguous":
             result = dict(status="ambiguous", clarification=True,
-                          prompt="Specify the full row and column paths, viewer page and row ordinal.")
+                          prompt="Use exact X/Y paths, viewer page and row or column ordinals.")
         elif state in ("value", "range"):
             result = self._support(who, head, index, slot, paths[slot])
         else:
@@ -129,7 +145,7 @@ class Matrix:
         if head["ticket"] + ":" + eid in self.adapter.engine.rows:
             # Existing page links remain ordinary qualified citations.
             return self.base.reopen(who, eid, params)
-        _, paths = self._snapshot(who, head)
+        _, paths, _ = self._snapshot(who, head)
         p = paths[eid]
         require(p["state"] in ("value", "range"))
         data, observed = self.base.reopen(who, p["anchor"]["caption"], params)

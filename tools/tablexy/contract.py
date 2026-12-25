@@ -144,7 +144,16 @@ def _anchor(a: dict, asset: dict, part: dict, index: dict, prior: str | None) ->
     require(part["id"] == core.identify("qualified-segment", asset["id"], original))
 
 
-def compile_review(review: Review, head: dict, index: dict) -> tuple[dict, list[dict]]:
+@dataclass(frozen=True)
+class Axes:
+    table: str
+    page: int
+    rows: dict
+    columns: dict
+
+
+def compile_review(review: Review, head: dict, index: dict, *,
+                   axes: list[Axes] | None = None) -> tuple[dict, list[dict]]:
     doc = review.open(head, index)
     tables = {a["key"]: a for a in index["assets"] if a["kind"] == "table"}
     fragments = defaultdict(list)
@@ -164,6 +173,9 @@ def compile_review(review: Review, head: dict, index: dict) -> tuple[dict, list[
             _box(f["anchor"]["box"], f["size"])
             cells = _cells(f)
             rows, columns = (_axes(f, cells, kind) for kind in ("row", "column"))
+            if axes is not None:
+                # Retain identities even when an entire axis has no declared intersections.
+                axes.append(Axes(key, part["page"], rows, columns))
             require(type(f["bindings"]) is list and len(paths) + len(f["bindings"]) <= 16384)
             covered = set()
             for item in f["bindings"]:

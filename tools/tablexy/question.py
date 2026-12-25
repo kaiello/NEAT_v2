@@ -7,9 +7,10 @@ _REQUEST = r"(?:what is|show|find) (?:the )?(?:printed )?(?:value|entry)"
 _ENGLISH = re.compile(
     rf"(?:{_REQUEST} in table ({_NAME})|in table ({_NAME}), {_REQUEST}) "
     r"for (?:the )?row (.+?) and (?:the )?column (.+?)\??", re.I)
-_SUFFIX = re.compile(r" +(on page|at ordinal|in|for) +", re.I | re.ASCII)
-_FIELDS = {"page": "page", "ordinal": "ordinal", "unit": "unit", "for": "condition"}
-_MARKERS = {"on page": "page", "at ordinal": "ordinal", "in": "unit", "for": "for"}
+_SUFFIX = re.compile(r" +(on page|at ordinal|at column ordinal|in|for) +", re.I | re.ASCII)
+_FIELDS = {"page": "page", "ordinal": "ordinal", "column": "column", "unit": "unit", "for": "condition"}
+_MARKERS = {"on page": "page", "at ordinal": "ordinal", "at column ordinal": "column",
+            "in": "unit", "for": "for"}
 _OPERATION = re.compile(r"\b(?:plus|minus|times|divided by|multiplied by|and (?:the )?(?:column|row))\b"
                         r"|(?:[+*=×÷]| - ) *[0-9]", re.I)
 
@@ -55,9 +56,27 @@ def parse(text: str) -> dict | None:
         field, value = field.lower(), value.strip()
         if field not in remaining or not value:
             return None
-        if field in ("page", "ordinal"):
+        if field in ("page", "ordinal", "column"):
             if not re.fullmatch("[1-9][0-9]{0,8}", value):
                 return None
             value = int(value)
         result[_FIELDS[field]] = value
     return result
+
+
+def longer_headers(text: str, parsed: dict):
+    """Veto-only readings of a valid English request. Never split a delimited X key."""
+    if "|" in text:
+        return
+    match = _ENGLISH.fullmatch(text.strip())
+    if not match:
+        return
+    label = match[4]
+    markers = list(_SUFFIX.finditer(label))
+    # A valid request has at most one marker per field. Preserve the printed prefix
+    # and remove only the qualifiers that the longer literal label has absorbed.
+    probe = dict(parsed)
+    for i, m in enumerate(markers):
+        probe[_FIELDS[_MARKERS[m[1].lower()]]] = None
+        stop = markers[i+1].start() if i+1 < len(markers) else len(label)
+        yield dict(probe, x=_path(label[:stop]))
