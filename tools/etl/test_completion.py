@@ -51,7 +51,9 @@ class Completion(unittest.TestCase):
     def test_concurrent_winner_during_completion_read(self):
         # Stage the actual CLI artifacts, then let a second connection finish.
         with patch.object(etl.Objects, "complete", side_effect=sqlite3.OperationalError) as pending:
-            self.assertEqual(self.invoke(1)["status"], "blocked")
+            blocked = self.invoke(1)
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertIsNotNone(pending.call_args, f"completion not reached ({blocked.get('reason', 'unspecified')})")
         run, build, seal = pending.call_args.args
         refs = core.decode(self.store.get(seal))["shards"]
         winner = etl.Objects.existing(self.store.path.parent)

@@ -23,8 +23,9 @@ approval for a pilot.
   synthetic engineering checks on `bc9bfed`.
   [R70](#r70-ingest-roadmap) separates synthetic experiments from adoption and release.
 * [Legacy inventory and mapping](#legacy-inventory-and-crosswalk) run
-  in parallel with Cards 14 and 15. Verify staged integration and a fresh
-  cross-document evaluation before packaging.
+  in parallel with Card 15, alongside synthetic capacity checks. Before
+  any Lambda implementation, require every approved original, known
+  regression parity and fresh independent cross-document acceptance.
 
 ## R70 ingest roadmap
 
@@ -67,8 +68,8 @@ and separate gates](pr13.md#integration-checks) to measured revisions.
 The local graph double alone cannot establish native index behavior.
 
 The [deferred work](#card-15--corpus-and-independent-evaluation) retains
-the original board IDs for corpus access, unseen questions and packaging
-approval. The Lambda build follows the expanded evaluation.
+the original board IDs for corpus access, unseen questions and owner
+approval. See the [Lambda prerequisites](#card-17--lambda-packages-and-console-review).
 
 ## Card 14A · opt-in indexed Search
 
@@ -121,8 +122,10 @@ questions, reuse held sets or hard-code answers.
 
 **Read-only inventory and schema mapping are authorized and active.**
 Keep the legacy graph read-only. The board holds acceptance of the
-private crosswalk (`LegacyMap`) pending review. No migration, pilot,
-publication or promotion is authorized.
+private crosswalk (`LegacyMap`) pending review. Only read-only planning
+and synthetic capacity experiments can proceed alongside Card 15.
+No legacy pilot or actual migration ingest may start before its baseline.
+Publication and promotion require separate approval.
 
 Map legacy record and relationship IDs to the
 [NEAT evidence contract](card14b-bridge.md). Trace each original's
@@ -132,6 +135,13 @@ For links, retain type, direction, endpoints and the supporting passage.
 Preserve legacy IDs, mapping decisions and provenance privately.
 
 ## Card 16A · Legacy pilot and staged integration
+
+The [bounded capacity experiment](card16-capacity.md) may run on
+synthetic inputs in parallel. Its [Linux author run](card16-capacity.md#synthetic-evidence-log)
+and [earlier failures](card16-capacity.md#prior-gaps-retained) belong to
+a separate experimental card. The [edition and streaming successor](card16-editions.md)
+and [authorized collection search](card16-search.md) have separate
+synthetic checks. None grants migration or reader access.
 
 1. **C16** follows the completed Card 15 blind baseline. Freeze the
    migration criteria and compare against that baseline. **LegacyScope**
@@ -143,9 +153,15 @@ Preserve legacy IDs, mapping decisions and provenance privately.
    within a scope and revision. Preserve separate rows, occurrences and
    continuations. Quarantine unresolved mappings and conflicting links.
    Verify Search and Source against the original before a wider pilot.
-3. **LegacyMigration** extends the pilot only within approved scope.
-   Verify each record against its original. Independently verify the
-   printed support and both endpoints of every relationship.
+3. **LegacyMigration** requires ingestion and verification of **every
+   distinct approved original in the full corpus**. Reconcile the frozen
+   owner inventory with the staged manifest by document, edition,
+   version and digest. Account for duplicate mappings and require exact
+   coverage. A pilot, matching totals or a partial release cannot pass.
+   Any missing, truncated, substituted or unverified original blocks
+   acceptance. Apply [validate-corpus](../.agents/skills/validate-corpus/SKILL.md)
+   to each original. Independently verify every promoted record,
+   printed relationship and both endpoints.
    Promote only source-backed evidence and verified edges into
    a staged candidate. Keep the legacy graph intact. Pin exact versions,
    release and generation. Verify [release-scoped index](card14b.md)
@@ -155,11 +171,20 @@ Preserve legacy IDs, mapping decisions and provenance privately.
 
 ## Card 16B · Cross-document evaluation and measured improvements
 
-**C16B** requires verified staged integration. Commission fresh,
-independently authored natural-language questions and citation truth
-across multiple documents and editions. Freeze the candidate, scorer
-and thresholds. Use disjoint, fresh development and blind sets. Keep
-blind questions and expected evidence with the independent evaluator.
+Freeze the verified full-corpus release, runtime, scorer and criteria.
+Require two separate passes on that same candidate.
+
+**LegacyParity** covers known legacy NLQ regressions. An independent
+reviewer checks every expected result against the pinned originals and
+printed references. Quarantine unresolved or conflicting cases. Report
+the entire frozen denominator, passes, misses, skips and quarantines.
+Require every case to pass. Missing coverage or any unresolved case
+blocks parity. Never count known cases as unseen evidence.
+
+**C16B** requires fresh, independently authored questions and citation
+truth across multiple documents and editions. Separate development and
+blind sets from each other and from known regressions. Keep questions
+and expected evidence for the blind set with the independent evaluator.
 Never reuse the Card 15 questions or substitute one edition for another.
 
 * Test direct lookups, multi-source requests and connections requiring
@@ -176,17 +201,37 @@ Use the planned `retrieval-improvement` skill to compare one change at a
 time against the frozen candidate on the same fresh development split.
 Measure quality, regressions and latency. Preserve misses. Keep the
 baseline if no change is justified.
-Require independent `blind-eval` acceptance of the exact candidate before
-packaging. Any revision after evaluation needs new independent questions.
-Keep the existing tools and service boundaries.
+Use `blind-eval` once for fresh acceptance. Any revision after evaluation
+requires renewed verification, parity and new independent questions.
+
+**Review16** requires independent review of all three receipts for the
+same commit, tree and frozen release. Record only approved public evidence
+of the decision. Keep detailed receipts private.
+
+Before recording any completed milestone, set `[adoption]` in the
+[engineering manifest](engineering.toml) to the exact candidate `commit`
+and a dedicated `release` gate ID. Add that gate to `C17.gates`. Use
+one public ID per frozen release and verify its private binding during
+review. Leave the table empty while no candidate is designated.
+
+LegacyMigration, LegacyParity, C16B, Review16 and C9 must each own a
+passing result for that exact pair before Lambda work. The selected gate
+must be checked and contain only those milestones' results on that commit.
+Preserve historical receipts under separate gates. A shared earlier pass,
+a different release of the same code or an experiment cannot substitute.
 
 ## Card 17 · Lambda packages and console review
 
-**C17** stays blocked until Card 16B accepts the expanded candidate
-and **C9** records owner and cloud approval for packaging that revision.
-Keep the C8A, NLQ and C16 prerequisites for C9. Build and test Ingest,
-Index, Search and Source Lambda packages locally. Verify digests, size
-limits, permissions, rollback and revocation. Stop at the
+**C17** blocks all Lambda implementation, including local handler,
+template and packaging work, until full-corpus verification, known
+regression parity, fresh cross-document acceptance and independent
+review pass. **C9** requires C8A, NLQ, C16 and Review16 plus explicit
+owner and cloud approval for that exact revision. The board checks
+dependencies and recorded evidence. It grants no permission.
+
+Only then build and test Ingest, Index, Search and Source Lambda packages
+locally. Verify digests, size limits, permissions, rollback and revocation.
+Stop at the
 [read-only console checklist](aws-console-checklist.md). Require explicit
 approval of the exact artifact and target before any upload, resource
 change, paid call or deployment.

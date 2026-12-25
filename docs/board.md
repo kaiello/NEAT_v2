@@ -8,18 +8,22 @@ Implemented means present in the feature branch. Checked applies only to the lis
 
 Human review only. No actions or approvals.
 
+No Lambda candidate or release designated.
+
 - Hold Adopt14 (proposed) · [Owner decision on wider indexed use](../docs/card14.md)
 - Hold C16 (NLQ, deferred) · [Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
-- Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
-- Hold C17 (C16B, C9, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
-- Hold C9 (C16, NLQ, deferred) · [Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh independent cross-document NLQ acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
+- Hold C17 (C16B, C9, LegacyMigration, LegacyParity, Review16, deferred) · [Card 17 - Lambda implementation and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold C9 (C16, NLQ, Review16, deferred) · [Owner and cloud approval for Lambda implementation](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
 - Hold Corpus (Adopt14, PR13, deferred) · [Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold LegacyMap (proposed) · [Accept crosswalk - read-only legacy inventory and mapping active](../docs/build-plan.md#legacy-inventory-and-crosswalk)
-- Hold LegacyMigration (LegacyPilot, deferred) · [Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold LegacyMigration (LegacyPilot, deferred) · [Card 16A - Ingest and verify every distinct approved original](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+- Hold LegacyParity (LegacyMigration, deferred) · [Card 16B - Source-validated known legacy NLQ parity](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
 - Hold LegacyPilot (C16, LegacyMap, LegacyScope, deferred) · [Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 - Hold LegacyScope (proposed) · [Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 - Hold NLQ (Corpus, deferred) · [Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold PR13 (proposed) · [Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap)
+- Hold Review16 (C16B, LegacyMigration, LegacyParity, deferred) · [Card 16B - Independent review of full corpus and both NLQ results](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
 
 ## Kanban
 
@@ -30,13 +34,15 @@ Human review only. No actions or approvals.
 | proposed | [LegacyScope · Owner approval of legacy source scope](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | — | — |
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
 | deferred | [C16 · Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | NLQ | — |
-| deferred | [C16B · Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
-| deferred | [C17 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9 | — |
-| deferred | [C9 · Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ | — |
+| deferred | [C16B · Card 16B - Fresh independent cross-document NLQ acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
+| deferred | [C17 · Card 17 - Lambda implementation and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9, LegacyMigration, LegacyParity, Review16 | — |
+| deferred | [C9 · Owner and cloud approval for Lambda implementation](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ, Review16 | — |
 | deferred | [Corpus · Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Adopt14, PR13 | — |
-| deferred | [LegacyMigration · Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyPilot | — |
+| deferred | [LegacyMigration · Card 16A - Ingest and verify every distinct approved original](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyPilot | — |
+| deferred | [LegacyParity · Card 16B - Source-validated known legacy NLQ parity](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
 | deferred | [LegacyPilot · Card 16A - One-document migration pilot](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, LegacyMap, LegacyScope | — |
 | deferred | [NLQ · Card 15 - Frozen independent blind baseline](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Corpus | — |
+| deferred | [Review16 · Card 16B - Independent review of full corpus and both NLQ results](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, LegacyMigration, LegacyParity | — |
 | implemented | [C0-5 · Local pilot](../docs/build-plan.md) | [R01-R12](../docs/spec.md) | — | [PilotChecks (pass)](../docs/acceptance.md#commands-and-outcomes) |
 | implemented | [C14 · Integrated synthetic retrieval](../docs/card14.md) | [R71](../docs/card14.md) | C14A, C14B, ReaderChecks14, ReaderReview14, RegistryChecks14, RegistryReview14 | [Independent14 (pass)](../docs/card14.md#synthetic-engineering-decision), [JoinedReplay14 (pass)](../docs/card14.md), [JoinedWindows14 (pass)](../docs/card14.md#combined-windows-review), [LinuxFocus14 (pass)](../docs/card14.md#combined-linux-review) |
 | implemented | [C5A · Local semantic search](../docs/spec.md#semantic-retrieval) | [R13-R16](../docs/spec.md#semantic-retrieval) | C0-5 | [StagecraftChecks (pass)](../docs/acceptance.md#reproduction-and-scope) |
@@ -56,7 +62,10 @@ Human review only. No actions or approvals.
 | experimental | [C7B · Opt-in witness checks](../docs/card7b.md) | [R55-R57](../docs/card7b.md) | C7A | [Proof (pass)](../docs/card7b-acceptance.md#observations) |
 | experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
 | experimental | [C8A · Original pixels and registry](../docs/card8a.md) | [R61-R66](../docs/card8a.md), [R67](../docs/card8a-portable.md#r67--registry-checks) | C8 | [AssetChecks (pass)](../docs/card8a-paper.md#linux-replay), [LinuxDiscovery (error)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [NativeChecks (pass)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [RegistryChecks (pass)](../docs/card8a-paper.md#linux-replay) |
+| experimental | [Capacity16 · Card 16A - Bounded synthetic capacity](../docs/card16-capacity.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C14, Synthetic14 | [VolumeLinux (pass)](../docs/card16-capacity.md#synthetic-evidence-log), [VolumeMiss (missed)](../docs/card16-capacity.md#prior-gaps-retained) |
+| experimental | [Editions16 · Card 16A - Local edition access and binary delivery](../docs/card16-editions.md) | [R01-R12](../docs/spec.md), [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Capacity16, SyntheticVolume16 | [EditionControls (pass)](../docs/card16-editions.md#synthetic-linux-results), [EditionLinux (pass)](../docs/card16-editions.md#synthetic-linux-results), [EditionMiss (missed)](../docs/card16-editions.md#earlier-results), [LifecycleControls (pass)](../docs/card16-search.md#synthetic-linux-results), [StreamLinux (pass)](../docs/card16-editions.md#synthetic-linux-results), [VersionControls (pass)](../docs/card16-search.md#synthetic-linux-results) |
 | experimental | [PR13Lab · Synthetic parallel ingest and native retrieval](../docs/pr13.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, CorrectedCloud | [CorrectedCLI (pass)](../docs/pr13.md#candidate-review), [EditionSwitch (pass)](../docs/pr13.md#integration-checks), [FusionChecks (pass)](../docs/pr13.md#integration-checks), [InitialWindows (error)](../docs/pr13.md#r70-native-compatibility-correction), [NormalizedLoad (pass)](../docs/pr13.md#integration-checks), [OperatorChecks (pass)](../docs/pr13.md#integration-checks), [Order13 (pass)](../docs/pr13.md#transition-replay), [PageControls (pass)](../docs/pr13.md#integration-checks), [Review13 (pass)](../docs/pr13.md#candidate-review), [SkillChecks (pass)](../docs/pr13.md#integration-checks), [WindowControls (pass)](../docs/pr13.md#integration-checks) |
+| experimental | [Search16 · Card 16A - Authorized local collection search](../docs/card16-search.md) | [R01-R12](../docs/spec.md), [R13-R16](../docs/spec.md#semantic-retrieval), [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Editions16, SyntheticEditions16 | [CollectionControls (pass)](../docs/card16-search.md#synthetic-linux-results), [CollectionLinux (pass)](../docs/card16-search.md#synthetic-linux-results), [CollectionMiss (missed)](../docs/card16-search.md#earlier-failures) |
 
 ## Release gates
 
@@ -67,8 +76,11 @@ Human review only. No actions or approvals.
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [IndexChecks](../docs/pr13.md#integration-checks) · **checked** · EditionSwitch, FusionChecks, NormalizedLoad
 - [IngestChecks](../docs/pr13.md#integration-checks) · **checked** · OperatorChecks, PageControls, SkillChecks, WindowControls
+- [InitialEditions16](../docs/card16-editions.md#earlier-results) · **blocked** · EditionMiss
 - [InitialNative](../docs/pr13.md#r70-native-compatibility-correction) · **blocked** · InitialWindows
 - [InitialReader14](../docs/card14a.md#r71-independent-review-correction) · **blocked** · InitialReview14A, Public14A
+- [InitialSearch16](../docs/card16-search.md#earlier-failures) · **blocked** · CollectionMiss
+- [InitialVolume16](../docs/card16-capacity.md#prior-gaps-retained) · **blocked** · VolumeMiss
 - [IntegrationReview](../docs/pr13.md#candidate-review) · **checked** · Order13, Review13
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
@@ -81,6 +93,9 @@ Human review only. No actions or approvals.
 - [RegistryReview14](../docs/card14.md#independent-review-boundaries) · **checked** · RegistryIndependent14
 - [Review14](../docs/card14.md#combined-linux-review) · **checked** · Independent14, LinuxFocus14
 - [Synthetic14](../docs/card14.md) · **checked** · JoinedRendition14, JoinedReplay14
+- [SyntheticEditions16](../docs/card16-editions.md#synthetic-linux-results) · **checked** · EditionControls, EditionLinux, StreamLinux
+- [SyntheticSearch16](../docs/card16-search.md#synthetic-linux-results) · **checked** · CollectionControls, CollectionLinux, LifecycleControls, VersionControls
+- [SyntheticVolume16](../docs/card16-capacity.md#synthetic-evidence-log) · **checked** · VolumeLinux
 - [Unadapted14](../docs/card14.md#initial-joined-result) · **blocked** · InitialMerge14
 - [V7](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) · **checked** · AssetChecks, NativeChecks, RegistryChecks
 
@@ -89,7 +104,10 @@ Human review only. No actions or approvals.
 | Record | Status | Source | Check | Evidence |
 | --- | --- | --- | --- | --- |
 | [AliasReview](../docs/card8.md) | experimental | [Aliases](../neat/semantic.py) | [Pottery](../tools/evaluate8.py) | [Ablation (95b3d2c)](../docs/card8-acceptance.md#native-windows-completion) |
+| [BoundedVolume](../docs/card16-capacity.md) | experimental | [VolumeStage](../tools/etl/volumes.py) | [VolumeSmoke](../tools/etl/volume_smoke.py) | [VolumeLinux (1dd2c27)](../docs/card16-capacity.md#synthetic-evidence-log) |
 | [IndexedDelivery](../docs/card14.md) | experimental | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [JoinedReplay14 (71e6b56)](../docs/card14.md) |
+| [LocalCollectionSearch](../docs/card16-search.md) | experimental | [CollectionSearch](../tools/etl/collection_search.py) | [CollectionSmoke](../tools/etl/collection_smoke.py) | [CollectionLinux (ef3e75e)](../docs/card16-search.md#synthetic-linux-results) |
+| [LocalEditionAccess](../docs/card16-editions.md) | experimental | [EditionReader](../tools/etl/edition_reader.py) | [EditionSmoke](../tools/etl/edition_smoke.py) | [EditionLinux (8405cae)](../docs/card16-editions.md#synthetic-linux-results) |
 | [PageWorkers](../tools/etl/README.md) | experimental | [PageIngest](../tools/etl/pipeline.py) | [Shards](../tools/etl/test_pipeline.py) | [PageControls (c24c69a)](../docs/pr13.md#integration-checks) |
 | [PixelReview](../docs/card8a.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
 | [PrintedRoutes](../docs/card7a.md) | experimental | [Expansion](../tools/select7a.py) | [Greenhouse](../tools/evaluate7a.py) | [RouteRecall (62505dd)](../docs/card7a-acceptance.md) |

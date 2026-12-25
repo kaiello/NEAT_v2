@@ -1622,3 +1622,18 @@ See the [isolated inventory contract and diagram](card8a.md),
 [mixed OCR comparison](card8a-ocr.md), [catalog mapping](card8a-catalog.md)
 and [portable registry](card8a-portable.md). The reader's original-only
 source gate, earlier receipts and release status are unchanged.
+
+## Card 16A · R70 and R71 synthetic capacity
+
+See the [bounded experiment and synthetic evidence log](card16-capacity.md#synthetic-evidence-log).
+The [migration and evaluation prerequisites](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+remain open.
+
+The [local edition and original delivery results](card16-editions.md#synthetic-linux-results)
+cover synthetic versions, grants, authenticated streaming and prior
+failure controls. [Adoption](card16-editions.md#remaining-gates) stays open.
+
+The [collection search checks](card16-search.md#synthetic-linux-results)
+cover authorized hybrid retrieval, exact readback, state limits, reader
+reattachment and grant-preserving rollback. The [earlier failures](card16-search.md#earlier-failures)
+and [pilot gates](card16-search.md#pilot-gates) remain separate.

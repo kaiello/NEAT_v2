@@ -78,6 +78,11 @@ and `gates` lists separate evidence prerequisites. Only cards in `review`
 with built dependencies and checked prerequisites enter the review queue.
 Proposed and deferred work stays on hold. Every approval is manual.
 
+The [adoption designation](build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
+ties all five Lambda prerequisites to the same named release gate and
+commit. Keep `[adoption]` empty before a freeze. The synthetic capacity
+and edition experiments have their own evidence and cannot clear it.
+
 ## Tooling decision
 
 Use repository files, a small Python check and read-only CI. Borrow

@@ -7,7 +7,7 @@ from unicodedata import normalize
 
 from neat import core
 from neat.core import require
-from neat.store import validate_ref
+from neat.store import MAX_BYTES, validate_ref
 from tools.assets8a.portable import Ref
 
 
@@ -144,6 +144,12 @@ def _edges(assets: dict, links: list[dict], *, bundle: bool = False) -> list[dic
     return edges
 
 
+def schemas(volume: bool) -> tuple[str, ...]:
+    """The capacity experiment requires a separate trusted caller opt-in."""
+    require(type(volume) is bool)
+    return ("qualified/v3",) if volume else ("qualified/v1", "qualified/v2")
+
+
 def _documents(doc: dict) -> dict:
     if doc["schema"] == "qualified/v1":
         core.shape(doc, "schema scope edition document source pages assets links")
@@ -151,16 +157,18 @@ def _documents(doc: dict) -> dict:
         return {doc["document"]: {k: doc[k] for k in ("source", "pages", "assets")}}
     core.shape(doc, "schema scope edition documents links")
     documents = doc["documents"]
-    require(type(documents) is dict and 1 <= len(documents) <= 4)
+    require(type(documents) is dict and 1 <= len(documents) <= (16 if doc["schema"] == "qualified/v3" else 4))
     return documents
 
 
-def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool]) -> tuple[dict, dict, list[dict]]:
+def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool], *,
+            volume: bool = False) -> tuple[dict, dict, list[dict]]:
     """The trusted adapter must check every original, segment, reviewed region and anchor."""
-    require(type(raw) is bytes and 0 < len(raw) <= 16 * 1024**2 and sha256(raw).hexdigest() == expected_sha256)
+    limit = MAX_BYTES if volume else 16 * 1024**2
+    require(type(raw) is bytes and 0 < len(raw) <= limit and sha256(raw).hexdigest() == expected_sha256)
     doc = core.decode(raw)
-    require(type(doc) is dict and doc.get("schema") in ("qualified/v1", "qualified/v2")
-            and core.canonical(doc) == raw)
+    require(type(doc) is dict and doc.get("schema") in schemas(volume) and core.canonical(doc) == raw)
+    typed = doc["schema"] != "qualified/v1"
     documents = _documents(doc)
     scope, edition = doc["scope"], doc["edition"]
     require(core.matches(core.SLUG, scope) and core.matches(core.SLUG, edition))
@@ -169,21 +177,26 @@ def project(raw: bytes, expected_sha256: str, verify: Callable[[dict], bool]) ->
     assets, occurrences, sources = {}, {}, {}
     pages, seen = 0, set()
     for name, item in documents.items():
-        core.shape(item, "source pages assets")
+        core.shape(item, "source pages assets" + (" size transcript" if volume else ""))
         ref = item["source"]
         validate_ref(ref)
         require(core.matches(core.SLUG, name) and ref["key"] == f"sources/{scope}/{edition}/{name}.pdf"
                 and len(ref["version"]) <= 128 and ref["version"].lower() not in ("null", "latest"))
-        require(type(item["pages"]) is int and 1 <= item["pages"] <= 192 - pages)
+        if volume:
+            require(type(item["size"]) is int and 1 <= item["size"] <= 64 * 1024**2
+                    and core.matches(core.ID, item["transcript"]))
+            require(all(other["sha256"] != ref["sha256"] for other in sources.values()))
+        remaining = min(1024, 2048 - pages) if volume else 192 - pages
+        require(type(item["pages"]) is int and 1 <= item["pages"] <= remaining)
         require(type(item["assets"]) is list and 1 <= len(item["assets"]) <= 2048 - len(assets))
         pages += item["pages"]
         sources[name] = ref
-        group, parts = _assets(item, build, name, doc["schema"] == "qualified/v2", seen)
+        group, parts = _assets(item, build, name, typed, seen)
         require(assets.keys().isdisjoint(group) and len(parts) <= 4096 - len(occurrences))
         assets.update(group)
         occurrences.update(parts)
     require(len({normalize("NFC", key).casefold() for key in assets}) == len(assets))
-    edges = _edges(assets, doc["links"], bundle=doc["schema"] == "qualified/v2")
+    edges = _edges(assets, doc["links"], bundle=typed)
     require(verify(doc) is True and core.canonical(doc) == raw)
     index = dict(scope=scope, edition=edition, build=build, sources=sources, assets=list(assets.values()))
     index["projection"] = core.identify("qualified-route", index, edges)
