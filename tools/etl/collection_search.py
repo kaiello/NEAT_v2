@@ -115,7 +115,7 @@ def _clause(live, session, text, single):
             key, = result["candidates"]
             if edge and key.lower() != text.lower():
                 return [], False
-            matches.append((editions.Target(*address, key), tuple(row["id"] for row in result["evidence"])))
+            matches.append((editions.Target(*address, key), {row["id"]: row["role"] for row in result["evidence"]}))
         if len(matches) > 3:
             return [], False
     return matches, bool(edge)
@@ -148,12 +148,13 @@ def ask(client, question: str) -> dict:
     answered = client.search(dict(targets=[asdict(t) for t, _ in selected], follow=follow))
     if answered["status"] != "verified":
         return answered
-    ids = {eid for _, support in selected for eid in support}
+    roles = {eid: role for _, support in selected for eid, role in support.items()}
     if follow:
         target = plan.links[selected[0][0]]
-        ids.update(p["id"] for p in plan.assets[target][1]["parts"])
-    rows = [row for row in answered["evidence"] if row["id"] in ids]
-    require(ids and {r["id"] for r in rows} == ids)
+        roles.update({p["id"]: "support" for p in plan.assets[target][1]["parts"]})
+    rows = [dict(row, part_role=row["role"], role=roles[row["id"]])
+            for row in answered["evidence"] if row["id"] in roles]
+    require(roles and {r["id"] for r in rows} == roles.keys())
     for t, _ in selected:
         check(plan.assets[t][0])
     return dict(status="sources", evidence=rows)
