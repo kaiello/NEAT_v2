@@ -1686,3 +1686,10 @@ At `d628a2e` offline verification passed 53 of 54 controls in each mode
 and 22 reader checks. The roadmap test still expected no C17 gates.
 R70 requires both existing matrix gates to remain in the board and
 in the simulated adoption check. Removing either must fail validation.
+
+## Card 16 · R07, R08, R13, R17 and R71 exact navigation
+
+The [navigation results](card16-grounded-collection.md#exact-navigation-results)
+record the initial misses, follow-up findings, exact runtime, synthetic
+Search and Source outcomes, targeted regression revisions and remaining
+review gates. Catalog and pinned page navigation do not certify an answer.

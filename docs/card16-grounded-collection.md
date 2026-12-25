@@ -58,8 +58,8 @@ if answer["status"] == "sources":
             sample = b"".join(response.body)
 ~~~
 
-The counter measures member-local activity. Count final outcomes and bytes
-separately. No caller request field enables the experiment. The existing
+The counter measures member activity and final collection outcomes.
+Count bytes separately. No caller request field enables the experiment. The existing
 structured `search` and authenticated `open` remain available. The original
 collection binding keeps its ordered multi-clause grammar.
 
@@ -368,9 +368,9 @@ nomination of the exact owner, a direct verified path and the current
 original. Return the passage with role `navigation`. Never infer a definition,
 object, cell or pointer destination from this operation.
 
-A separate `Open physical page N in DOCUMENT EDITION VERSION` (or
-`Show page N`) request must pin one authorized original and a positive
-one-based physical page with a verified part there. Resolve this address
+A separate `Open physical page N in DOCUMENT EDITION VERSION` or
+`Show page N in DOCUMENT EDITION VERSION` request must pin one authorized
+original and a positive one-based physical page with a verified part there. Resolve this address
 by structured Search without ranking. Return only page coordinates and
 the authenticated source locator as navigation. Do not expose an object
 match, caption, cell, quote or answer. A missing figure never triggers
@@ -387,3 +387,79 @@ Check both Python modes with disposable native indexes, synthetic originals,
 full and range readback, denied and stale access, cross-edition ambiguity,
 terminal pointers and the frozen 99-coordinate table exercise. Keep the
 previous results and log any regressions. No private or held evaluation.
+
+## Exact navigation results
+
+R07/R08/R13/R17/R71. On the unchanged runtime at `2e0b0d83`, the new
+[live exercise](../tools/grounded/navigation_check.py) stopped after 29
+requests with nine mismatches. Seven expected sources and one clarification
+abstained. A hidden sibling also produced abstention in place of withholding.
+The same-key dash and colon tables already opened. The
+[selector controls](../tools/grounded/test_navigation.py) exposed the dash
+failure when a catalog key differed from a printed ID. Qualified staging
+still requires a verified occurrence and its own exact printed key.
+
+At `26d4408` both modes passed the 31 live requests. Further controls
+then found a passage containing a wrapped See instruction could still
+open as navigation. A colon inside a dash title also let a member selector
+promote a continuation on a partial title. The global route abstained.
+Unmarked legacy rows entered the caption proposal and complete generated
+line keys tripped the multiple-number screen. These findings remain
+separate from the earlier [wrapped reference results](#wrapped-reference-results).
+
+Runtime `6766f4aee55bc089e7e337931fd7ea5fa4ea0ddd`, tree
+`6a85762c080a976f003d6ccde4fdc3bbd1b58883`, uses the complete parsed
+title. It excludes plain rows and conservatively rejects even incidental
+whole-word See in a catalog passage. A complete native page-line key can
+identify a text asset. The supported commands begin with `open`, `show`,
+`find` or `look up` and accept an optional `text` before a text key.
+Split and unresolved bindings remain ineligible for a text answer.
+Use a separate pinned physical page command to open
+an anchored sheet without resolving an object. For example, compare
+`Show P3 in guide n1 v1` with `Open physical page 3 in guide n1 v1`.
+Check for `role=navigation` in both responses. Only the latter returns
+`kind=page` with the minimal page fields and locator. Pages without an eligible
+part abstain. The ground truth for `P3` is on page 1.
+
+In both modes the final run passed 31 requests. Ten sources reopened
+byte-for-byte in full and by range, including three page-only results.
+One collision clarified, 16 requests abstained and four were withheld.
+Eight additional denied opens returned no bytes. The split projection
+retained one explicit navigation result, an abstention and an intact
+answer with two original readback pairs. Each mode passed 56 grounded,
+76 indexed and the 86 focused tests from the [combined suite](table-collection.md#combined-results).
+Counts refer to suites, which overlap.
+
+The preceding `26d4408` regression outputs matched the supplied base
+receipts in both modes for the 13 pointer and 16 wrapped requests per
+binding, the 25-request collection, the four-book mixed exercise and
+99 verified table coordinates. The final focused rerun above covers the
+subsequent guards. The cell resolver, approvals, grant logic and
+authenticated Source provider remain unchanged.
+
+Use the [pinned environment](#reproduction) and run the following at
+the final runtime, along with the 86-test command in the combined suite.
+The preceding regression used the five corresponding
+live commands in [combined results](table-collection.md#combined-results),
+excluding the split projection run separately here.
+
+~~~sh
+for mode in -B -OB; do
+  python "$mode" -S -m unittest discover -s tools/grounded -t .
+  python "$mode" -S -m unittest discover -s tools/indexed -t .
+  python "$mode" -m tools.grounded.navigation_check
+  python "$mode" -m tools.grounded.span_check
+done
+~~~
+
+With the optional operator counter, `input_rejected`, `scope_rejected`,
+`page_rejected`, `terminal_rejected`, `member_rejected` and
+`delivery_rejected` distinguish collection refusals. Member
+`identity_rejected` marks a veto of a proposed witness. Member counts
+include nonmatching books. Only `collection_delivered` counts final
+successes through the grounded binding. The outer table wrapper may
+reject a request before that binding runs. No diagnostics enter responses.
+
+Synthetic Linux checks only. Independent successor review, native
+parity, actual source coverage, regression and fresh cross-document
+acceptance remain open. No deployment approval follows.
