@@ -94,6 +94,14 @@ class Reader:
         check(mid)
         return m, record["receipts"][mid]
 
+    def ask(self, question: str) -> dict:
+        """Search across the current authorized member editions, using private locators."""
+        from . import collection_search
+        try:
+            return collection_search.ask(self, question)
+        except Exception:
+            return dict(status="withheld")
+
     def search(self, request: dict) -> dict:
         try:
             who, check, record, plan = self._begin()
