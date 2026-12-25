@@ -67,12 +67,12 @@ def _pdf(items):
     return buf.getvalue()
 
 
-def _stage(store):
+def _stage(store, books=BOOKS, pdfs=PDF, links=(LINK,)):
     members, receipts, originals, mids, pins, truth = [], {}, {}, {}, {}, {}
-    for name, edition, version, items in BOOKS:
+    for name, edition, version, items in books:
         pdf = originals[edition] = _pdf(items)
-        require(sha256(pdf).hexdigest() == PDF[edition])
-        source = dict(key=f"sources/rig/{edition}/{name}.pdf", version=version, sha256=PDF[edition])
+        require(sha256(pdf).hexdigest() == pdfs[edition])
+        source = dict(key=f"sources/rig/{edition}/{name}.pdf", version=version, sha256=pdfs[edition])
         assets, transcript = [], sha256()
         for n, (key, kind, quote) in enumerate(items, 1):
             label, tag = f"S-{n}", (edition, key)
@@ -93,10 +93,10 @@ def _stage(store):
             aid = core.identify("asset", core.identify("qualified/v3", mid), name, key, kind)
             eid = core.identify("qualified-segment", aid, p)
             truth[edition, key] = dict(p, **pins[edition, key], kind=kind, id=eid, asset_id=aid,
-                                       sha256=PDF[edition], index=p["page"]-1, part_role=p["role"], role="support",
+                                       sha256=pdfs[edition], index=p["page"]-1, part_role=p["role"], role="support",
                                        quote_sha256=sha256(p["quote"].encode()).hexdigest())
-    link = dict(source=pins[LINK[0]], target=pins[LINK[1]])
-    raw = core.canonical(dict(schema="editions/v1", scope="rig", members=members, links=[link]))
+    edges = [dict(source=pins[a], target=pins[b]) for a, b in links]
+    raw = core.canonical(dict(schema="editions/v1", scope="rig", members=members, links=edges))
     seal = editions.stage(store, raw, sha256(raw).hexdigest(), receipts)
     return raw, seal, mids, originals, pins, truth
 
