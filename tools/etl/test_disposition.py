@@ -144,3 +144,25 @@ class Disposition(unittest.TestCase):
         self.assertEqual(plan(*args, history=closed, expected=2), deny)
         self.assertEqual(plan(*args, history=(first,), expected=1), ("quarantine", (first, args[0])))
         self.assertEqual(closed, (first, second))
+
+    def test_same_bytes_at_another_version_cannot_reuse_prior_review(self):
+        revised = dict(HELD, source=dict(SOURCE, version="v2"))
+        identity = identify("source/v1", "demo", "notice", "first", revised["source"], 128)
+        current = replace(pins(revised, REVIEW), identity=identity)
+        self.assertNotEqual(current.identity, IDENTITY)
+        self.assertEqual(route(current, canonical(revised), canonical(REVIEW)), "quarantine")
+        self.assertEqual(route(pins(HELD), canonical(revised)), "quarantine")
+
+    def test_metadata_cannot_supply_or_mutate_active_state(self):
+        from unittest.mock import patch
+
+        active = dict(generation=7, ticket="active", grants=["reader"], source=SOURCE)
+        before = canonical(active)
+        with patch("neat.core.publish", side_effect=AssertionError), patch("neat.core.ingest", side_effect=AssertionError):
+            for field in ("generation", "ticket", "grants", "deliver", "activate"):
+                row = dict(ACCEPTED, **{field: active.get(field, True)})
+                self.assertEqual(plan(pins(row), canonical(row), history=(), expected=0), ("quarantine", None))
+            current = pins(ACCEPTED)
+            self.assertEqual(plan(current, canonical(ACCEPTED), history=(), expected=0),
+                             ("canonical_etl", (current,)))
+        self.assertEqual(canonical(active), before)
