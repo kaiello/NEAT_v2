@@ -7,7 +7,7 @@ from tools.assets8a import contract
 
 ARTICLE = re.compile(r"^(?:the|a|an) ")
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
-_SEE = re.compile(r"see\b")
+_SEE = re.compile(r"\bsee\b")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
 ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
@@ -52,6 +52,9 @@ def terminal(asset: dict) -> bool:
     """A See instruction can identify a route, never its final witness."""
     for part in asset["parts"]:
         line = part["quote"].lower().strip()
+        # Caption grammar permits Fig. and titles with no separator.
+        if part.get("role") in ("caption", "continuation") and _SEE.search(line):
+            return False
         heading = HEADING.fullmatch(line)
         body = heading[2].lstrip() if heading else line
         # A continuation may begin with See. Preserve the colon check for
