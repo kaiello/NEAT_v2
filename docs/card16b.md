@@ -505,3 +505,96 @@ sample to reproduce these classes. The exact review prompts are unavailable.
   registry, model selection or collection. Evaluate Linux Search and
   Source in both modes. Require zero wrong or surplus links and report
   any loss against the 20/29 games results.
+
+### Acceptance boundary and integration
+
+[Printed identity](../tools/grounded/printed.py) is a final check inside
+the opt-in [selector](../tools/grounded/policy.py). Its inputs are the
+whole authorized snapshot, the bounded owner nominations and a proposal
+which already passed a deterministic witness check. Only that selector
+can admit evidence. A future model may nominate an owner. It cannot
+call the final check with arbitrary picks or replace the witness check.
+
+* Use the verified definition heading or the opening caption's maximal
+  printed identifier. The existing inventory parser recognizes figure
+  and table numbers. Strict colon labels cover images and word IDs.
+  Keep roles separate. Check continuations against their opener. Recheck
+  whole-title proposals against the actual title. Preserve the existing
+  untyped single-word catalog navigation only for direct visual lookups.
+  An identifier or an explicit type never gets this exception.
+* A conflicting catalog route stops without trying a replacement.
+  A matching source restriction can narrow competitors. Otherwise,
+  same-type duplicate printed identifiers require complete clarification
+  or abstention. A bare code spanning different types declines. A
+  numeric family is insufficient when an exact printed ID exists.
+  Unknown source restrictions and unsupported inline release qualifiers
+  may cost recall. Keep edition and generation in trusted request pins.
+* Normalize the purpose phrase on both sides. Only a complete ordered
+  body can support a definition. A rival containing those normalized
+  content words can veto it despite an article, reordering or extra
+  condition. Screen operation words and their inflections, operators
+  and multiple standalone numerical operands before navigation. These
+  conservative checks can block benign names. They do not establish
+  general language understanding or exhaust every way to ask for math.
+* For collection integration, pin and authorize all eligible members
+  before discovery. Screen before fanout. Apply explicit constraints
+  before competition. Compare `printed.identity(asset)` for every
+  eligible owner, retaining member, edition, document and asset ID as
+  distinct provenance. Never concatenate member inventories keyed by
+  local names. An omitted rival, unresolved identity or unverified
+  member cannot establish uniqueness. Require full global competition
+  on descriptions as well. The single-member reader cannot authorize
+  cross-member answers on its own. That gate stays open.
+
+### Public synthetic replay
+
+At `414a0fe`, before changing behavior, the [fair check](../tools/grounded/printed_check.py)
+matched 12/20. Six incorrect links still reopened exact originals.
+Two of three operations reached nomination. Four of five original
+[print-shop test methods](../tools/grounded/test_printed.py) failed.
+Initial corrections exposed another route through whole-phrase keys
+and proposals for the wrong target. At `debe0dc`, all 20 fair cases
+matched. Additional controls found a printed word mistaken for another
+figure's title, a bare code shared across types, an unchecked title
+proposal and inflected operation requests that reached nomination.
+
+Use the Linux pins and paired script above. Run the direct tests and
+the two checks below in normal mode and again with `-O` after `-B`.
+The fair originals are separate from earlier packs. Their digests and
+all seven caption occurrences were pinned before application runs.
+
+~~~sh
+python -B -S -m unittest discover -s tools/grounded -t .
+python -B -m tools.grounded.printed_check --standalone
+python -B -m tools.grounded.invariant_check --standalone
+~~~
+
+At `e84bffb1a5cc72d49b4cd3c076ec3cc15cf207bb`, tree
+`f60fd403d98a9aa20a895bf2052e036b46bbb30d`, the corrected Search and
+Source counts matched across normal and optimized runs.
+
+| Per mode | Fair | Earlier guide/manual | Theatre | Games |
+| --- | ---: | ---: | ---: | ---: |
+| Exact with preflight | 20/20 | 20/20 | 22/22 | 36/45 |
+| Delivered | 6/6 | 8/8 | 6/6 | 20/29 |
+| Clarified | 1/1 | 3/3 | 1/1 | 4/4 |
+| Ordinary abstentions | 10/10 | 3/3 | 7/7 | 8/8 |
+| Required early refusals | 3/3 | 6/6 | 8/8 | 4/4 |
+| Screened / nominations / owners | 4 / 16 / 65 | 6 / 14 / 59 | 10 / 12 / 89 | 13 / 32 / 214 |
+| Picks and choices / no witness | 8 / 9 | 14 / 3 | 8 / 5 | 28 / 8 |
+| Exact full and range pairs | 6/6 | 8/8 | 6/6 | 24/24 |
+
+No wrong deliveries, surplus links, empty nominations or path rejections
+occurred in these packs. Grants and release denials passed. The extra
+three arithmetic inflection probes passed separately through the handler
+without nomination. The normal navigation CLI matched all nine results
+and reopened eight exact originals. Games still missed 4, 10, 11, 13
+and 18–22. The indexed comparator delivered 10/29. Median games Search
+times in milliseconds were 178.90 indexed and 99.45 opt-in normally,
+162.01 and 98.72 optimized. Runs overlapped and the numbers screened
+differed. No throughput claim follows.
+
+Keep the opt-in behind independent review. The frozen public development
+cases do not establish broad accuracy. Windows, cross-member acceptance,
+private verification, fresh blind evaluation and AWS remain separate.
+The optional model experiments stay archived.
