@@ -31,6 +31,13 @@ class Guards(TestCase):
             for ranked in (["a", "b"], ["a"]):
                 self.assertEqual(policy.select(q, [a, b], ranked), ("abstained", []))
 
+    def test_reordered_rival_with_unfamiliar_value_vetoes_the_slot(self):
+        a = item("a", "text", "The store closes at noon on Fridays.")
+        for rival in ("On Fridays the store closes at four.", "The store closes at 1:30 every Friday."):
+            b = item("b", "text", rival)
+            self.assertEqual(policy.select("When does the store close on Fridays?", [a, b], ["a"]),
+                             ("abstained", []))
+
     def test_article_and_owner_win_over_rank_and_reduction(self):
         a = dict(item("record:1", "definition", "The Crown: A concert hall."), document="guide")
         b = dict(item("record:2", "definition", "Crown: A headpiece."), document="manual")
@@ -50,12 +57,15 @@ class Guards(TestCase):
             self.assertEqual((status, [p.key for p in picks]), ("sources", ["rec"]), q)
             self.assertEqual(policy.select(q, data, ["elm"]), ("abstained", []))
         self.assertEqual(policy.select("What's The Elm for?", data, ["elm", "rec"]), ("abstained", []))
+        for q in ("Locate The Elm", "Open the definition The Elm", "Open The Elm in the notes"):
+            self.assertEqual(policy.select(q, data, ["elm"]), ("abstained", []))
 
     def test_unsupported_detail_cannot_inherit_navigation(self):
         data = [item("V9", "figure", "Figure V9: Roof."), item("X2", "table", "Table X2: Costs."),
                 item("Oak", "figure", "Figure Oak: Site plan.")]
         for q in ("Which figure contains V9?", "Which figure has V9?", "Which table lists X2?",
                   "Show X2 row", "Show the row in X2", "Which figure contains Oak?",
+                  "Show the entry in table X2", "Show the drawing with V9", "Show the drawing of V9",
                   "Show the value in table X2", "Show me the second cell of X2"):
             self.assertEqual(policy.select(q, data, ["V9", "X2", "Oak"]), ("abstained", []), q)
         self.assertEqual(policy.select("Show figure V9", data, ["V9"])[0], "sources")
@@ -82,7 +92,9 @@ class Screen(TestCase):
         for q in [q for q, status, _ in QUESTIONS if status == "blocked"] + [
                 "Is the door closed in V9?", "Trace the outline in V9", "What is shown in V9?",
                 "Size a pump for the pool", "Suggest the correct current", "How should we wire the lights?",
-                "Can you show me why V9 failed?", "Find V9 and provide installation instructions",
+                "Show me if the handle in V9 is bent", "Where is the damage in V9?",
+                "What is 5 * 6?", "What is the correct motor size?", "Where should I attach a fixture?",
+                "Can you show me why V9 failed?", "Show me how the relay works", "Find V9 and provide installation instructions",
                 "Show a diagram depicting V9", "Open V9 and work out the distance", "Which photo includes V9?", "Show the row in X2"]:
             self.assertEqual(ask(rt, q), dict(status="abstained"), q)
         adapter.engine.nominate.assert_not_called()
