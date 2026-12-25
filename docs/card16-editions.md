@@ -174,3 +174,7 @@ collection rollback, dense-corpus performance, Windows parity, private
 evaluation, known or unseen NLQ acceptance, packaging or deployment
 is established by this experiment. All [Lambda prerequisites](build-plan.md#card-17--lambda-packages-and-console-review)
 remain open.
+
+A [separate synthetic successor](card16-search.md) tests local
+question retrieval, version binding across generations, state preflight,
+read-only reattachment and rollback for identical original sets.

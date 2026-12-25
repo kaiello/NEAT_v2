@@ -29,6 +29,7 @@ R69 = {goal="Stewardship", path="docs/cloud.md#r69-contract"}
 R70 = {goal="Stewardship", path="docs/build-plan.md#r70-ingest-roadmap"}
 
 [card]
+Search16 = {title="Card 16A - Authorized local collection search", requirements=["R01-R12","R13-R16","R17-R20","R70","R71"], status="experimental", path="docs/card16-search.md", needs=["Editions16"], gates=["SyntheticEditions16"]}
 # Synthetic integration is separate from PR13 adoption, private originals and unseen questions.
 C14A = {title="Indexed Search and Source", requirements=["R71"], status="experimental", path="docs/card14a.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
 C14B = {title="Verified release and original registry", requirements=["R70","R71"], status="experimental", path="docs/card14b.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
@@ -74,6 +75,7 @@ C9 = {title="Owner and cloud approval for Lambda implementation", requirements=[
 C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=[]}
 
 [component]
+CollectionSearch = {card="Search16", path="tools/etl/collection_search.py"}
 EditionTickets = {card="Editions16", path="tools/etl/editions.py"}
 EditionReader = {card="Editions16", path="tools/etl/edition_reader.py"}
 OriginalBlocks = {card="Editions16", path="tools/etl/source_blocks.py"}
@@ -110,6 +112,9 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+CollectionChecks = {component="CollectionSearch", path="tools/etl/test_collection_search.py"}
+CollectionSmoke = {component="CollectionSearch", path="tools/etl/collection_smoke.py"}
+LifecycleChecks = {component="EditionTickets", path="tools/etl/test_edition_lifecycle.py"}
 EditionChecks = {component="EditionTickets", path="tools/etl/test_editions.py"}
 StreamChecks = {component="OriginalBlocks", path="tools/etl/test_source_blocks.py"}
 EditionSmoke = {component="EditionReader", path="tools/etl/edition_smoke.py"}
@@ -153,6 +158,11 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+CollectionMiss = {test="CollectionChecks", release="InitialSearch16", status="missed", commit="89a5fd2e1604d4ffa2cdf19df733c6146c805209", path="docs/card16-search.md#earlier-failures"}
+CollectionControls = {test="CollectionChecks", release="SyntheticSearch16", status="pass", commit="ef3e75eb1cae48b011e13fcc67d6142a80d0dd95", path="docs/card16-search.md#synthetic-linux-results"}
+LifecycleControls = {test="LifecycleChecks", release="SyntheticSearch16", status="pass", commit="ef3e75eb1cae48b011e13fcc67d6142a80d0dd95", path="docs/card16-search.md#synthetic-linux-results"}
+VersionControls = {test="StreamChecks", release="SyntheticSearch16", status="pass", commit="ef3e75eb1cae48b011e13fcc67d6142a80d0dd95", path="docs/card16-search.md#synthetic-linux-results"}
+CollectionLinux = {test="CollectionSmoke", release="SyntheticSearch16", status="pass", commit="ef3e75eb1cae48b011e13fcc67d6142a80d0dd95", path="docs/card16-search.md#synthetic-linux-results"}
 EditionMiss = {test="EditionChecks", release="InitialEditions16", status="missed", commit="992b57c100a24ffa37f1acdfb2934a72d6495ff6", path="docs/card16-editions.md#earlier-results"}
 EditionLinux = {test="EditionSmoke", release="SyntheticEditions16", status="pass", commit="8405caecfafe053591cffc8d68567259f15f0734", path="docs/card16-editions.md#synthetic-linux-results"}
 StreamLinux = {test="StreamChecks", release="SyntheticEditions16", status="pass", commit="8405caecfafe053591cffc8d68567259f15f0734", path="docs/card16-editions.md#synthetic-linux-results"}
@@ -226,6 +236,8 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+InitialSearch16 = {status="blocked", path="docs/card16-search.md#earlier-failures"}
+SyntheticSearch16 = {status="checked", path="docs/card16-search.md#synthetic-linux-results"}
 InitialEditions16 = {status="blocked", path="docs/card16-editions.md#earlier-results"}
 SyntheticEditions16 = {status="checked", path="docs/card16-editions.md#synthetic-linux-results"}
 InitialVolume16 = {status="blocked", path="docs/card16-capacity.md#prior-gaps-retained"}
@@ -257,6 +269,7 @@ Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
 CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
+LocalCollectionSearch = {result="CollectionLinux", status="experimental", path="docs/card16-search.md"}
 LocalEditionAccess = {result="EditionLinux", status="experimental", path="docs/card16-editions.md"}
 BoundedVolume = {result="VolumeLinux", status="experimental", path="docs/card16-capacity.md"}
 IndexedDelivery = {result="JoinedReplay14", status="experimental", path="docs/card14.md"}

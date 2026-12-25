@@ -1632,3 +1632,8 @@ remain open.
 The [local edition and original delivery results](card16-editions.md#synthetic-linux-results)
 cover synthetic versions, grants, authenticated streaming and prior
 failure controls. [Adoption](card16-editions.md#remaining-gates) stays open.
+
+The [collection search checks](card16-search.md#synthetic-linux-results)
+cover authorized hybrid retrieval, exact readback, state limits, reader
+reattachment and grant-preserving rollback. The [earlier failures](card16-search.md#earlier-failures)
+and [pilot gates](card16-search.md#pilot-gates) remain separate.

@@ -140,7 +140,8 @@ The [bounded capacity experiment](card16-capacity.md) may run on
 synthetic inputs in parallel. Its [Linux author run](card16-capacity.md#synthetic-evidence-log)
 and [earlier failures](card16-capacity.md#prior-gaps-retained) belong to
 a separate experimental card. The [edition and streaming successor](card16-editions.md)
-uses its own local gate. Neither experiment grants migration or reader access.
+and [authorized collection search](card16-search.md) have separate
+synthetic checks. None grants migration or reader access.
 
 1. **C16** follows the completed Card 15 blind baseline. Freeze the
    migration criteria and compare against that baseline. **LegacyScope**

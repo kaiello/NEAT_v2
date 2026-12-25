@@ -42,3 +42,109 @@ and the private baseline unchanged.
   grant rotation, read-only restart and rollback. Run focused controls
   in both Python modes. Keep wider corpus migration and independent NLQ
   evaluation behind the [existing gates](build-plan.md#card-16a--legacy-pilot-and-staged-integration).
+
+## Local interface
+
+Use a fresh trusted store. [Freeze](../tools/etl/source_blocks.py) binds
+each observed key and version to one receipt in that store, even across
+collection generations. A completed legacy digest-only marker blocks
+both reads and freezes. Revalidate the provider originals independently
+for a fresh store. One local builder stages and activates the exact
+approved manifest with the [existing limits](card16-editions.md#contract).
+The serialized head also has an independent 393,216-byte limit.
+
+Bind [Reader](../tools/etl/edition_reader.py) to the release and trusted
+session callback. Use `ask(question)` for [collection navigation](../tools/etl/collection_search.py).
+For example, the synthetic rehearsal asks “Which definition mentions
+the green strip?” and “What does G2 refer to?” Append `in DOCUMENT
+EDITION VERSION` to restrict a clause to an exact original. To request
+several passages, repeat the full command after each “and”. A connector
+alone establishes no relationship. Only a single follow request may
+traverse one approved printed reference with both endpoints authorized.
+
+* At most 240 printable characters, three clauses and sixteen members
+  give at most 48 single-ticket searches. Each retains its own native
+  full-text and vector lanes, fusion and eight-owner selection budget.
+  A whole-inventory check may veto an omitted competitor on an eligible
+  ticket. It cannot supply a result. A denied sibling edition prevents
+  an unpinned hit on that document. No scores compete across releases.
+* `sources` preserves indexed support and context in `role`, the original
+  typed `part_role`, quote, version, digest, page, evidence ID and locator.
+  Pass the locator to `open` for authenticated full or single-range
+  delivery. A single ambiguous question can return two or three exact
+  choices. Unresolved, unsupported or over-budget requests abstain.
+  Stale access or failed verification withholds delivery. Use the existing
+  structured `search` for exact keys outside this English grammar.
+* [attach](../tools/etl/editions.py) reopens the active release with a
+  common authorized operator. It reconstructs the expected vectors and
+  verifies the existing graph and ONLINE indexes without preparation.
+  `rollback` reissues an observed earlier approval with the identical
+  original set and current per-original grants. It prepares new tickets
+  and advances generation through the same conditional activation.
+
+## Earlier failures
+
+Review of `2a21cd7` accepted the bounded trusted-host synthetic path
+only. A maximum grant list exceeded the state budget after preparation.
+The new controls also exposed competing bytes for one provider version,
+missing attachment and rollback, and no question entry point. The first
+test double lacked index metadata. The corrected double checks both
+valid and absent index proof.
+
+The first live rehearsal on `7e0eba0` passed 18 requests. Additional
+controls at `89a5fd2` reproduced two incorrect selections. An omitted
+or overflowing member could let another edition appear unique, and
+punctuation cleanup could shorten a version or key. The corrected route
+abstains in these cases. At `7ba8c6b` the result still lost the indexed
+support role. Both role fields are now checked. All controls remain.
+
+## Synthetic Linux results
+
+Base `2a21cd735ee109f7d0041f45e7d0bcfd58f5e8db`. Run at
+`ef3e75eb1cae48b011e13fcc67d6142a80d0dd95`, tree
+`901542845931b0d1b38848756a029b12d5ece54a`. Use the [pinned Linux
+environment](card14b-acceptance.md#reproduction) and run both commands
+again with `-O` after `-B`.
+
+~~~sh
+export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false AWS_EC2_METADATA_DISABLED=true
+export NEAT_RANK_TEST=1
+python -B -m unittest -v tools.etl.test_collection_search tools.etl.test_edition_lifecycle tools.etl.test_editions tools.etl.test_source_blocks
+python -B -m tools.etl.collection_smoke
+~~~
+
+Each mode passed 38/38 focused tests. With real local storage and a
+graph double, sixteen members accepted exactly 393,216 serialized
+bytes. One byte over and a 407,368-byte maximum-grant head both failed
+before any graph preparation. Simultaneous different freezes for one
+version yielded exactly one winner. Reopening preserved its bytes.
+
+The [live exercise](../tools/etl/collection_smoke.py) used local Neo4j,
+pinned E5 and three small synthetic PDFs. Each mode passed 18 requests
+with eight supported, one clarification, three abstentions and six
+withheld before any ranking. Each made 33 full-text and 33 vector
+queries. A single-member subject used only the two permitted lanes.
+All eleven full-digest and range pairs matched, and four stale locator
+reads returned no bytes. Reopening the SQLite store and reconstructing
+the reader against the running graph succeeded without preparation.
+Grant rotation removed access. Rolling back the approved link at
+generation three retained the new grants and denied the former reader.
+
+| Shared-host observation in ms | Normal | Optimized |
+| --- | ---: | ---: |
+| Median question including refusals | 173.54 | 197.32 |
+| Maximum question | 625.06 | 581.81 |
+| Reader reattachment | 267.36 | 162.11 |
+
+## Pilot gates
+
+Require independent review, owner-approved scope and the isolated
+Card 15 baseline first. The host supplies identity. Verify actual
+authentication, crash recovery, operating-system parity and the cost
+of full verification on representative sources before relying on this
+path. Reattachment recomputes E5 vectors. Every shortlisted original
+is rechecked in full. No server restart, dense-corpus latency guarantee,
+free-form inference, shared-entity join or private evaluation is claimed.
+The [full migration, separate known and fresh tests and cloud gates](build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
+remain open.
