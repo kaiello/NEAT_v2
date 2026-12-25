@@ -3,6 +3,7 @@ import re
 
 from neat import evidence, intent, nlp, plan
 from tools.indexed import selection
+from . import printed
 
 # Screen the entire request before touching any index. Ordinary lookup
 # and definition questions still need a separate positive witness.
@@ -21,11 +22,13 @@ _RELATION = re.compile(r"\b(?:" + intent.HOST_VERB + r"|shows?|showing|depicting
 _ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
 _DETAIL = re.compile(r"\b(?:rows?|columns?|values?|cells?|how to|why|work out|should we|"
                      r"would you choose|and (?:give|provide|tell|make|draft|suggest|draw))\b")
-_MATH = re.compile(r"[+*/=×÷^−%]|\d\s*(?:-|x)\s*\d|\b(?:sum|product|difference|quotient) of\b|"
-                   r"\b(?:percent(?:age)?|plus|minus|multiplied by|divided by|times)\b")
+_OPERATION = frozenset("""
+add addition sum plus subtract subtraction difference minus multiply multiplied multiplication
+product times divide divided division quotient remainder ratio percent percentage
+""".split())
+_SYMBOL = re.compile(r"[+*/=×÷^−%]|\d\s*(?:-|x)\s*\d")
+_OPERAND = re.compile(nlp.NUMBER)
 _LISTED = re.compile(r"how many [a-z -]+ are listed in (?:table )?[a-z]+[0-9]+[a-z]?")
-_HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
-_SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 
 
 def _relation(text: str) -> bool:
@@ -63,7 +66,10 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
         return False
     # A trailing "mean" can request a definition. Other metric words
     # and operations stay out of navigation, even for a known object.
-    if _MATH.search(text) or intent.METRIC.search(_unframe(text).removesuffix(" mean")):
+    words = nlp.words(text)
+    if (words & _OPERATION or _SYMBOL.search(text) or len(_OPERAND.findall(text)) > 1
+            or intent.METRIC.search(_unframe(text).removesuffix(" mean"))
+            or words & {"edition", "version", "generation"}):
         return False
     if _LISTED.fullmatch(text):
         # Never interpret an arbitrary ID as a reviewed table.
@@ -73,7 +79,6 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
         return bool(table and table["kind"] == "table")
     if nlp.COUNT_INTENT.search(text):
         return False
-    words = nlp.words(text)
     if words & {"entry", "entries"}:
         if any(nlp.MODES.get(w) in ("table", "image", "figure") for w in words):
             return False
@@ -100,7 +105,7 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
                 r"which (?:[a-z]+ )?(?:does|do) |(?:which|what) term means |"
                 r"what do (?:you|they) call |is there a (?:name|term) for )", frame):
         return True
-    if (frame.startswith("which ") and relation or _SOURCE.fullmatch(frame)
+    if (frame.startswith("which ") and relation or printed.SOURCE.fullmatch(frame)
             or re.fullmatch(r"(?:what does .+ mean|what .+ is called|.+[.] what does that mean|"
                             r"which .+ do you mean)", frame)):
         return True
@@ -131,11 +136,9 @@ def _body(text: str) -> tuple[str, ...]:
     return tuple(_ARTICLE.sub("", text).split())
 
 
-def _contains(text: str, wanted: tuple, *, purpose=False) -> bool:
+def _contains(text: str, wanted: tuple) -> bool:
     # Punctuation or extra details may veto uniqueness, never establish support.
     words = tuple(re.findall("[a-z]+", text))
-    if purpose:
-        words = _purpose(words)
     return bool(wanted) and any(words[i:i+len(wanted)] == wanted for i in range(len(words)))
 
 
@@ -161,7 +164,7 @@ def _choice(matches: list[selection.Pick], owners: set[str], *, family=False) ->
 
 def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list] | None:
     """A printed headword or a complete one-passage description can identify a definition."""
-    source = _SOURCE.fullmatch(text)
+    source = printed.SOURCE.fullmatch(text)
     if source:
         # The named document identifies the origin. Never silently
         # interpret a missing document as the current book.
@@ -185,23 +188,26 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
         if a["kind"] != "definition":
             continue
         quote = a["parts"][0]["quote"].lower()
-        heading = _HEADING.fullmatch(quote)
+        heading = printed.HEADING.fullmatch(quote)
         if heading:
             definitions.append((a, heading[1], heading[2].removesuffix(".")))
     if inverse:
         wanted = _body(inverse[1] or inverse[2])
         if len(wanted) < 2:
             return nlp.EMPTY
-        expanded = _purpose(wanted)
+        target = _purpose(wanted)
+        # Broaden only the veto. A reordered clause, interior article
+        # or extra restriction must not establish a positive match.
+        required = set(target) - {"a", "an", "the"}
+        if len(required) < 2:
+            return nlp.EMPTY
         matches = []
         for a, _, body in definitions:
-            printed = _body(body)
-            if printed in (wanted, expanded):
+            if _purpose(_body(body)) == target:
                 if len(a["parts"]) != 1 or body.startswith("see "):
                     return nlp.EMPTY
                 matches.append(selection.Pick(a["key"], (a["parts"][0]["id"],), detail=True))
-            elif (_contains(body, wanted) or _contains(body, expanded)
-                  or _contains(body, expanded, purpose=True)):
+            elif required <= set(_purpose(tuple(re.findall("[a-z]+", body)))):
                 return nlp.EMPTY
         return _choice(matches, owners)
     subject = next(g for g in named.groups() if g)
@@ -336,41 +342,6 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
     return _choice(matches, owners) if len(matches) == 1 else nlp.EMPTY
 
 
-def _guard_names(text: str, assets: list[dict], owners: set[str], prior: tuple) -> tuple:
-    """An exact internal key need not be a unique printed heading."""
-    keys = [(p if isinstance(p, str) else p.key).lower() for p in prior[1]]
-    groups = {}
-    for a in assets:
-        if a["kind"] != "definition":
-            continue
-        heading = _HEADING.fullmatch(a["parts"][0]["quote"].lower())
-        if not heading or heading[1] not in text or not nlp.literal(text, heading[1]):
-            continue
-        if _ARTICLE.match(heading[1]) and any(
-                k != a["key"].lower() and nlp.literal(heading[1], k) for k in keys):
-            return nlp.EMPTY
-        groups.setdefault(heading[1], []).append(a)
-    for title, group in groups.items():
-        named = {a["key"].lower() for a in group}
-        if title in keys and title not in named:
-            return nlp.EMPTY
-        if len(group) < 2 or named.isdisjoint(keys):
-            continue
-        # Never infer the meaning of a qualifier, compound or route.
-        # Named document definitions are handled separately by _definitions.
-        subject = intent.NAV_VERB.sub("", text).removeprefix("what is ")
-        if subject != title:
-            scope = re.fullmatch(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)", subject)
-            if scope and scope[1] == title:
-                scoped = [a["key"].lower() for a in group if a["document"].lower() == scope[2]]
-                if len(scoped) == 1 and scoped == keys:
-                    continue
-            return nlp.EMPTY
-        return _choice([selection.Pick(a["key"], tuple(p["id"] for p in a["parts"]))
-                        for a in group], owners)
-    return prior
-
-
 def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, list]:
     """Input must be a complete, already authorized snapshot of one member."""
     inventory = nlp.Inventory(assets)
@@ -380,7 +351,7 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
     text = _unframe(question)
     # A shorter key may be embedded in a longer printed title.
     subject = intent.NAV_VERB.sub("", text)
-    restricted = (_SOURCE.fullmatch(subject) or subject.endswith(" entry")
+    restricted = (printed.SOURCE.fullmatch(subject) or subject.endswith(" entry")
                   or re.search(r"\b(?:definitions?|meaning) (?:of|for) ", subject)
                   or re.fullmatch(r"what(?:'s| is) (?:(?:the|an?) .+|.+ for)", subject)
                   or (subject.startswith(("what does ", "when ", "where "))
@@ -391,9 +362,9 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
             if (_relation(question.lower()) or _LISTED.fullmatch(text)) and any(
                     not isinstance(p, selection.Pick) or not p.detail for p in prior[1]):
                 return nlp.EMPTY
-            return _guard_names(text, assets, owners, prior)
+            return printed.admit(text, inventory, owners, prior, inherited=True)
     status, picks = (_definitions(subject, assets, owners) or _caption(text, assets, owners)
                      or _passage(text, assets, owners))
     if not picks or not selection.within_budget([inventory.by_key[p.key] for p in picks]):
         return nlp.EMPTY
-    return status, picks
+    return printed.admit(text, inventory, owners, (status, picks), inherited=False)
