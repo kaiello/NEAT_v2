@@ -206,6 +206,46 @@ class Delivery(unittest.TestCase):
             self.assertEqual(self.reader.search(query(FIRST)), dict(status="withheld"))
             self.assertEqual(self.reader.open(token).status, 404)
 
+    def test_stale_builder_cannot_replace_revocation(self):
+        expected = self.generation
+        original = self.store.cas
+        winners = []
+
+        def race(key, generation, value):
+            if key == "EDITIONS#rig" and not winners:
+                restricted = {mid: dict(read=["reader"], source=["reader"]) for mid in self.pins}
+                with patch.object(self.store, "cas", original):
+                    winner = editions.activate(self.store, None, self.raw, self.digest, self.seal,
+                                               restricted, expected=expected, operator="reader")
+                winners.append(winner)
+            return original(key, generation, value)
+
+        with patch.object(self.store, "cas", race), self.assertRaises(ValueError):
+            self.activate()
+        winner, = winners
+        self.assertEqual(self.store.read("EDITIONS#rig"), winner.head)
+        self.assertEqual(self.reader.search(query(FIRST)), dict(status="withheld"))
+        latest = edition_reader.Reader(winner, lambda: ("rig", self.actor))
+        self.assertEqual(latest.search(query(FIRST))["status"], "verified")
+        self.actor = "former"
+        self.assertEqual(latest.search(query(FIRST)), dict(status="withheld"))
+
+    def test_lost_target_withholds_whole_reference_and_bytes(self):
+        item = self.reader.search(query(SECOND))["evidence"][0]
+        get = self.store.get
+
+        def damaged(ref):
+            data = get(ref)
+            if ref["key"].startswith("source-blocks/") and ref["sha256"] == item["sha256"]:
+                return data[:-1] + bytes([data[-1] ^ 1])
+            return data
+
+        with patch.object(self.store, "get", damaged):
+            self.assertEqual(self.reader.search(query(GUIDE, follow=True)), dict(status="withheld"))
+            self.assertEqual(self.reader.search(query(FIRST, SECOND)), dict(status="withheld"))
+            reply = self.reader.open(item["locator"], "bytes=0-4")
+            self.assertEqual((reply.status, list(reply.body)), (404, []))
+
     def test_replay_integrity_and_failed_rotation(self):
         old = self.store.read("EDITIONS#rig")
         self.assertEqual(editions.stage(self.store, self.raw, self.digest, self.pins), self.seal)
