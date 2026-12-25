@@ -45,12 +45,12 @@ def _catalog_literals(original: str) -> set[str]:
     literals = _literals(" ".join(original.split()))
     raw, _, clean, _ = literals
     forms = set(literals)
-    command = polite_command(clean)
-    if command:
+    command = polite_command(clean) or clean
+    if key := text_key(command):
         # Full command, unframed command, payload and address can each
         # own the suffix or the final punctuation. Use these only to veto.
         before, _, after = clean.partition(command)
-        stems = (before + command, command, _VERB.sub("", command), text_key(command))
+        stems = (before + command, command, _VERB.sub("", command), key)
         forms.update(stem + end + mark for stem in stems for end in ("", after) for mark in ("", raw[len(clean):]))
     return forms
 
