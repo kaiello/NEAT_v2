@@ -18,10 +18,10 @@ class Pick:
     navigation: bool = False
 
 
-def text_key(text: str) -> str:
+def text_key(text: str, *, typed: bool = False) -> str:
     """One complete catalog address, never a suffix or an answer request."""
-    match = re.fullmatch(r"(?:show|open|find|look up) (?:text )?([a-z][a-z0-9]*(?:[._-][a-z0-9]+)*)", text)
-    return match[1] if match and re.search("[0-9]", match[1]) else ""
+    match = re.fullmatch(r"(?:show|open|find|look up) (text )?([a-z][a-z0-9]*(?:[._-][a-z0-9]+)*)", text)
+    return match[2] if match and (match[1] or not typed) and re.search("[0-9]", match[2]) else ""
 
 
 # Similarity expansions such as bolted → closed have no witness authority.
@@ -248,7 +248,7 @@ def _witness(asset: dict, d: plan.Demand, terminal: dict, dest: str) -> Pick | N
     return Pick(key, proof, d.redirect, detail, dest, documents)
 
 
-def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str], *, address: str = "") -> list[Pick]:
+def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list[Pick]:
     roles = _roles(target)
     if not roles:
         return []
@@ -256,12 +256,7 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str], *, addr
     demand = plan.demand(target, inv)
     if not demand or target.excluded_text:
         return []
-    identifiers = tuple(k.lower() for k in target.keys)
-    if address and identifiers == (address,) and inv.by_key[target.keys[0]]["kind"] == "text":
-        # The parser extracts code tokens *inside* a compound key. Compare
-        # like with like only after binding the entire navigation command.
-        identifiers = tuple(m[0] for m in nlp.CODE.finditer(address))
-    if target.identifiers and identifiers != target.identifiers:
+    if target.identifiers and tuple(k.lower() for k in target.keys) != target.identifiers:
         return []
     if not target.keys and not target.modalities:
         return []
@@ -287,10 +282,19 @@ def select(question: str, assets: list[dict], ranked: list[str], *,
     if not owners or not allowed <= inv.by_key.keys():
         return nlp.EMPTY
     raw = question.lower().strip()
-    text = " ".join(raw.split()).rstrip("?.!")
+    command = " ".join(raw.split())
+    text = command.rstrip("?.!")
     term = re.sub(r"^(?:what is |show |find |open |look up )", "", text)
     payload = re.sub(r"^(?:what is |show |find |open |look up )", "", raw)
     literal = next((inv.by_lower[v] for v in (raw, payload, text, term) if v in inv.by_lower), None)
+    if text_navigation and (address := text_key(text, typed=True)):
+        # Bind the complete address before generic number and punctuation
+        # checks. Neither a competing literal nor a missing key can fall back.
+        if literal or len(inv.by_lower) != len(assets) or command.removesuffix("?") != text:
+            return nlp.EMPTY
+        literal = inv.by_lower.get(address)
+        if not literal or literal["kind"] != "text":
+            return nlp.EMPTY
     if literal:
         key = literal["key"]
         if key not in allowed or not within_budget([literal]):
@@ -336,7 +340,7 @@ def select(question: str, assets: list[dict], ranked: list[str], *,
                         t = replace(t, text=t.text[:both.start()] + t.text[both.start(1):])
             elif shared:
                 t = replace(t, modalities=shared)
-        matches = _matches(t, inv, owners, address=text_key(text) if text_navigation else "")
+        matches = _matches(t, inv, owners)
         if not 1 <= len(matches) <= nlp.LIMIT or any(p.key not in allowed for p in matches):
             return nlp.EMPTY
         if len(matches) > 1:

@@ -362,6 +362,8 @@ def select(question: str, assets: list[dict], ranked: list[str], *, counts: Coun
                     not isinstance(p, selection.Pick) or not p.detail for p in prior[1]):
                 return nlp.EMPTY
             return admit(prior, True)
+    if selection.text_key(text, typed=True):
+        return nlp.EMPTY
     status, picks = (_definitions(subject, assets, owners) or _caption(text, assets, owners)
                      or _passage(text, assets, owners))
     if not picks or not selection.within_budget([inventory.by_key[p.key] for p in picks]):
