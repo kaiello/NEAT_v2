@@ -280,3 +280,25 @@ Keep the [fresh projection and visual review requirements](card16-linear.md#focu
 Structured Search and discovery remain navigation interfaces. Neither
 creates a factual claim from a printed pointer. Independent review,
 native parity, actual corpus and separate evaluation gates remain open.
+
+## Wrapped reference contract
+
+R07, R08, R13, R17 and R71. Independent review of `528c7241` reproduced
+the original controls but found that parentheses could turn a printed
+See instruction into standalone or terminal support. No unauthorized
+original bytes were reported.
+
+* Retain the exact printed heading and original text. For the veto only,
+  compare the first complete word after opening punctuation, whitespace,
+  brackets and quotation marks. Use Unicode compatibility normalization
+  and caseless comparison. Reject a leading See or missing word. Preserve
+  genuine words such as Seed and ordinary later uses of see in prose.
+  An unparsed opening cannot authorize an implicit reference.
+* Both local collection routes must use the same decision for direct
+  requests and the end of a link. Keep approved explicit origins,
+  caption checks, independent endpoint grants and navigation-only
+  fragments intact. Never infer or traverse an additional edge.
+* Exercise punctuation mutations, case and Unicode forms, two new
+  synthetic originals, both partial grants and a real approved follow
+  in normal and optimized Python. Check exact full and partial original
+  reads and reject unsupported results without partial evidence.
