@@ -4,7 +4,7 @@ import re
 from unicodedata import category, normalize
 
 from neat import intent, nlp
-from tools.assets8a import contract
+from tools.indexed import selection
 
 ARTICLE = re.compile(r"^(?:the|a|an) ")
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
@@ -34,19 +34,6 @@ def caption_claim(text: str) -> tuple[str, str, tuple] | None:
     if code:
         return (kind, code[0], ()) if text.endswith(frame[1] + " " + code[0]) else None
     return (kind, "", wanted) if len(wanted) >= 2 else None
-
-
-def _caption(line: str) -> tuple[str, str, bool] | None:
-    parsed = contract.parse(line)
-    if parsed:
-        kind, name, continued = parsed
-        return kind, name.lower(), continued
-    # The inventory grammar covers numeric figure/table captions. Allow
-    # only an explicit colon-delimited label for images or word-only IDs.
-    match = re.fullmatch(r"(figure|image|table) ([a-z0-9.-]+)( \(continued\))?: .+", line)
-    if match and (match[1] == "image" or match[2].isalpha()):
-        return match[1], match[2], bool(match[3])
-    return None
 
 
 def _reference(text: str, *, anywhere: bool = False) -> bool:
@@ -87,7 +74,7 @@ def identity(asset: dict) -> tuple[str, str] | None:
         match = HEADING.fullmatch(line)
         return (kind, match[1]) if match else None
     if kind in _VISUAL and part.get("role", "caption") == "caption":
-        label = _caption(line)
+        label = selection.caption(line)
         if label and label[0] == kind and not label[2]:
             return label[:2]
     return None
@@ -100,7 +87,8 @@ def _consistent(asset: dict, label: tuple) -> bool:
         if asset["kind"] == "table" and (role == "row" or
                 role is None and not part["quote"].lower().startswith("table ")):
             continue
-        if role not in (None, "continuation") or _caption(part["quote"].lower()) != (*label, True):
+        parsed = selection.caption(part["quote"])
+        if role not in (None, "continuation") or not parsed or parsed[:3] != (*label, True):
             return False
     return True
 
@@ -125,8 +113,8 @@ def _caption_matches(text: str, asset: dict, label: tuple) -> bool:
         return False
     if claim[1]:
         return claim[1] == label[1]
-    title = asset["parts"][0]["quote"].lower().partition(": ")[2].removesuffix(".")
-    return claim[2] == body_words(title)
+    parsed = selection.caption(asset["parts"][0]["quote"])
+    return bool(parsed and claim[2] == body_words(parsed[3].removesuffix(".")))
 
 
 def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, inherited: bool) -> tuple:

@@ -252,32 +252,26 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
     for a in assets:
         if a["kind"] != kind:
             continue
+        label = printed.identity(a)
+        if code:
+            if label != (kind, code):
+                continue
+            if not printed._consistent(a, label):
+                return nlp.EMPTY
+            support = tuple(p["id"] for p in a["parts"] if p.get("role") != "row")
+            matches.append(selection.Pick(a["key"], support, terminal_kind=kind))
+            continue
         for i, p in enumerate(a["parts"]):
             if p.get("role") == "row":
                 continue
-            label, _, title = p["quote"].lower().partition(": ")
-            codeword = label.removesuffix(" (continued)").removeprefix(kind + " ")
-            if code:
-                if i or codeword != code:
-                    continue
-                captions = [part for part in a["parts"] if part.get("role") != "row"]
-                for part in captions[1:]:
-                    if (part.get("role") != "continuation" or
-                            not part["quote"].lower().startswith(label + " (continued): ")):
-                        return nlp.EMPTY
-                support = tuple(part["id"] for part in captions)
-            else:
-                # A more specific title or a matching continuation can
-                # veto uniqueness but cannot supply the whole-title proof.
-                words = printed.body_words(title.removesuffix("."))
-                if not _contains(title, wanted):
-                    continue
-                if i or words != wanted:
-                    return nlp.EMPTY
-                support = (p["id"],)
-            if p.get("role", "caption") != "caption" or not title or label != kind + " " + codeword:
+            # A longer or malformed title can veto, never supply a partial match.
+            parsed = selection.caption(p["quote"])
+            title = parsed[3] if parsed else p["quote"].lower()
+            if not _contains(title, wanted):
+                continue
+            if i or not label or printed.body_words(title.removesuffix(".")) != wanted:
                 return nlp.EMPTY
-            matches.append(selection.Pick(a["key"], support, terminal_kind=kind))
+            matches.append(selection.Pick(a["key"], (p["id"],), terminal_kind=kind))
     return _choice(matches, owners)
 
 

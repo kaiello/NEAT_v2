@@ -4,6 +4,7 @@ from itertools import islice
 import re
 
 from neat import evidence, intent, nlp, plan
+from tools.assets8a import contract
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,18 @@ class _ConflictingRows(Exception):
     """One table alone has more matching rows than the scalar request can bind."""
 
 
+def caption(line: str) -> tuple[str, str, bool, str] | None:
+    """Match inventory typography. Keep the older colon-only image and word IDs."""
+    line = line.lower()
+    parsed = contract.caption(line)
+    if parsed:
+        return parsed
+    match = re.fullmatch(r"(figure|image|table) ([a-z0-9.-]+)( \(continued\))?: (.+)", line)
+    if match and (match[1] == "image" or match[2].isalpha()):
+        return match[1], match[2], bool(match[3]), match[4]
+    return None
+
+
 def _row(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     """The supported scalar grammar is a named item and one bare integer."""
     t = d.target
@@ -46,11 +59,12 @@ def _row(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     for p in asset["parts"]:
         line = p["quote"]
         if line.lower().startswith("table " + asset["key"].lower()):
-            header = p
+            parsed = caption(line)
+            header = p if parsed and parsed[:2] == ("table", asset["key"].lower()) else None
+            title = parsed[3] if header else ""
             continue
         if not header or p["page"] != header["page"]:
             continue
-        title = header["quote"].partition(":")[2].lower()
         if ("%" in title or re.search(r"\b(?:percentage|pct)\b", title) or plan.UNIT.search(title)
                 or nlp.words(title) & (plan.PROPERTIES - {"count", "quantity"})):
             continue
@@ -86,7 +100,12 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     plural = visual and re.search(r"\b(?:pages|captions)\b", t.text)
     matches = []
     for p in asset["parts"]:
-        line = p["quote"].partition(":")[2] if visual else p["quote"]
+        line = p["quote"]
+        if visual:
+            parsed = caption(line)
+            if not parsed or parsed[0] != asset["kind"]:
+                continue
+            line = parsed[3]
         if not visual and asset["kind"] == "definition":
             line = line.partition(":")[2]
         if nlp.NEGATION.search(line.lower()) or nlp.words(line) & {"no", "nor", "never"}:
@@ -170,17 +189,16 @@ def _captions(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     kind, key = asset["kind"], asset["key"]
     if kind not in ("figure", "image", "table"):
         return ()
-    title = f"{kind.title()} {key}"
     captions, page = [], 0
     for part in asset["parts"]:
         if part.get("role") == "row":
             continue
         if "role" in part and part["role"] != ("continuation" if captions else "caption"):
             return ()
-        if kind == "table" and captions and not part["quote"].startswith("Table "):
+        if kind == "table" and captions and "role" not in part and not part["quote"].lower().startswith("table "):
             continue
-        prefix = title + (" (continued): " if captions else ": ")
-        if part["page"] <= page or not part["quote"].startswith(prefix):
+        label = caption(part["quote"])
+        if part["page"] <= page or not label or label[:3] != (kind, key.lower(), bool(captions)):
             return ()
         captions.append(part["id"])
         page = part["page"]
