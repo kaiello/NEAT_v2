@@ -39,18 +39,19 @@ def _literals(question: str) -> tuple[str, str, str, str]:
     return raw, _VERB.sub("", raw), text, _VERB.sub("", text)
 
 
-def _catalog_literals(original: str) -> set[str]:
+def _catalog_literals(original: str) -> tuple[set[str], bool]:
     """A framing word may itself be part of an eligible literal key."""
     literals = _literals(" ".join(original.split()))
     raw, _, clean, _ = literals
     forms = set(literals)
-    if command := polite_command(clean):
+    command = polite_command(clean)
+    if command:
         # Full command, unframed command, payload and address can each
         # own the suffix or the final punctuation. Use these only to veto.
         before, _, after = clean.partition(command)
         stems = (before + command, command, _VERB.sub("", command), text_key(command))
         forms.update(stem + end + mark for stem in stems for end in ("", after) for mark in ("", raw[len(clean):]))
-    return forms
+    return forms, command is not None
 
 
 def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dict] | None:
@@ -59,16 +60,17 @@ def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dic
     if not key:
         return None
     matches = [a for a in assets if a["key"].lower() == key]
-    if not any(a["kind"] == "text" for a in matches):
-        return [] if text_key(text, typed=True) else None
-    # Treat full commands and verb-stripped payloads as potential competing
-    # literals. Folding whitespace can veto but never establish ownership.
-    forms = _catalog_literals(original) | {text, _VERB.sub("", text)}
+    has_text = any(a["kind"] == "text" for a in matches)
+    # A polite literal can also veto a fallback to a printed short ID.
+    # Folding whitespace can veto but never establish ownership.
+    forms, polite = _catalog_literals(original)
+    forms.update((text, _VERB.sub("", text)))
     forms.discard(key)
-    if (any(a["kind"] != "text" for a in matches)
-            or any(" ".join(a["key"].lower().split()) in forms for a in assets)):
+    if (polite or has_text) and any(" ".join(a["key"].lower().split()) in forms for a in assets):
         return []
-    return matches
+    if not has_text:
+        return [] if text_key(text, typed=True) else None
+    return matches if all(a["kind"] == "text" for a in matches) else []
 
 
 # Similarity expansions such as bolted → closed have no witness authority.
