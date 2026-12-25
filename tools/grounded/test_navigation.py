@@ -123,3 +123,43 @@ class Navigation(TestCase):
                 self.assertTrue(picks[0].navigation)
                 for q in (key, "Show 3-6", "Show page 3 line 6", "Open " + key + " and 6"):
                     self.assertEqual(policy.select(q, [a], [key]), nlp.EMPTY)
+
+
+class TypedPrefix(TestCase):
+    def test_optional_prefix_preserves_exact_owner(self):
+        for key in ("page-1-line-2", "page-41-line-32-at-17", "R5.2", "notes_7B", "text-Z8"):
+            a = item(key, "text", "A garden gate.")
+            for verb in ("Open", "Show", "Find", "Look up"):
+                with self.subTest(key=key, verb=verb):
+                    plain = f"{verb} {key}"
+                    typed = f"{verb} text {key}"
+                    expected = policy.select(plain, [a], [key])
+                    self.assertTrue(expected[1][0].navigation)
+                    self.assertEqual(policy.select(typed, [a], [key]), expected)
+                    self.assertEqual(scope.witnesses(typed, [a]), scope.witnesses(plain, [a]))
+
+    def test_no_fallback_for_a_missing_or_competing_literal(self):
+        q = "Show text P3"
+        a = item("P3", "text", "A garden gate.")
+        b = item("text P3", "definition", "text P3: A banner.", "two")
+        for assets in ([b], [b, a], [a, b]):
+            self.assertEqual(policy.select(q, assets, [i["key"] for i in assets]), nlp.EMPTY)
+        rival = item("other", "definition", "P3: Turnstiles.", "three")
+        self.assertEqual(policy.select(q, [a, rival], ["P3"]), nlp.EMPTY)
+        self.assertFalse(scope.witnesses(q, [a, rival]))
+        self.assertEqual(policy.select(q, [a, item("p3", "text", "A pond.", "two")], ["P3", "p3"]), nlp.EMPTY)
+
+    def test_exact_shortlist_budget_and_type(self):
+        a = item("R5.2", "text", "Seed packets.")
+        b = item("R5", "text", "Seed trays.", "two")
+        q = "Open text R5.2"
+        self.assertEqual(selection.select(q, [a], ["R5.2"]), nlp.EMPTY)
+        self.assertEqual(policy.select(q, [a, b], ["R5"]), nlp.EMPTY)
+        self.assertEqual(policy.select(q, [dict(a, parts=a["parts"] * 97)], ["R5.2"]), nlp.EMPTY)
+        for line in ("R5.2 - (See R5.)", "Other labels (Ｓｅｅ R5)."):
+            self.assertEqual(policy.select(q, [item("R5.2", "text", line)], ["R5.2"]), nlp.EMPTY)
+        for bad in ("Show text R5.20", "Show figure R5.2", "Open text R5.2 and R5",
+                    "Open text R5.2 value", "Open text text R5.2", "Open text R5.2 R5.2"):
+            self.assertEqual(policy.select(bad, [a, b], ["R5.2", "R5"]), nlp.EMPTY, bad)
+        for q in ("Open Q35-2", "Open text Q35-2", "Open text 35-2"):
+            self.assertFalse(policy.permitted(q), q)
