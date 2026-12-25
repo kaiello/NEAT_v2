@@ -268,8 +268,14 @@ class PoliteNavigation(TestCase):
             self.assertEqual(policy.select(q, [a], ["P3"]), nlp.EMPTY, q)
             self.assertFalse(scope.witnesses(q, [a]), q)
         pin = ("trail", "r1", "v1")
-        self.assertEqual(collection._parse("Open P3 in trail r1 v1, please?"), ("Open P3, please", pin, False))
-        self.assertEqual(collection._parse("Open P3 in trail r1 please"), ("Open P3", ("trail", "r1", "please"), False))
+        self.assertEqual(collection._parse("Open P3 in trail r1 v1, please?"), ("Open P3, please", pin, False, True))
+        self.assertEqual(collection._parse("Open P3 in trail r1 please"),
+                         ("Open P3", ("trail", "r1", "please"), False, False))
         for q in ("Open P3 in trail, please", "Open figure P3 in trail r1 v1 please",
                   "Open P3 in trail r1 v1 please please"):
             self.assertIsNone(collection._parse(q), q)
+
+    def test_politeness_does_not_extend_punctuation(self):
+        a = item("text-Z8", "text", "A garden gate.")
+        for q in ("Please open text-Z8!", "Please open text-Z8??", "Open text-Z8 please."):
+            self.assertEqual(policy.select(q, [a], ["text-Z8"]), nlp.EMPTY)
