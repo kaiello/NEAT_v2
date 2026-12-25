@@ -31,9 +31,13 @@ def _take(stream: BinaryIO, length: int) -> bytes:
     return bytes(buf)
 
 
-def freeze(store: Objects, ref: dict, size: int, stream: BinaryIO) -> Ref:
+def freeze(store: Objects, ref: dict, size: int, opened: tuple[Ref, BinaryIO]) -> Ref:
     """Finish with a single marker. A retry of a completed freeze is read-only."""
     prefix = _prefix(ref, size)
+    require(type(opened) is tuple and len(opened) == 2)
+    observed, stream = opened
+    require(type(observed) is dict and observed == ref)
+    observed = Ref(**observed)
     slot = "FROZEN#" + prefix
     fresh = store.read(slot) is None
     whole, digests = sha256(), []
@@ -41,8 +45,8 @@ def freeze(store: Objects, ref: dict, size: int, stream: BinaryIO) -> Ref:
         part = _take(stream, min(BLOCK, size-offset))
         whole.update(part)
         digests.append(_object(store, f"{prefix}/{offset}", part, fresh)["sha256"])
-    require(stream.read(1) == b"" and whole.hexdigest() == ref["sha256"])
-    raw = core.canonical(dict(source=ref, size=size, block=BLOCK, digests=digests))
+    require(stream.read(1) == b"" and whole.hexdigest() == observed["sha256"])
+    raw = core.canonical(dict(source=observed, size=size, block=BLOCK, digests=digests))
     receipt = _object(store, prefix + "/receipt.json", raw, fresh)
     if fresh:
         store.checkpoint(slot, receipt)
@@ -58,7 +62,7 @@ def _read(store: Objects, ref: Ref, length: int, guard: Guard) -> bytes:
     return data
 
 
-def _preflight(store: Objects, ref: dict, size: int, receipt: Ref, guard: Guard) -> list[Ref]:
+def _preflight(store: Objects, ref: dict, size: int, receipt: Ref, guard: Guard) -> tuple[Ref, list[Ref]]:
     prefix = _prefix(ref, size)
     portable._ref(receipt, prefix + "/receipt.json")
     require(receipt["version"] == receipt["sha256"])
@@ -79,7 +83,7 @@ def _preflight(store: Objects, ref: dict, size: int, receipt: Ref, guard: Guard)
         whole.update(_read(store, part, min(BLOCK, size-offset), guard))
         refs.append(part)
     require(whole.hexdigest() == ref["sha256"])
-    return refs
+    return doc["source"], refs
 
 
 def check(store: Objects, ref: dict, size: int, receipt: Ref, guard: Guard) -> None:
@@ -91,7 +95,11 @@ def blocks(store: Objects, ref: dict, size: int, receipt: Ref,
            start: int, stop: int, guard: Guard) -> Iterator[bytes]:
     """Verify the entire original first, then reread the requested half-open range."""
     require(type(start) is int and type(stop) is int and type(size) is int and 0 <= start < stop <= size)
-    refs = _preflight(store, ref, size, receipt, guard)
+    _, refs = _preflight(store, ref, size, receipt, guard)
+    yield from _deliver(store, refs, size, start, stop, guard)
+
+
+def _deliver(store: Objects, refs: list[Ref], size: int, start: int, stop: int, guard: Guard) -> Iterator[bytes]:
     for offset in range(start - start % BLOCK, stop, BLOCK):
         part = _read(store, refs[offset // BLOCK], min(BLOCK, size-offset), guard)
         yield part[max(0, start-offset):stop-offset]
@@ -99,4 +107,5 @@ def blocks(store: Objects, ref: dict, size: int, receipt: Ref,
 
 def load(store: Objects, ref: dict, size: int, receipt: Ref) -> tuple[Ref, bytes]:
     """Only the bounded PDF staging job materializes a complete original."""
-    return Ref(**ref), b"".join(blocks(store, ref, size, receipt, 0, size, lambda: None))
+    observed, refs = _preflight(store, ref, size, receipt, lambda: None)
+    return observed, b"".join(_deliver(store, refs, size, 0, size, lambda: None))

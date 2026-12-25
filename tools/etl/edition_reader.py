@@ -1,8 +1,9 @@
 """R07/R08/R15/R17. Exact local lookup and authenticated streaming. No network endpoint."""
 from dataclasses import dataclass
+from itertools import islice
 from typing import Callable, Iterator
 
-from neat import core, handlers
+from neat import core, evidence as budget, handlers
 from neat.core import require
 from . import editions, source_blocks, volumes
 from .editions import Plan, Release, Target
@@ -31,6 +32,10 @@ def _select(plan: Plan, request: dict, check) -> tuple[str, list[Target]]:
             target, = matches
         else:
             target = Target.pinned(row)
+            for mid, m in plan.members.items():
+                if (m.index["edition"] == target.edition and target.document in m.index["sources"]
+                        and m.ref["version"] == target.version):
+                    check(mid)
             if target not in plan.assets:
                 return "abstained", []
         check(plan.assets[target][0])
@@ -41,6 +46,10 @@ def _select(plan: Plan, request: dict, check) -> tuple[str, list[Target]]:
         target = plan.links[picks[0]]
         check(plan.assets[target][0])
         picks.append(target)
+    # Count every version, even if two editions use the same printed key.
+    windows = budget.passages(plan.assets[t][1] for t in picks)
+    if next(islice(windows, budget.RERANK, None), None) is not None:
+        return "abstained", []
     return "verified", picks
 
 
@@ -51,17 +60,18 @@ def _locator(live: Release, who: str, m: editions.Member, p: dict) -> str:
 @dataclass(frozen=True)
 class Reader:
     live: Release
-    subject: Callable[[], str]  # Trusted local session. Never extracted from a lookup or locator.
+    session: Callable[[], tuple[str, str]]  # Trusted local scope and subject, never request fields.
 
     def _begin(self):
-        who = self.subject()
+        scope, who = self.session()
         require(core.matches(r"[A-Za-z0-9-]{1,96}", who))
         live, head = self.live, self.live.head
+        require(scope == head["scope"])
         allowed = [mid for mid, g in head["access"].items() if who in g["source"]]
         require(allowed)
 
         def check(mid):
-            require(self.subject() == who)
+            require(self.session() == (scope, who))
             live.current(mid, who)
 
         check(allowed[0])
@@ -77,6 +87,7 @@ class Reader:
         require(volumes.check(self.live.store, mid, record["seals"][mid]) == m.raw)
         check(mid)
         engine = self.live.engines[mid]
+        require(engine.head == editions._ticket(self.live.head, mid, m, record["seals"][mid]))
         with engine.driver.session(default_access_mode="READ") as session:
             engine._schema(session)
             session.execute_read(engine._eligible, who)
@@ -99,6 +110,7 @@ class Reader:
                     seen.add(mid)
                 for p in asset["parts"]:
                     evidence.append(dict(p, key=target.key, edition=target.edition, version=target.version,
+                                         asset_id=asset["id"], kind=asset["kind"], occurrence=m.occurrences[p["id"]],
                                          sha256=m.ref["sha256"], locator=_locator(self.live, who, m, p)))
             for mid in seen:
                 check(mid)

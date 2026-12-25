@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
 
-from neat import core
+from neat import core, rank
 from neat.core import canonical, require
 from neat.store import MAX_BYTES
 from tools.assets8a import portable
 from tools.assets8a.portable import Ref
-from . import source_blocks, volumes
+from . import embeddings, source_blocks, volumes
 from .hybrid import bridge, native, qualified
 from .pipeline import Objects, _object
 
@@ -31,7 +31,7 @@ class Target:
 class Member:
     raw: bytes
     index: dict
-    count: int
+    occurrences: dict[str, str | None]
     ref: Ref
     size: int
 
@@ -69,7 +69,7 @@ def parse(raw: bytes, approved: str) -> Plan:
         pages += source["pages"]
         parts += len(occurrences)
         require(pages <= 2048 and parts <= 4096 and len(assets)+len(index["assets"]) <= 2048)
-        members[mid] = Member(data, index, len(occurrences), ref, source["size"])
+        members[mid] = Member(data, index, occurrences, ref, source["size"])
         for asset in index["assets"]:
             assets[Target(*identity, asset["key"])] = (mid, asset)
 
@@ -85,6 +85,20 @@ def parse(raw: bytes, approved: str) -> Plan:
         links[a] = b
     require(links.keys().isdisjoint(links.values()))
     return Plan(doc["scope"], members, assets, links)
+
+
+def preflight(plan: Plan) -> int:
+    """Use the encoder's pinned no-truncation tokenizer, including its special tokens."""
+    tokenizer, _ = embeddings._load(rank.model_dir())
+    profile = embeddings.profile()
+    peak = 0
+    for _, asset in plan.assets.values():
+        for part in asset["parts"]:
+            length = len(tokenizer.encode(profile["prefix"] + part["quote"]).ids)
+            if not 0 < length <= profile["max_tokens"]:
+                raise ValueError("passage_token_limit")
+            peak = max(peak, length)
+    return peak
 
 
 def _member(store: Objects, mid: str, m: Member, receipt: Ref, replay: bool) -> Ref:
@@ -125,7 +139,8 @@ class Release:
         head = self.head
         require(self.store.read("EDITIONS#" + head["scope"]) == head)
         ticket = self.engines[mid].head
-        require(ticket["collection"] == head["ticket"] and ticket["access"] == head["access"][mid])
+        require(ticket["collection"] == head["ticket"] and ticket["access"] == head["access"][mid]
+                and ticket["build"] == core.identify("qualified/v3", mid))
         native.check(ticket, ticket, who)
         return ticket
 
@@ -147,6 +162,7 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
     require(access.keys() == record["seals"].keys() == record["receipts"].keys() == plan.members.keys())
     head = dict(scope=plan.scope, generation=expected+1, build=approved,
                 seal=seal, access={k: core.grants(v) for k, v in access.items()})
+    require(all(operator in g["source"] for g in head["access"].values()))
     head["ticket"] = core.identify("editions-ticket", head)
     engines = {}
     live = Release(store, raw, head, engines)
@@ -171,6 +187,7 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
         return engine
 
     replay()
+    preflight(plan)
     for k, m in plan.members.items():
         engines[k] = prepare(k, m)
     replay()
@@ -178,7 +195,7 @@ def activate(store: Objects, graph, raw: bytes, approved: str, seal: Ref, access
         m = plan.members[k]
         pages = {p["page"] for a in m.index["assets"] for p in a["parts"]}
         require(engine.verify() == dict(assets=len(m.index["assets"]), pages=len(pages),
-                                        passages=m.count, visuals=0, online=["fulltext", "vector"]))
+                                        passages=len(m.occurrences), visuals=0, online=["fulltext", "vector"]))
         engine.read_only, engine.current = True, partial(live.current, k)
     require(store.read(slot) == old and store.cas(slot, expected, head))
     return live
