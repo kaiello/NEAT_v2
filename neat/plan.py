@@ -1,5 +1,5 @@
 """R50. Parse bounded facets without deciding a retrieval route."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from . import nlp
@@ -19,6 +19,7 @@ class Target:
     units: tuple[str, ...]
     exclusions: tuple[str, ...]
     excluded_text: str
+    alias: str = ""
 
 
 PROPERTIES = frozenset(
@@ -141,7 +142,7 @@ def demand(target: Target, inventory: nlp.Inventory) -> Demand | None:
     # Roles remain bound above, independent of verb placement.
     subject = nlp._unframe(text, set(target.frames)) if target.frames else text
     subject = nlp.intent.PAIR.sub(" ", subject)
-    for token in (*target.keys, *named):
+    for token in ((target.alias,) if target.alias else target.keys) + tuple(sorted(named)):
         match = nlp.literal(subject, token.lower())
         if match:
             subject = subject[:match.start()] + " " + subject[match.end():]
@@ -160,3 +161,26 @@ def demand(target: Target, inventory: nlp.Inventory) -> Demand | None:
     terms |= set(target.properties) - {"count"}
     return Demand(target, frozenset(sources), frozenset(destinations), bool(edge),
                   continuation, pair, frozenset(terms), caption)
+
+
+def reviewed(question: str, inventory: nlp.Inventory, aliases: dict[str, str] | None) -> tuple[Target, ...]:
+    """R59. Keep the original text and unmodified roles. Bind one complete alternate name."""
+    targets = parse(question, inventory)
+    if not aliases or len(targets) != 1:
+        return targets
+    target, = targets
+    if (target.keys or target.identifiers or target.modalities or target.properties or target.values
+            or target.units or target.excluded_text or target.frames or target.sources):
+        return targets
+    # Match the whole request rather than discarding modifiers around an alias.
+    text = " ".join(question.lower().split()).removesuffix("?").removesuffix(".")
+    lookup = re.fullmatch(r"(?:(?:please )?(?:open|show|find|locate|retrieve|look up)|what is) "
+                          r"([a-z]+(?: [a-z]+){0,3}?)(?: in (?:the )?([a-z][a-z0-9-]*))?", text)
+    if not lookup or lookup[1] not in aliases:
+        return targets
+    key = aliases[lookup[1]]
+    asset = inventory.by_key.get(key)
+    if (not asset or asset["kind"] != "definition" or "see" in asset or
+            (lookup[2] and lookup[2] != asset.get("document"))):
+        return ()
+    return (replace(target, keys=(key,), alias=lookup[1]),)

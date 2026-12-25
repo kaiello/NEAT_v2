@@ -114,10 +114,22 @@ def lookup(rt, subject, body, *, trace=None):
     index, _ = snapshot(rt, head)
     require(current(rt, subject) == head)
 
+    aliases = {}
+    if rt.semantic_revision is not None:
+        require(rt.selector == "evidence_first")
+        from . import semantic
+        aliases = semantic.active(rt, head, index)
+
+    def check_grants():
+        require(current(rt, subject) == head)
+        if rt.semantic_revision is not None:
+            require(semantic.active(rt, head, index) == aliases)
+            require(current(rt, subject) == head)
+
     def scoped_ranker(term, quotes):
-        require(current(rt, subject) == head)
+        check_grants()
         scores = rt.ranker(term, quotes)
-        require(current(rt, subject) == head)
+        check_grants()
         return scores
 
     ranker = scoped_ranker if rt.ranker else None
@@ -147,7 +159,7 @@ def lookup(rt, subject, body, *, trace=None):
             status, seeds = "verified", [(asset["key"], "exact")]
     elif rt.selector == "evidence_first":
         text = body["question"]
-        pool = selection.window_pool(text, assets, ranker)
+        pool = selection.window_pool(text, assets, ranker, aliases=aliases)
         decision = selection.grounded(pool, ranker is not None)
         status, seeds, proofs = decision
         if trace is not None:
@@ -155,7 +167,8 @@ def lookup(rt, subject, body, *, trace=None):
         if seeds:
             index, _ = snapshot(rt, head)
             require(index["assets"] == assets and current(rt, subject) == head)
-            selection.recheck(text, index["assets"], pool, ranker is not None, decision)
+            check_grants()
+            selection.recheck(text, index["assets"], pool, ranker is not None, decision, aliases=aliases)
     elif rt.expand:
         mode = "v1" if rt.previous else rt.selector
         selectors = {"v1": discovery, "v2": facets, "v3": selection}
@@ -218,7 +231,7 @@ def lookup(rt, subject, body, *, trace=None):
             result["hits"] = hits
     if trace is not None:
         trace["stage"] = "response"
-    require(current(rt, subject) == head)
+    check_grants()
     if trace is not None:
         trace.update(stage="done", status=result["status"], evidence=len(result.get("evidence", [])))
     return result

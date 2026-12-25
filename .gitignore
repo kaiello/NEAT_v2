@@ -52,3 +52,39 @@
 **/*.pt
 **/*.gguf
 **/samconfig.*
+
+# R68. Permit the handoff and one CI definition only.
+!/WORKFLOW.md
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/engineering.yml
+
+# R69. Only the reviewed local verification procedure.
+!/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/verify/
+/.agents/skills/verify/*
+!/.agents/skills/verify/SKILL.md
+
+# R69. Only the approved four-sheet synthetic raster stream.
+!/tests/fixtures/scan-sheets.bin
+
+# R70. Only the two synthetic operator procedures.
+!/.agents/skills/ingest/
+/.agents/skills/ingest/*
+!/.agents/skills/ingest/SKILL.md
+!/.agents/skills/review-ingest/
+/.agents/skills/review-ingest/*
+!/.agents/skills/review-ingest/SKILL.md
+
+# R70/R71. Permit only the two Card 15 procedure files.
+!/.agents/skills/validate-corpus/
+/.agents/skills/validate-corpus/*
+!/.agents/skills/validate-corpus/SKILL.md
+!/.agents/skills/blind-eval/
+/.agents/skills/blind-eval/*
+!/.agents/skills/blind-eval/SKILL.md

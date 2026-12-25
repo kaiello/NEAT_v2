@@ -5,44 +5,39 @@ compare the cited passages for several terms. Read the source wording and
 open the authorized original PDF at the verified physical page.
 The [goal](GOAL.md) links each delivery gate to a decision. Start with the synthetic pilot.
 
-**[Card 6b draft](docs/acceptance.md#card-6b-review-results)**. The reader
-checks a measurement against one table row and distinguishes the entry's
-document from a linked figure's document. Both search modes correctly
-withheld all 60 new unsupported requests. These checks used visible
-synthetic examples. A fresh evaluation, native graph replay and offline
-image checks remain open.
-[Rebuild and verify Card 6b](docs/card6b-replay.md) before scoring a sealed pack.
+## Start here
 
-**[Card 6 baseline](docs/acceptance.md#card-6-results)**. Ask for an original
-figure, its printed caption or its continuation. The reader checks the
-requested details against the authorized edition. For contextual matches
-it can combine a local text search with E5. That revision's unseen project
-exercise recovered 9 of 13 supported requests, clarified all 3 ambiguous
-ones and withheld all 11 unsupported ones in each mode. **Handoff remains open.**
+**Independent retrieval acceptance remains open.** Card 6d passed 36/36
+public development cases. On the separate evaluation each lane completed
+12/21 supports, clarified 3/6 and withheld 8/9, with one extra link.
+[Review the first outcomes](docs/research-index.md#independent-retrieval).
+Keep those evaluations closed.
 
-**[Card 5e results](docs/acceptance.md#card-5e-results)** · The lexical
-and local E5 selectors each passed all 475 generated checks and 54 visible
-regression probes. They describe tested English patterns on synthetic
-sources. Independent evaluation remains open. The [offline kit](#private-kit-and-offline-replay)
-passed reader and search replay. Ingest still needs the original package archives.
+PR #10 merged into the Card 8 feature branch. The [v7 engineering review](docs/card8a-paper.md#independent-engineering-review-and-final-native-replay)
+cleared a bounded local experiment. The default reader still points to
+original pages. This branch has no client or deployment approval.
 
-**[Card 5d results](docs/acceptance.md#card-5d)** · Local E5 with redirects
-retrieved all required paths on 83/83 supported requests, withheld all 38
-unsupported requests and clarified 14/14 ambiguities. All 162 evidence
-links reopened. The first project-authored Valve holdout recovered 9/9
-supported requests. The other three corpora are regressions. Independent
-operator sign-off is still open.
-
-| Need | Entry point |
+| Need | Entry points |
 | --- | --- |
-| Requirements and example questions | [Specification](docs/spec.md) |
-| Source identity, OCR, pagination and typed links | [Asset contract](docs/asset-contract.md) |
-| Lambda functions and trust boundaries | [Architecture](docs/architecture.md) |
-| Graph choice, model policy and licenses | [Decisions](docs/decisions.md) |
-| Work order and stop conditions | [Build plan](docs/build-plan.md) |
-| Tests, receipts and limitations | [Acceptance](docs/acceptance.md) |
-| Before any cloud changes | [Console checklist](docs/aws-console-checklist.md) |
-| Contribution rules | [AGENTS.md](AGENTS.md) |
+| Current work | [Roadmap](docs/build-plan.md#roadmap) · [Synthetic ingest and native index checks](docs/pr13.md) · [Generated board](docs/board.md) · [Handoff](WORKFLOW.md) |
+| Requirements | [Goal](GOAL.md) · [Reader specification](docs/spec.md) · [Asset contract](docs/asset-contract.md) · [Engineering trace](docs/engineering.md) |
+| System design | [Local and proposed architectures](docs/architecture.md) · [Decisions and licenses](docs/decisions.md) · [Console review](docs/aws-console-checklist.md) |
+| Experiments | [Research index](docs/research-index.md) · [Asset inventory](docs/card8a.md) · [Portable registry](docs/card8a-portable.md) |
+| Checks | [Test index](docs/test-index.md) · [Historical receipts](docs/acceptance.md) · [Contribution rules](AGENTS.md) |
+
+For a first check with Git, CPython 3.12 and a full checkout, run
+`python -B -S tools/engineering.py --check`. To see which tasks need
+human attention, run `python -B -S tools/engineering.py --ready`.
+Neither command requires a graph, model or cloud account.
+
+For [Cloud verification](docs/cloud.md), start in a fresh full public clone.
+Use the independently reviewed 40-character commit as `SHA`. Run
+`python3 -I -B -S tools/verify.py --offline --expect "$SHA"` for CI or
+`python3 -I -B -S tools/verify.py --expect "$SHA"` for a full Linux check.
+The [first Cloud A attempt](docs/cloud.md#cloud-a) failed. The
+[scan decision](docs/cloud.md#synthetic-scan-decision) preserved the
+original hashes. [Corrected checks](docs/cloud.md#corrected-engineering-acceptance)
+passed on `bc9bfed` for synthetic engineering only.
 
 ## Local quickstart
 
@@ -61,7 +56,7 @@ The CLI starts one loopback-only Neo4j Community instance per command.
 Podman removes that instance on exit. Startup and shutdown can each take a minute or more.
 No cloud credentials or model service are required.
 
-Run from the root of the Card 6 checkout. Use a local synthetic workspace.
+Run from the repository root. Use a local synthetic workspace.
 
 ```powershell
 python -m pip install --no-index --find-links "$env:NEAT_WHEELS" -r requirements.txt

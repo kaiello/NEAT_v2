@@ -4,6 +4,195 @@ The [goal](../GOAL.md) and [requirements](spec.md) govern these cards.
 Require a separate commit for the intent and acceptance boundary before the
 first implementation. Keep fixture truth independent of returned answers.
 
+## Roadmap
+
+Use the [generated board](board.md) for current dependencies, gates and
+results. [Engineering traceability](engineering.md) explains its source.
+The [original sequence](#original-sequence) and Card 6d task notes are
+historical. The original “6” planning row described a future pilot. The
+later Card 6 implemented local contextual retrieval. Neither implies
+approval for a pilot.
+
+* The [default reader](spec.md) reaches Card 6d. Keep the
+  [independent miss](research-index.md#card-6d-results) visible.
+* [7A](card7a.md), [7B](card7b.md) and [8](card8.md) separate route recall,
+  proof of a requested fact and reviewed names. [8A](card8a.md) adds an
+  isolated inventory and original-pixel experiment. See the [v7 receipt](card8a-paper.md#independent-engineering-review-and-final-native-replay).
+* [PR #11 merged](engineering.md#pr-11-merge) on the feature branch.
+  [PR #12](cloud.md#corrected-engineering-acceptance) passed the R69
+  synthetic engineering checks on `bc9bfed`.
+  [R70](#r70-ingest-roadmap) separates synthetic experiments from adoption and release.
+* [Legacy inventory and mapping](#legacy-inventory-and-crosswalk) run
+  in parallel with Cards 14 and 15. Verify staged integration and a fresh
+  cross-document evaluation before packaging.
+
+## R70 ingest roadmap
+
+**PR #13 experiment.** The [corrected PR #12 gate](cloud.md#corrected-engineering-acceptance)
+passed and the feature merge is `ea93d72`. The [independent reviews](pr13.md#candidate-review)
+cleared bounded synthetic engineering through `f05c0ec` on Linux and
+native Windows. PR13Lab remains experimental. Adoption requires a separate
+owner decision. Keep the default reader unchanged.
+
+### Synthetic ingest and index acceptance
+
+1. Process bounded [page shards](card8a-portable.md) in parallel.
+   Reconcile each physical page exactly once against the pinned document,
+   edition and release. Compare with serial assembly. Test retry and
+   out-of-order completion. Reject missing or duplicate pages, changed
+   bytes and mixed editions before publication.
+2. Build native full-text and vector indexes. Check full-text lookup
+   and E5 text search independently against expected synthetic matches.
+   Keep visual candidates in a separate optional lane. Record index and
+   model versions and which lanes ran. Exact identifiers must still lead
+   to the same evidence with visual search disabled.
+3. Enforce scope, grants and active edition and release **before the first
+   top-k in each lane**, including native full-text, vector, visual and
+   graph expansion. Use isolated eligible indexes or search the eligible
+   subset exactly. Filtering global results before reciprocal rank fusion
+   can already have lost the target. Compare both raw text lanes after an
+   edition switch with many older matches. Test rollback, revocation and
+   denial for search and original access.
+4. Traverse typed graph relationships for definitions, figures and
+   tables. Verify each hop against the original wording, caption, OCR
+   text or table content. Reopen every evidence link at its exact
+   document, edition, physical page, printed label and asset.
+   A visual match can only suggest a candidate.
+   Never interpret a figure. Clarify ambiguity or abstain without support.
+
+Use [ingest](../.agents/skills/ingest/SKILL.md) to reproduce the synthetic
+build and [review-ingest](../.agents/skills/review-ingest/SKILL.md) for
+independent read-only inspection. Practice 13 binds the [source checks
+and separate gates](pr13.md#integration-checks) to measured revisions.
+The local graph double alone cannot establish native index behavior.
+
+The [deferred work](#card-15--corpus-and-independent-evaluation) retains
+the original board IDs for corpus access, unseen questions and packaging
+approval. The Lambda build follows the expanded evaluation.
+
+## Card 14A · opt-in indexed Search
+
+[R71](card14a.md#r71-contract) connects scoped native nominations to
+witness selection and independently authorized Source delivery. Keep
+the default reader, R70 measurements and deferred gates unchanged.
+Retain the [public development gate](card14a.md#public-engineering-gate)
+for regression checks.
+
+## Card 14B and integrated review
+
+[Card 14B](card14b.md) owns release completion, index readiness and the
+registry. [Grant changes](card14b-grants.md) follow the same activation
+gate. Independent Cloud and Windows checks passed for the
+[combined synthetic reader](card14.md#synthetic-engineering-decision).
+The calibrated replay resolved the earlier Windows identity mismatch
+on the synthetic fixtures. Keep this path opt-in and the default unchanged.
+
+## Card 15 · Corpus and independent evaluation
+
+Freeze the baseline on **one approved original and one edition only**.
+Keep all legacy material outside it. Both stages remain deferred pending
+the PR13 and Adopt14 owner decisions and separate permission for each
+stage. The Card 14 synthetic checks grant no access to originals.
+
+1. **Corpus** requires separate permission for the source and environment.
+   Verify rights to the public or certified licensed original. Pin the
+   document, edition, immutable version and digest. Review extraction,
+   physical pages, printed labels, occurrences, table rows and printed
+   links before any separately authorized activation. On the prepared
+   isolated ticket, use [validate-corpus](../.agents/skills/validate-corpus/SKILL.md)
+   to compare the private graph and Source responses with the original
+   before evaluation.
+2. **NLQ** requires separate approval. Freeze the release, scorer and
+   acceptance criteria. An independent evaluator uses new questions and
+   original-backed evidence with the
+   [blind-eval skill](../.agents/skills/blind-eval/SKILL.md). Run the
+   retrieval and evaluation phases through Search and Source. Measure ordered
+   support, clarification, abstention and missing or extra citations.
+   Verify exact pages, full and range reads, stale links and revocation.
+   Preserve the [Card 6d miss](research-index.md#card-6d-results).
+
+The [operator contract and public rehearsals](card15.md) confer no
+private authorization. Keep private inputs, provenance, questions and
+receipts out of Git.
+Preserve the baseline before adding sources. Never tune on evaluation
+questions, reuse held sets or hard-code answers.
+
+## Legacy inventory and crosswalk
+
+**Read-only inventory and schema mapping are authorized and active.**
+Keep the legacy graph read-only. The board holds acceptance of the
+private crosswalk (`LegacyMap`) pending review. No migration, pilot,
+publication or promotion is authorized.
+
+Map legacy record and relationship IDs to the
+[NEAT evidence contract](card14b-bridge.md). Trace each original's
+document, edition, version and SHA-256 to its physical page, printed
+label, logical asset, occurrence, ordered part, role and evidence ID.
+For links, retain type, direction, endpoints and the supporting passage.
+Preserve legacy IDs, mapping decisions and provenance privately.
+
+## Card 16A · Legacy pilot and staged integration
+
+1. **C16** follows the completed Card 15 blind baseline. Freeze the
+   migration criteria and compare against that baseline. **LegacyScope**
+   requires owner approval of the specific sources, versions, rights,
+   readers and environment.
+2. **LegacyPilot** requires C16, crosswalk acceptance and approved scope.
+   Start with one document in isolation. Reingest missing or stale
+   records from verified originals. Deduplicate only identical evidence
+   within a scope and revision. Preserve separate rows, occurrences and
+   continuations. Quarantine unresolved mappings and conflicting links.
+   Verify Search and Source against the original before a wider pilot.
+3. **LegacyMigration** extends the pilot only within approved scope.
+   Verify each record against its original. Independently verify the
+   printed support and both endpoints of every relationship.
+   Promote only source-backed evidence and verified edges into
+   a staged candidate. Keep the legacy graph intact. Pin exact versions,
+   release and generation. Verify [release-scoped index](card14b.md)
+   membership and readiness, cross-document routes, rollback and access
+   denial before freezing the integrated candidate for Card 16B. Wider
+   migration and publication still require separate owner approval.
+
+## Card 16B · Cross-document evaluation and measured improvements
+
+**C16B** requires verified staged integration. Commission fresh,
+independently authored natural-language questions and citation truth
+across multiple documents and editions. Freeze the candidate, scorer
+and thresholds. Use disjoint, fresh development and blind sets. Keep
+blind questions and expected evidence with the independent evaluator.
+Never reuse the Card 15 questions or substitute one edition for another.
+
+* Test direct lookups, multi-source requests and connections requiring
+  an explicit printed link. Require the bridge passage and destination
+  evidence in order. A shared name or high ranking cannot prove a link.
+* Include ambiguous targets, missing or reversed links, wrong editions,
+  unsupported claims and revoked access. Require clarification or
+  abstention when evidence is insufficient. Never interpret figures.
+* Reopen every cited page through Source. Verify document, edition,
+  version, physical page, printed label, asset, role, quote and bytes. Score
+  omissions, extra links and unsupported answers separately.
+
+Use the planned `retrieval-improvement` skill to compare one change at a
+time against the frozen candidate on the same fresh development split.
+Measure quality, regressions and latency. Preserve misses. Keep the
+baseline if no change is justified.
+Require independent `blind-eval` acceptance of the exact candidate before
+packaging. Any revision after evaluation needs new independent questions.
+Keep the existing tools and service boundaries.
+
+## Card 17 · Lambda packages and console review
+
+**C17** stays blocked until Card 16B accepts the expanded candidate
+and **C9** records owner and cloud approval for packaging that revision.
+Keep the C8A, NLQ and C16 prerequisites for C9. Build and test Ingest,
+Index, Search and Source Lambda packages locally. Verify digests, size
+limits, permissions, rollback and revocation. Stop at the
+[read-only console checklist](aws-console-checklist.md). Require explicit
+approval of the exact artifact and target before any upload, resource
+change, paid call or deployment.
+
+## Original sequence
+
 | Card | Work | Exit gate |
 | --- | --- | --- |
 | 0 | Pin the contract, commands, scope and approval boundaries. | Internal links resolve, private origin verified, source inventory reviewed. |
