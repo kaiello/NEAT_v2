@@ -96,7 +96,7 @@ class Reader:
         # Reconstruct witnesses on reopened source data, never on ranked quotes.
         index = self.adapter.snapshot(who)
         require(index["assets"] == engine.inventory.assets)
-        status, picks = selection.select(text, index["assets"], ranked)
+        status, picks = selection.select(text, index["assets"], ranked, keep_matches=self.clarification == "v1")
         if status == "ambiguous":
             result = self._ambiguity(who, index, picks)
         elif picks:
@@ -106,7 +106,9 @@ class Reader:
         require(self.current(who) == head)
         return result
 
-    def _ambiguity(self, who: str, index: dict, keys: list[str], *, printed: bool = False) -> dict:
+    def _ambiguity(self, who: str, index: dict, choices: list[str | selection.Pick], *,
+                   printed: bool = False) -> dict:
+        keys = [c.key if isinstance(c, selection.Pick) else c for c in choices]
         # The legacy printed route has already checked the common source and every edge.
         if self.clarification is None and printed:
             return dict(status="ambiguous", candidates=keys)
@@ -114,16 +116,22 @@ class Reader:
             return dict(status="abstained")
         assets = {a["key"]: a for a in index["assets"]}
         options = []
-        for key in keys:
-            outcome, route, path = self.adapter.path(who, index, key)
-            if outcome not in ("direct", "redirect"):
-                return dict(status="abstained")
-            if self.clarification is None:
-                continue
-            # Bind each offered owner to its authorized path, never to a rank or raw key.
+        for key, choice in zip(keys, choices, strict=True):
             asset = assets[key]
-            require(route and route[0] == key and len(route) == len(path) and path[0]["id"] == asset["id"])
-            require(path[0]["evidence"] == [part["id"] for part in asset["parts"]])
+            if isinstance(choice, selection.Pick) and choice.detail:
+                # A detail cannot branch. Apply the named request's path, budget and
+                # cell checks to each choice separately. Discard the local evidence.
+                proof = self._deliver(who, self.adapter.engine.head, index, "sources", [choice])
+                if proof["status"] != "sources":
+                    return dict(status="abstained")
+            else:
+                outcome, route, path = self.adapter.path(who, index, key)
+                if outcome not in ("direct", "redirect"):
+                    return dict(status="abstained")
+                if self.clarification is None:
+                    continue
+                require(route and route[0] == key and len(route) == len(path) and path[0]["id"] == asset["id"])
+                require(path[0]["evidence"] == [part["id"] for part in asset["parts"]])
             require(asset["kind"] in ("definition", "text", "figure", "image", "table"))
             require(asset["id"] == core.identify("asset", self.adapter.engine.head["build"],
                                                 asset["document"], key, asset["kind"]))
