@@ -90,6 +90,22 @@ class Lifecycle(unittest.TestCase):
                     self.assertLessEqual(len(core.canonical(live.head)), store._MAX_STATE)
                     self.assertEqual(self.graph.prepare.call_count, 16)
 
+        # Starting with 123 subjects per list, exercise exactly the serialized
+        # state limit and the smallest possible overflow on the next generation.
+        grants = list(access.values())
+        for grant in grants[:8]:
+            grant["read"].append(people[123])
+            grant["source"].append(people[123])
+        grants[8]["read"].extend([people[123], "ab"])
+        exact = editions.activate(self.store, self.graph, *staged, access, expected=1, operator=people[0])
+        self.assertEqual(len(core.canonical(exact.head)), store._MAX_STATE)
+        grants[8]["read"][-1] += "c"
+        self.graph.prepare.reset_mock()
+        with self.assertRaisesRegex(ValueError, "invalid state key or size"):
+            editions.activate(self.store, self.graph, *staged, access, expected=2, operator=people[0])
+        self.graph.prepare.assert_not_called()
+        self.assertEqual(self.store.read("EDITIONS#rig"), exact.head)
+
     def test_read_only_restart_and_missing_index(self):
         live = self.activate(self.stage())
         reopened = Objects.existing(self.folder)
