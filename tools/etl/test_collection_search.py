@@ -4,6 +4,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
 
+from neat import nlp
+from tools.indexed import reader, selection
 from . import edition_fixture, edition_reader, editions, source_blocks
 from .pipeline import Objects
 
@@ -20,6 +22,8 @@ class Collection(unittest.TestCase):
             refs[mid] = source_blocks.freeze(cls.store, member.ref, member.size,
                                              edition_fixture.opened(originals, member.ref))
             allowed = ["viewer"]
+            if member.index["edition"] != "r3":
+                allowed.append("atlas")
             if member.index["edition"] != "r2":
                 allowed.append("partial")
             grants[mid] = dict(read=[*allowed, "limited"], source=allowed)
@@ -84,6 +88,39 @@ class Collection(unittest.TestCase):
         self.assertEqual(self.calls, ["r1"])
         self.assertEqual(self.reader.ask("What is L1 in atlas r1 printing-2?"), dict(status="abstained"))
         self.assertEqual(self.calls, ["r1"])
+
+    def test_never_shorten_a_pin_or_key(self):
+        for question in ("What is L1 in atlas r1 printing-1.?", "Show G3.?", "Show G3."):
+            with self.subTest(question=question):
+                self.assertEqual(self.reader.ask(question), dict(status="abstained"))
+        self.assertFalse(self.calls)
+
+    def test_omitted_competitor_never_selects_surviving_revision(self):
+        self.rank.side_effect = lambda engine, *a, **kw: (
+            [] if engine.head["edition"] == "r2" else self.nominate(engine, *a, **kw))
+        self.assertEqual(self.reader.ask("What is L1?"), dict(status="abstained"))
+        self.assertEqual(self.reader.ask("Show G3")["status"], "sources")
+
+    def test_overflow_in_one_edition_vetoes_apparent_unique_hit(self):
+        self.actor = "atlas"
+        question = "Show the definition about the strip"
+        engine, = [e for e in self.live.engines.values() if e.head["edition"] == "r2"]
+        # Simulate a larger member at the single-release boundary. Exercise its
+        # actual selector with all four owners ranked, and real delivery for r1.
+        assets = [dict(key=f"L{i}", kind="definition", document="atlas",
+                       parts=[dict(id=str(i), quote=f"L{i}: Green strip.")]) for i in range(1, 5)]
+        inventory = nlp.Inventory(assets)
+        status, _ = selection.select(question, assets, list(inventory.by_key), keep_matches=True)
+        self.assertEqual(status, "abstained")
+        lookup = reader.Reader.lookup
+
+        def enlarged(api, who, body):
+            if api.adapter.engine.inventory is inventory:
+                return dict(status=status)
+            return lookup(api, who, body)
+
+        with patch.object(engine, "inventory", inventory), patch.object(reader.Reader, "lookup", enlarged):
+            self.assertEqual(self.reader.ask(question), dict(status="abstained"))
 
     def test_missing_native_index_cannot_deliver(self):
         with patch.object(self.session, "run", return_value=[]):
