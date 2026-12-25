@@ -478,3 +478,30 @@ check. Both standalone CLI runs above exited 0. Games median Search
 latency in milliseconds was 99.45 indexed and 113.23 opt-in normally,
 95.56 and 103.96 optimized. Concurrent runs limit timing comparisons.
 No Windows, hosted CI, collection, private, blind or AWS run is claimed.
+
+## Printed identity contract
+
+Independent review rejected `0ab3f0d` despite the previous corrections.
+A key could name a different printed table, duplicate figure identifiers
+were hidden by a literal match, an incidental article hid an inverse
+purpose rival and arithmetic could reach discovery. Preserve that result.
+Use the fresh public print-shop controls and a separate two-publication
+sample to reproduce these classes. The exact review prompts are unavailable.
+
+* A nomination or catalog key is only a route to a verified owner.
+  Before returning any proposed pick, compare the requested type and
+  identifier or heading with the original occurrence. Inspect **all**
+  eligible printed matches before allowing uniqueness. Never substitute
+  a differently named object after a mismatch. Clarify complete bounded
+  alternatives without links or abstain. Keep explicit document and
+  release pins. Decline unresolved inline qualifications.
+* One normalization must apply to a complete inverse purpose and to
+  its rivals. Less certain equivalence may veto, never prove support.
+  Treat arithmetic as an operation independent of its surrounding verb.
+  No nomination is permitted for the unsupported computation controls.
+* Preserve the trusted opt-in, ordered source paths, full and range
+  authorization and exact anchors. A source denial or a missing nominee
+  cannot prove uniqueness. No change to the default reader, evaluator,
+  registry, model selection or collection. Evaluate Linux Search and
+  Source in both modes. Require zero wrong or surplus links and report
+  any loss against the 20/29 games results.
