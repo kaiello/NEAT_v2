@@ -3,9 +3,9 @@ from copy import copy
 from dataclasses import asdict
 import re
 
-from neat import core, nlp
+from neat import core, intent, nlp, plan as facets
 from neat.core import require
-from tools.indexed import normalized, reader
+from tools.indexed import normalized, reader, selection
 from . import editions, source_blocks, volumes
 
 _PIN = re.compile(r"(.+) in ([a-z][a-z0-9-]{0,47}) ([a-z][a-z0-9-]{0,47}) ([A-Za-z0-9][A-Za-z0-9._+-]{0,127})$")
@@ -54,12 +54,26 @@ def _address(m):
     return name, m.index["edition"], m.ref["version"]
 
 
+def _unresolved(text, inventory):
+    """A member abstention can mean a ranking miss or too many matches.
+
+    Only veto with the eligible inventory. It cannot nominate a new owner.
+    """
+    text = " ".join(text.lower().split())
+    if (inventory.mentions(text) or inventory.family(text)
+            or any(k in inventory.prefix for k in nlp.CODE.findall(text))):
+        return True
+    text = intent.PAIR.sub(lambda m: m[0].replace("2 ", "both "), text)
+    owners = list(inventory.by_key)
+    return any(selection._matches(target, inventory, owners) for target in facets.parse(text, inventory))
+
+
 def _clause(live, session, text, single):
     who, check, record, plan = session
     pin = _PIN.fullmatch(text)
     if pin:
         text = pin[1]
-    if re.search(r"\bin\b", text, re.I):
+    if text.rstrip().endswith((".", "!", "?")) or re.search(r"\bin\b", text, re.I):
         return [], False
     edge = _FOLLOW.fullmatch(text)
     if edge and single:
@@ -85,6 +99,8 @@ def _clause(live, session, text, single):
     for mid in permitted:
         result = _lookup(live, who, check, record, plan, mid, text)
         if result["status"] == "abstained":
+            if _unresolved(text, live.engines[mid].inventory):
+                return [], False
             continue
         member = plan.members[mid]
         address = _address(member)
@@ -110,7 +126,7 @@ def ask(client, question: str) -> dict:
     _, check, _, plan = session
     if type(question) is not str or not question.isprintable() or not 0 < len(question) <= 240:
         return dict(_EMPTY)
-    clauses = _COMMAND.split(" ".join(question.split()).rstrip("?.!"))
+    clauses = _COMMAND.split(question.strip().removesuffix("?"))
     if not 1 <= len(clauses) <= 3 or any(not q or re.search(r"\band\b", q, re.I) for q in clauses):
         return dict(_EMPTY)
     selected = []
