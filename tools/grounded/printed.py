@@ -1,13 +1,14 @@
 """R71. Final identity veto over a complete, authorized, source-verified member."""
 from collections import defaultdict
 import re
+from unicodedata import category, normalize
 
 from neat import intent, nlp
 from tools.assets8a import contract
 
 ARTICLE = re.compile(r"^(?:the|a|an) ")
 HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
-_SEE = re.compile(r"\bsee\b")
+_WORD = re.compile(r"[^\W_]+")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
 ID = re.compile(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*")
@@ -48,19 +49,31 @@ def _caption(line: str) -> tuple[str, str, bool] | None:
     return None
 
 
+def _reference(text: str, *, anywhere: bool = False) -> bool:
+    """Classify whole words on a disposable copy. Never normalize a source ID or quote."""
+    # Folding a symbol into letters can erase a printed word boundary.
+    views = (text,) if text.isascii() else (text, normalize("NFKC", text))
+    for view in views:
+        if not view.isascii():
+            # Modifier letters include apostrophe-like delimiters.
+            view = "".join(" " if category(c) == "Lm" else c for c in view)
+        words = _WORD.findall(view.casefold())
+        if "see" in (words if anywhere else words[:1]):
+            return True
+    return False
+
+
 def terminal(asset: dict) -> bool:
     """A See instruction can identify a route, never its final witness."""
     for part in asset["parts"]:
-        line = part["quote"].lower().strip()
-        # Caption grammar permits Fig. and titles with no separator.
-        if part.get("role") in ("caption", "continuation") and _SEE.search(line):
-            return False
+        line = part["quote"]
         heading = HEADING.fullmatch(line)
-        body = heading[2].lstrip() if heading else line
-        # A continuation may begin with See. Preserve the colon check for
-        # captions with a preceding abbreviation such as "Fig. F3: See ...".
-        if (_SEE.match(line) or _SEE.match(body) or _SEE.match(line.partition(":")[2].lstrip())
-                or not any(ch.isalnum() for ch in body)):
+        body = heading[2] if heading else line
+        # Captions and unparsed definitions have no reliable title boundary.
+        uncertain = (part.get("role") in ("caption", "continuation")
+                     or not heading and asset["kind"] == "definition")
+        if (not any(ch.isalnum() for ch in body) or _reference(line, anywhere=uncertain)
+                or _reference(body) or _reference(line.partition(":")[2])):
             return False
     return True
 
