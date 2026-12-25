@@ -72,7 +72,7 @@ def _local(api, who: str, text: str, expected: dict[str, Pick]) -> bool:
             and all(r["asset_id"] == pick.key and r["role"] == role for r in rows))
 
 
-def _standalone(plan: editions.Plan, check, targets: list[editions.Target]) -> bool:
+def _standalone(plan: editions.Plan, check, targets: list[editions.Target], *, navigation: bool = False) -> bool:
     # A printed pointer is not a self-contained answer. Never reveal
     # its destination as a side effect of a direct lookup.
     for t in targets:
@@ -83,7 +83,7 @@ def _standalone(plan: editions.Plan, check, targets: list[editions.Target]) -> b
         bindings = plan.members[mid].bindings
         if bindings is not None and any(bindings[p["id"]]["kind"] != "native" for p in asset["parts"]):
             return False
-        if not printed.terminal(asset):
+        if not printed.terminal(asset, catalog=navigation):
             return False
     return True
 
@@ -194,7 +194,7 @@ class _Collection(edition_reader.Reader):
             if not destination:
                 return self._reject("terminal_rejected")
             deliver = [*proofs, destination]
-        elif not _standalone(plan, check, targets):
+        elif not _standalone(plan, check, targets, navigation=proofs[0].navigation):
             return self._reject("terminal_rejected")
 
         for mid in eligible:

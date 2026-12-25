@@ -76,7 +76,10 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
     # A trailing "mean" can request a definition. Other metric words
     # and operations stay out of navigation, even for a known object.
     words = nlp.words(text)
-    if (any(map(_operation, words)) or _SYMBOL.search(text) or len(_OPERAND.findall(text)) > 1
+    # The native projection names one passage by its original page, line
+    # and optional offset. Only an intact address can have multiple numbers.
+    address = re.fullmatch(r"page-[1-9][0-9]*-line-[1-9][0-9]*(?:-at-[1-9][0-9]*)?", selection.text_key(text))
+    if (any(map(_operation, words)) or _SYMBOL.search(text) or (not address and len(_OPERAND.findall(text)) > 1)
             or intent.METRIC.search(_unframe(text).removesuffix(" mean"))
             or words & {"edition", "version", "generation"}):
         return False
@@ -259,7 +262,7 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
                 continue
             if not printed._consistent(a, label):
                 return nlp.EMPTY
-            support = tuple(p["id"] for p in a["parts"] if p.get("role") != "row")
+            support = tuple(p["id"] for p in printed.nonrows(a))
             matches.append(selection.Pick(a["key"], support, terminal_kind=kind))
             continue
         for i, p in enumerate(a["parts"]):

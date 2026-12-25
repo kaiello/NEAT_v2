@@ -51,14 +51,14 @@ def _reference(text: str, *, anywhere: bool = False) -> bool:
     return False
 
 
-def terminal(asset: dict) -> bool:
+def terminal(asset: dict, *, catalog: bool = False) -> bool:
     """A See instruction can identify a route, never its final witness."""
     for part in asset["parts"]:
         line = part["quote"]
         heading = HEADING.fullmatch(line)
         body = heading[2] if heading else line
-        # Captions and unparsed definitions have no reliable title boundary.
-        uncertain = (part.get("role") in ("caption", "continuation")
+        # A catalog address, like a caption, supplies no reliable title boundary.
+        uncertain = (catalog or part.get("role") in ("caption", "continuation")
                      or not heading and asset["kind"] == "definition")
         if (not any(ch.isalnum() for ch in body) or _reference(line, anywhere=uncertain)
                 or _reference(body) or _reference(line.partition(":")[2])):
@@ -81,13 +81,17 @@ def identity(asset: dict) -> tuple[str, str] | None:
     return None
 
 
+def nonrows(asset: dict) -> list[dict]:
+    """Some legacy table projections omit roles on their plain rows."""
+    if asset["kind"] != "table":
+        return asset["parts"]
+    return [p for i, p in enumerate(asset["parts"]) if p.get("role") != "row" and not (
+        i and p.get("role") is None and not p["quote"].lower().startswith("table "))]
+
+
 def _consistent(asset: dict, label: tuple) -> bool:
-    for part in asset["parts"][1:]:
+    for part in nonrows(asset)[1:]:
         role = part.get("role")
-        # Ordinary projected table rows predate explicit roles.
-        if asset["kind"] == "table" and (role == "row" or
-                role is None and not part["quote"].lower().startswith("table ")):
-            continue
         parsed = selection.caption(part["quote"])
         if role not in (None, "continuation") or not parsed or parsed[:3] != (*label, True):
             return False
@@ -142,7 +146,7 @@ def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, i
     if passages is not None:
         if (not inherited or len(passages) != 1 or keys != [passages[0]["key"]]
                 or status == "ambiguous" or picks[0].detail or picks[0].redirect
-                or "see" in passages[0] or not terminal(passages[0])):
+                or "see" in passages[0] or not terminal(passages[0], catalog=True)):
             return nlp.EMPTY
         return status, [replace(picks[0], navigation=True)]
     subject = intent.NAV_VERB.sub("", text)
@@ -177,6 +181,10 @@ def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, i
                     and (mode, requested) not in groups)):
                 return nlp.EMPTY
         if asset["kind"] == "text":
+            # Numeric catalog keys outside the explicit grammar must not
+            # become support via a less specific inherited passage request.
+            if inherited and re.search("[0-9]", key) and nlp.literal(subject, key.lower()):
+                return nlp.EMPTY
             continue
         if not label:
             return nlp.EMPTY

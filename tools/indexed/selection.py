@@ -147,8 +147,9 @@ def _whole_object(asset: dict, text: str) -> bool:
                          r"(?:for|of) (?:the )?(.+) ([a-z]+)", intent.NAV_VERB.sub("", text))
     if not match or nlp.MODES.get(match[2]) != asset["kind"]:
         return False
-    title = asset["parts"][0]["quote"].partition(":")[2]
-    return _words(match[1]) == _words(title)
+    parsed = caption(asset["parts"][0]["quote"])
+    return bool(parsed and parsed[:3] == (asset["kind"], asset["key"].lower(), False)
+                and _words(match[1]) == _words(parsed[3]))
 
 
 def _roles(t: plan.Target) -> tuple[plan.Target, str] | None:

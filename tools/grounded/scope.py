@@ -16,7 +16,7 @@ def _direct(assets: list[dict], kind: str, name: str) -> list[Pick]:
             if asset["key"].lower() == name:
                 return []
             continue
-        parts = tuple(p["id"] for p in asset["parts"] if p.get("role") != "row")
+        parts = tuple(p["id"] for p in printed.nonrows(asset))
         matches.append(Pick(asset["id"], parts))
     return matches
 
