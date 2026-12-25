@@ -2,11 +2,11 @@
 from hashlib import sha256
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from neat import core
 from neat.fixtures import _draw
-from . import volumes
+from . import volume_probe, volumes
 from .pipeline import Objects
 
 
@@ -59,6 +59,52 @@ class Staging(unittest.TestCase):
 
                 with patch.object(self.store, "get", missing), self.assertRaises(ValueError):
                     self.stage()
+        self.assertIsNone(self.store.read("HEAD#rig"))
+
+    def test_review_isolation(self):
+        def writes():
+            with patch.object(self.store, "put", wraps=self.store.put) as put:
+                self.stage()
+            pages = {call.args[0] for call in put.call_args_list if "/pages/" in call.args[0]}
+            self.assertEqual(len(pages), 17)
+            return pages
+
+        first = writes()
+        with patch.dict(self.doc["assets"][0], key="edited"):
+            self.assertTrue(first.isdisjoint(writes()))
+
+    def test_no_activation_with_missing_page_or_failed_index(self):
+        raw, digest = self.data()
+        seal = self.stage()
+        get = self.store.get
+
+        def run():
+            volume_probe.run(None, self.store, raw, digest, seal, self.original, [("note", "notes", 17, "Note 17.")])
+
+        def missing(ref):
+            if "/pages/0017.json" in ref["key"]:
+                raise ValueError("lost page")
+            return get(ref)
+
+        with patch.object(self.store, "get", missing), patch.object(volume_probe.qualified, "load") as load:
+            with self.assertRaisesRegex(ValueError, "lost page"):
+                run()
+            load.assert_not_called()
+
+        engine = Mock()
+        with patch.object(volume_probe.qualified, "load", return_value=(engine, None)):
+            engine.build.side_effect = ValueError("index failed")
+            with self.assertRaisesRegex(ValueError, "index failed"):
+                run()
+
+            def drift():
+                self.enterContext(patch.object(self.store, "get", missing))
+                return dict(assets=1, pages=1, passages=1, visuals=0, online=["fulltext", "vector"])
+
+            engine.build.side_effect = drift
+            with self.assertRaisesRegex(ValueError, "lost page"):
+                run()
+        self.assertIsNone(self.store.read("VOLUME-PROBE#rig"))
         self.assertIsNone(self.store.read("HEAD#rig"))
 
     def test_identity_and_approval(self):
