@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 OFFLINE = (
     "tools.etl.test_skills", "tools.etl.test_embeddings", "tools.etl.test_runtime",
-    "tools.etl.hybrid.test_import", "tools.etl.hybrid.test_search", "tools.etl.hybrid.test_mixed",
+    "tools.etl.hybrid.test_volumes", "tools.etl.hybrid.test_import", "tools.etl.hybrid.test_search", "tools.etl.hybrid.test_mixed",
     "tools.etl.hybrid.test_r70", "tools.etl.hybrid.test_standalone", "tools.etl.hybrid.test_visual",
 )
 

@@ -9,13 +9,13 @@ from . import bridge, native
 
 
 def load(graph, current: Callable[[str], dict], who: str, digest: str,
-         read: Callable[[], bytes], verify: Callable[[dict], bool]) -> tuple[native.Native, dict]:
+         read: Callable[[], bytes], verify: Callable[[dict], bool], *, volume: bool = False) -> tuple[native.Native, dict]:
     """Run in the E5 process. Upstream owns the head, read access and source validation."""
     head = current(who)
     native.check(head, head, who)
     require(core.matches(core.ID, digest) and head["build"] in
-            {core.identify(schema, digest) for schema in ("qualified/v1", "qualified/v2")})
-    index, occurrences, edges = bridge.project(read(), digest, verify)
+            {core.identify(schema, digest) for schema in bridge.schemas(volume)})
+    index, occurrences, edges = bridge.project(read(), digest, verify, volume=volume)
     require(all(index[k] == head[k] for k in ("scope", "edition", "build")))
     vectors = {}
     for parts in batched((p for a in index["assets"] for p in a["parts"]), 30):
