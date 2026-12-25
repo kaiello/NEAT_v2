@@ -63,9 +63,11 @@ LegacyPilot = {title="Card 16A - One-document migration pilot", requirements=["R
 LegacyMigration = {title="Card 16A - Wider pilot and verified staged integration", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=["LegacyPilot"], gates=[]}
 C16B = {title="Card 16B - Fresh cross-document NLQ and measured acceptance", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration"], gates=[]}
 C9 = {title="Owner and cloud approval for packaging", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16"], gates=[]}
-C17 = {title="Card 17 - Lambda packages and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C16B","C9"], gates=[]}
+MatrixXY = {title="Reviewed table intersections on synthetic originals", requirements=["R01-R12","R42-R45","R71"], status="experimental", path="docs/table-xy.md", needs=["C14"], gates=[]}
+C17 = {title="Card 17 - Lambda packages and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C16B","C9"], gates=["MatrixSynthetic","MatrixAcceptance"]}
 
 [component]
+TablePort = {card="MatrixXY", path="tools/tablexy/reader.py"}
 IndexedReader = {card="C14A", path="tools/indexed/reader.py"}
 RegistryRelease = {card="C14B", path="tools/etl/release.py"}
 IndexedIntegration = {card="C14", path="tools/indexed/integration.py"}
@@ -98,6 +100,7 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+MatrixChecks = {component="TablePort", path="tools/tablexy/check.py"}
 HandlerChecks14 = {component="IndexedReader", path="tools/indexed/check.py"}
 GrantChecks14 = {component="RegistryRelease", path="tools/etl/hybrid/test_activation.py"}
 RegistryView14 = {component="RegistryRelease", path="tools/etl/test_view.py"}
@@ -136,6 +139,8 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+MatrixLocal = {test="MatrixChecks", release="MatrixSynthetic", status="pass", commit="738291c5d39af335008cbc0af548eceab0c1355a", path="docs/table-xy.md#synthetic-results"}
+MatrixIndependent = {test="MatrixChecks", release="MatrixAcceptance", status="pending", path="docs/table-xy.md#acceptance-still-pending"}
 # Keep the first public measurement and the subsequent independent miss together.
 Public14A = {test="HandlerChecks14", release="InitialReader14", status="pass", commit="3b18c1d4614a770d07b790d9bd131e73c858c61e", path="docs/card14a.md#public-results"}
 InitialReview14A = {test="HandlerChecks14", release="InitialReader14", status="missed", commit="7e0535c30bbb1cb6146a7f1a85e73514ef301e2d", path="docs/card14a.md#r71-independent-review-correction"}
@@ -202,6 +207,8 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+MatrixSynthetic = {status="checked", path="docs/table-xy.md#synthetic-results"}
+MatrixAcceptance = {status="pending", path="docs/table-xy.md#acceptance-still-pending"}
 InitialReader14 = {status="blocked", path="docs/card14a.md#r71-independent-review-correction"}
 ReaderChecks14 = {status="checked", path="docs/card14a.md#public-correction-measurements"}
 RegistryChecks14 = {status="checked", path="docs/card14b-grants.md"}

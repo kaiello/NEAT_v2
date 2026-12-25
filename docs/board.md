@@ -11,7 +11,7 @@ Human review only. No actions or approvals.
 - Hold Adopt14 (proposed) · [Owner decision on wider indexed use](../docs/card14.md)
 - Hold C16 (NLQ, deferred) · [Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 - Hold C16B (LegacyMigration, deferred) · [Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements)
-- Hold C17 (C16B, C9, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
+- Hold C17 (C16B, C9, MatrixAcceptance, deferred) · [Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
 - Hold C9 (C16, NLQ, deferred) · [Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review)
 - Hold Corpus (Adopt14, PR13, deferred) · [Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation)
 - Hold LegacyMap (proposed) · [Accept crosswalk - read-only legacy inventory and mapping active](../docs/build-plan.md#legacy-inventory-and-crosswalk)
@@ -31,7 +31,7 @@ Human review only. No actions or approvals.
 | proposed | [PR13 · Owner decision on PR13 adoption](../docs/build-plan.md#r70-ingest-roadmap) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | CorrectedCloud, PR12 | — |
 | deferred | [C16 · Card 16A - Freeze migration criteria after baseline](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | NLQ | — |
 | deferred | [C16B · Card 16B - Fresh cross-document NLQ and measured acceptance](../docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyMigration | — |
-| deferred | [C17 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9 | — |
+| deferred | [C17 · Card 17 - Lambda packages and console review](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16B, C9, MatrixAcceptance, MatrixSynthetic | — |
 | deferred | [C9 · Owner and cloud approval for packaging](../docs/build-plan.md#card-17--lambda-packages-and-console-review) | [R01-R12](../docs/spec.md), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C16, C8A, NLQ | — |
 | deferred | [Corpus · Card 15 - Validate one original and edition](../docs/build-plan.md#card-15--corpus-and-independent-evaluation) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Adopt14, PR13 | — |
 | deferred | [LegacyMigration · Card 16A - Wider pilot and verified staged integration](../docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration) | [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | LegacyPilot | — |
@@ -56,6 +56,7 @@ Human review only. No actions or approvals.
 | experimental | [C7B · Opt-in witness checks](../docs/card7b.md) | [R55-R57](../docs/card7b.md) | C7A | [Proof (pass)](../docs/card7b-acceptance.md#observations) |
 | experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
 | experimental | [C8A · Original pixels and registry](../docs/card8a.md) | [R61-R66](../docs/card8a.md), [R67](../docs/card8a-portable.md#r67--registry-checks) | C8 | [AssetChecks (pass)](../docs/card8a-paper.md#linux-replay), [LinuxDiscovery (error)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [NativeChecks (pass)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [RegistryChecks (pass)](../docs/card8a-paper.md#linux-replay) |
+| experimental | [MatrixXY · Reviewed table intersections on synthetic originals](../docs/table-xy.md) | [R01-R12](../docs/spec.md), [R42-R45](../docs/spec.md#card-6b-safety-and-navigation), [R71](../docs/card14.md) | C14 | [MatrixIndependent (pending)](../docs/table-xy.md#acceptance-still-pending), [MatrixLocal (pass)](../docs/table-xy.md#synthetic-results) |
 | experimental | [PR13Lab · Synthetic parallel ingest and native retrieval](../docs/pr13.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, CorrectedCloud | [CorrectedCLI (pass)](../docs/pr13.md#candidate-review), [EditionSwitch (pass)](../docs/pr13.md#integration-checks), [FusionChecks (pass)](../docs/pr13.md#integration-checks), [InitialWindows (error)](../docs/pr13.md#r70-native-compatibility-correction), [NormalizedLoad (pass)](../docs/pr13.md#integration-checks), [OperatorChecks (pass)](../docs/pr13.md#integration-checks), [Order13 (pass)](../docs/pr13.md#transition-replay), [PageControls (pass)](../docs/pr13.md#integration-checks), [Review13 (pass)](../docs/pr13.md#candidate-review), [SkillChecks (pass)](../docs/pr13.md#integration-checks), [WindowControls (pass)](../docs/pr13.md#integration-checks) |
 
 ## Release gates
@@ -72,6 +73,8 @@ Human review only. No actions or approvals.
 - [IntegrationReview](../docs/pr13.md#candidate-review) · **checked** · Order13, Review13
 - [Linux](../docs/card8a-paper.md#linux-replay) · **blocked** · LinuxDiscovery
 - [Local](../docs/research-index.md#development-checkpoints) · **checked** · Ablation, Generated, PilotChecks, Proof, Public6D, StagecraftChecks, Valve
+- [MatrixAcceptance](../docs/table-xy.md#acceptance-still-pending) · **pending** · MatrixIndependent
+- [MatrixSynthetic](../docs/table-xy.md#synthetic-results) · **checked** · MatrixLocal
 - [NativeCorrection](../docs/pr13.md#candidate-review) · **checked** · CorrectedCLI
 - [NativeReview14](../docs/card14.md#combined-windows-review) · **checked** · JoinedWindows14
 - [Project](../docs/acceptance.md) · **blocked** · Lumen, OriginalPages, RelayHeld, RouteRecall, Separate6B

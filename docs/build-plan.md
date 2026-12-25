@@ -184,6 +184,8 @@ Keep the existing tools and service boundaries.
 
 **C17** stays blocked until Card 16B accepts the expanded candidate
 and **C9** records owner and cloud approval for packaging that revision.
+[Reviewed matrix lookup](table-xy.md) also needs synthetic checks and
+independent collection acceptance before packaging.
 Keep the C8A, NLQ and C16 prerequisites for C9. Build and test Ingest,
 Index, Search and Source Lambda packages locally. Verify digests, size
 limits, permissions, rollback and revocation. Stop at the
