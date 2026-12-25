@@ -1622,3 +1622,101 @@ See the [isolated inventory contract and diagram](card8a.md),
 [mixed OCR comparison](card8a-ocr.md), [catalog mapping](card8a-catalog.md)
 and [portable registry](card8a-portable.md). The reader's original-only
 source gate, earlier receipts and release status are unchanged.
+
+## Card 16A · R70 and R71 synthetic capacity
+
+See the [bounded experiment and synthetic evidence log](card16-capacity.md#synthetic-evidence-log).
+The [migration and evaluation prerequisites](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
+remain open.
+
+The [local edition and original delivery results](card16-editions.md#synthetic-linux-results)
+cover synthetic versions, grants, authenticated streaming and prior
+failure controls. [Adoption](card16-editions.md#remaining-gates) stays open.
+
+The [collection search checks](card16-search.md#synthetic-linux-results)
+cover authorized hybrid retrieval, exact readback, state limits, reader
+reattachment and grant-preserving rollback. The [earlier failures](card16-search.md#earlier-failures)
+and [pilot gates](card16-search.md#pilot-gates) remain separate.
+
+The [local PDF compatibility experiment](card16-local-pages.md#synthetic-measurements)
+covers separately approved native page passages, reader agreement,
+ordinary extraction permission and unchanged original delivery.
+
+See the [local native span profile and evidence](card16-spans.md#synthetic-checks)
+for explicit edition approval, dense manifest bounds, held pages, legacy
+witnesses and one-hop discovery. Independent and native review remain open.
+
+The separate [linearized original controls](card16-linear.md#synthetic-checks)
+cover bounded forward references, permissions, hidden text and readback.
+
+The [first-page and split-run corrections](card16-linear.md#focused-verification)
+record both review failures, live navigation and evidence checks, and the
+requirement to regenerate and review earlier opt-in span projections.
+
+## Card 16 · R07, R13, R15, R17 and R71 synthetic integration
+
+The [opt-in collection rehearsal](card16-grounded-collection.md#synthetic-linux-results)
+checks competing printed witnesses, explicitly authorized references and
+original readback. See the [development findings](card16-grounded-collection.md#development-findings)
+and [reproduction commands](card16-grounded-collection.md#reproduction).
+Default readers and release gates remain unchanged.
+
+The [pointer and projection follow-up](card16-grounded-collection.md#pointer-and-projection-results)
+records both review failures, the projection role check and the shared
+endpoint guard in the two local collection routes. Separate approval
+remains necessary for any actual release.
+
+The [wrapped reference regression](card16-grounded-collection.md#wrapped-reference-results)
+covers the later discovery of parenthesized See instructions, whole-word
+checks and exact authorized readback in both local collection bindings.
+
+## Card 16 · R07, R08, R17, R42, R52 and R71 reviewed table lookup
+
+The [collection results](table-collection.md#synthetic-linux-results) cover
+cell identity, original readback and withdrawal in both Python modes.
+See [earlier failures](table-collection.md#development-findings) and
+[reproduction](table-collection.md#reproduction). MatrixAcceptance is pending.
+
+The [combined regression](table-collection.md#combined-regression)
+records two pointer instructions that crossed the typed cell boundary.
+The [combined results](table-collection.md#combined-results) cover
+the correction, mixed original readbacks, authorization and rollback.
+
+At `d628a2e` offline verification passed 53 of 54 controls in each mode
+and 22 reader checks. The roadmap test still expected no C17 gates.
+R70 requires both existing matrix gates to remain in the board and
+in the simulated adoption check. Removing either must fail validation.
+
+## Card 16 · R07, R08, R13, R17 and R71 exact navigation
+
+The [navigation results](card16-grounded-collection.md#exact-navigation-results)
+record the initial misses, follow-up findings, exact runtime, synthetic
+Search and Source outcomes, targeted regression revisions and remaining
+review gates. Catalog and pinned page navigation do not certify an answer.
+
+The [typed text prefix comparison](card16-grounded-collection.md#typed-text-prefix-results)
+records seven prior misses, an alias collision, exact navigation and
+clarification parity, and the unchanged arithmetic hold.
+
+The [literal ownership check](card16-grounded-collection.md#literal-ownership-results)
+records the cross-member failure, authorized pre-ranking veto and
+original readbacks through grant and membership changes.
+
+The [polite command comparison](card16-grounded-collection.md#polite-text-navigation-results)
+records missed navigation, competing literal failures and exact
+readbacks after the correction. Independent successor review is pending.
+
+The [printed ownership comparison](card16-grounded-collection.md#printed-literal-ownership-results)
+records the later failure on unrelated routing keys, the shared veto,
+authorized exact readbacks and remaining review gates.
+
+The [address punctuation comparison](card16-grounded-collection.md#address-punctuation-results)
+records the later plain typed command failure, verified ownership across
+both routes, exact readback and outstanding gates.
+
+## Card 16A · Format review disposition
+
+R01–R04, R07–R08, R10, R17 and R70. The [synthetic receipt](card16-format-review.md#synthetic-evidence)
+records the missing initial implementation, expanded controls, measured
+revision and both Python modes. [Independent review](card16-format-review.md#independent-review)
+is pending. No format or source has been admitted by these checks.

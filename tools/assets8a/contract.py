@@ -20,6 +20,12 @@ def fold(text: str) -> str:
 
 
 def parse(text: str) -> tuple[str, str, bool] | None:
+    parsed = caption(text)
+    return parsed[:3] if parsed else None
+
+
+def caption(text: str) -> tuple[str, str, bool, str] | None:
+    """Return the same inventory identity plus its title for lookup only."""
     # Consume a maximal ID once. Never retry a shorter parent to fit a
     # qualifier into the title. A colon starts the literal title.
     line = fold(text)
@@ -35,7 +41,8 @@ def parse(text: str) -> tuple[str, str, bool] | None:
     # silently reinterpreting the whole suffix as an ordinary title.
     if rest and (not _TITLE.fullmatch(rest) or _UNCERTAIN.search(rest)):
         return None
-    return kind, header[2], marker is not None
+    title = re.sub(r"^(?::|\.| -)? ?", "", rest)
+    return kind, header[2], marker is not None, title
 
 
 def identity(manifest: dict, item: dict) -> str:

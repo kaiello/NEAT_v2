@@ -71,6 +71,20 @@ def _vector(values: list, size: int) -> list:
 def records(pin, index, vectors, occurrences, encoder=None, originals=None):
     profile = embeddings.profile()
     rows, pages = {}, {}
+    if "page_inventory" in index:
+        (doc, source), = index["sources"].items()
+        for n, record in enumerate(index["page_inventory"], 1):
+            pid = core.identify("page", pin, doc, source, n)
+            require(record["page"] == n and record["index"] == n-1
+                    and record["id"] == core.identify("original-page/v1", source, n))
+            page = dict(pin, uid=pid, document=doc, page=n, version=source["version"],
+                        source_sha256=source["sha256"], original_page=record["id"],
+                        states=record["states"], extra=record["extra"], empty=record["empty"],
+                        captions=[c["id"] for c in record["captions"]],
+                        unmatched_captions=record["unmatched_captions"])
+            if record["label"] is not None:
+                page["label"] = record["label"]
+            pages[pid] = page
     for asset in index["assets"]:
         key, kind = asset["key"], asset["kind"]
         for part in asset["parts"]:
@@ -268,8 +282,12 @@ class Native:
             RETURN collect(x.uid), collect(DISTINCT p.uid)
         """, pin=self.pin, reader=reader)
         ids, pages = result.single(strict=True)
+        # Inventory-only pages have no evidence link. _readback checks every
+        # physical page, while this traversal must cover exactly the linked set.
+        linked = {pid for pid, p in self.pages.items()
+                  if "states" not in p or "t" in p["states"] or "n" in p["states"]}
         require(len(ids) == len(self.rows) and set(ids) == self.rows.keys()
-                and len(pages) == len(self.pages) and set(pages) == self.pages.keys())
+                and len(pages) == len(linked) and set(pages) == linked)
         self._check_member(who)
 
     def _lane(self, tx, lane, value):

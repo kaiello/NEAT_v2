@@ -91,7 +91,7 @@ def check_docs():
 
 
 def rows(data):
-    require(set(data) == {"version", *FIELDS} and type(data["version"]) is int
+    require(set(data) == {"version", "adoption", *FIELDS} and type(data["version"]) is int
             and data["version"] == 1, "expected engineering manifest v1")
     used = set()
     for kind, fields in FIELDS.items():
@@ -165,6 +165,27 @@ def check_cloud(results):
                 "corrected Cloud passes need the corrected runtime")
 
 
+def check_milestones(data):
+    """Only the designated candidate and release can establish adoption."""
+    cards, pin = data["card"], data["adoption"]
+    milestones = {"LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"}
+    built = {k for k in milestones if cards[k]["status"] in BUILT}
+    require(isinstance(pin, dict) and (pin or not built), "missing adoption designation")
+    if not pin:
+        return
+    require(set(pin) == {"commit", "release"} and pin["release"] in cards["C17"]["gates"]
+            and data["release"][pin["release"]]["status"] == "checked", "expected checked C17 gate")
+    accepted = set()
+    for result in data["result"].values():
+        if result["release"] == pin["release"]:
+            test = data["test"][result["test"]]
+            owner = data["component"][test["component"]]["card"]
+            require(owner in milestones and result["commit"] == pin["commit"], "mixed adoption evidence")
+            accepted.add(owner)
+    for key in built:
+        require(cards[key]["status"] == "implemented" and key in accepted, f"{key}: missing acceptance")
+
+
 def validate(data):
     records = list(rows(data))
     linked = set()
@@ -211,8 +232,14 @@ def validate(data):
             and {"Synthetic14", "Review14", "NativeReview14"} <= set(cards["Adopt14"]["gates"]),
             "Adoption requires integrated checks and independent Cloud and Windows review")
     for key, needs in (("Corpus", {"PR13", "Adopt14"}), ("NLQ", {"Corpus"}),
-                       ("C16", {"NLQ"}), ("C9", {"C8A", "NLQ", "C16"})):
+                       ("C16", {"NLQ"}), ("LegacyPilot", {"C16", "LegacyMap", "LegacyScope"}),
+                       ("LegacyMigration", {"LegacyPilot"}), ("LegacyParity", {"LegacyMigration"}),
+                       ("C16B", {"LegacyMigration"}), ("Review16", {"LegacyMigration", "LegacyParity", "C16B"}),
+                       ("C9", {"C8A", "NLQ", "C16", "Review16"}),
+                       ("C17", {"LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"})):
         require(key in cards and needs <= set(cards[key]["needs"]), f"{key}: missing roadmap prerequisites")
+    require({"MatrixSynthetic", "MatrixAcceptance"} <= set(cards["C17"]["gates"]),
+            "C17 requires synthetic and independent matrix acceptance")
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
         if kind == "card":
@@ -250,6 +277,7 @@ def validate(data):
             measured.add(owner)
         else:
             require(cards[owner]["status"] != "implemented", f"{owner}: pending checks")
+    check_milestones(data)
     require(all(c in measured or cards[c]["status"] == "review" for c in owners), "missing measurements")
     graph.prepare()
 
@@ -260,7 +288,10 @@ def unmet(data, card):
 
 
 def ready(data):
-    lines = ["## Dry run", "", "Human review only. No actions or approvals.", ""]
+    pin = data["adoption"]
+    designation = (f"Lambda candidate `{pin['commit']}` on release gate `{pin['release']}`."
+                   if pin else "No Lambda candidate or release designated.")
+    lines = ["## Dry run", "", "Human review only. No actions or approvals.", "", designation, ""]
     for key, card in sorted(data["card"].items()):
         if card["status"] in BUILT:
             continue

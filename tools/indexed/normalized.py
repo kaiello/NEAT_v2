@@ -5,6 +5,7 @@ from typing import Callable
 
 from neat import core
 from neat.core import require
+from neat.store import MAX_BYTES
 from tools.etl.hybrid import bridge, native
 
 
@@ -16,19 +17,20 @@ class Adapter:
     read: Callable[[], bytes]
     verify: Callable[[dict], bool]
     original: Callable[[str, dict], tuple[dict, bytes]]
+    volume: bool = False
 
     def current(self, who: str) -> dict:
         active = self.engine.current(who)
         native.check(self.engine.head, active, who)
         require(core.matches(core.ID, self.digest) and active["build"] in
-                {core.identify(schema, self.digest) for schema in ("qualified/v1", "qualified/v2")})
+                {core.identify(schema, self.digest) for schema in bridge.schemas(self.volume)})
         return active
 
     def _project(self, who: str) -> dict:
         head = self.current(who)
         manifest = self.read()
         require(self.current(who) == head)
-        index, _, edges = bridge.project(manifest, self.digest, self.verify)
+        index, _, edges = bridge.project(manifest, self.digest, self.verify, volume=self.volume)
         require(self.current(who) == head and edges == self.engine.edges)
         require(all(index[k] == head[k] for k in ("scope", "edition", "build")))
         return index
@@ -37,6 +39,7 @@ class Adapter:
         head = self.current(who)
         observed, raw = self.original(who, dict(ref))
         require(observed == ref and type(raw) is bytes and raw and sha256(raw).hexdigest() == ref["sha256"])
+        require(not self.volume or len(raw) <= MAX_BYTES)
         require(self.current(who) == head)
         return raw
 

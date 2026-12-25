@@ -62,6 +62,10 @@ derivative. [Catalog export](card8a-catalog.md) used a fake transport.
 
 ## Separate experiments
 
+[Format16](card16-format-review.md#synthetic-evidence) checks only
+metadata and review history after preflight. [Operational use](card16-format-review.md#operator-boundary)
+remains deferred. Its synthetic result supplies no corpus coverage.
+
 The sibling index also records isolated development work outside this
 checkout. On the PR #4 base, the early 47-case selector improved complete
 support from 15/25 to 22/25. A narrow ontology draft reached 13/13.

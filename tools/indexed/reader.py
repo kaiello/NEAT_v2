@@ -151,6 +151,8 @@ class Reader:
             if pick.detail and by_key[pick.key]["kind"] == "table" and "projection" in index:
                 return dict(status="abstained")
             route, keys, path = self.adapter.path(who, index, pick.key)
+            if pick.navigation and (route != "direct" or len(keys) != 1 or by_key[pick.key]["kind"] != "text"):
+                return dict(status="abstained")
             if route == "ambiguous" and len(picks) == 1 and not pick.detail and not pick.redirect:
                 return self._ambiguity(who, index, keys, printed=True)
             if (route not in ("direct", "redirect") or pick.redirect and route != "redirect"
@@ -177,7 +179,8 @@ class Reader:
                     # Show the opening caption for a requested continuation.
                     if not support and not (asset["kind"] in ("figure", "image", "table") and p == parts[0]):
                         continue
-                    item = self._part(index, head, asset, p, "support" if support else "context")
+                    role = "navigation" if pick.navigation else "support" if support else "context"
+                    item = self._part(index, head, asset, p, role)
                     if pick.detail and asset["kind"] == "table" and p["id"] == pick.support[-1]:
                         # An integer-shaped string alone is never a reviewed row.
                         if "registry" in index and item.get("header") != pick.support[0]:

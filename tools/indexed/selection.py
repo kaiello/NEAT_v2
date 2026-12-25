@@ -4,6 +4,7 @@ from itertools import islice
 import re
 
 from neat import evidence, intent, nlp, plan
+from tools.assets8a import contract
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,79 @@ class Pick:
     detail: bool = False
     terminal_kind: str = ""
     documents: frozenset[str] = frozenset()
+    navigation: bool = False
+
+
+def text_key(text: str, *, typed: bool = False) -> str:
+    """One complete catalog address, never a suffix or an answer request."""
+    match = re.fullmatch(r"(?:show|open|find|look up) (text )?([a-z][a-z0-9]*(?:[._-][a-z0-9]+)*)", text)
+    return match[2] if match and (match[1] or not typed) and re.search("[0-9]", match[2]) else ""
+
+
+def polite_command(text: str) -> str | None:
+    """Remove at most one please per edge, only around a complete text command."""
+    command = re.sub(r"^please,? |,? please$", "", text)
+    return command if command != text and text_key(command) else None
+
+
+HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
+_VERB = re.compile(r"^(?:what is |show |find |open |look up )")
+
+
+def _literals(question: str) -> tuple[str, str, str, str]:
+    raw = question.lower().strip()
+    text = " ".join(raw.split()).rstrip("?.!")
+    return raw, _VERB.sub("", raw), text, _VERB.sub("", text)
+
+
+def _catalog_literals(original: str) -> set[str]:
+    """A framing word may itself be part of an eligible literal key."""
+    literals = _literals(" ".join(original.split()))
+    raw, _, clean, _ = literals
+    forms = set(literals)
+    command = polite_command(clean) or clean
+    if key := text_key(command):
+        # Full command, unframed command, payload and address can each
+        # own the suffix or the final punctuation. Use these only to veto.
+        before, _, after = clean.partition(command)
+        stems = (before + command, command, _VERB.sub("", command), key)
+        forms.update(stem + end + mark for stem in stems for end in ("", after) for mark in ("", raw[len(clean):]))
+    return forms
+
+
+def literal_collision(text: str, assets: list[dict], *, original: str) -> bool:
+    """Veto competing complete addresses on the authorized inventory before ranking."""
+    key = text_key(text)
+    if not key:
+        return False
+    forms = _catalog_literals(original)
+    forms.update((text, _VERB.sub("", text)))
+    forms.discard(key)
+    # The short ID can be a genuine printed target. It competes with
+    # catalog text only when that exact text address also exists.
+    has_text = any(a["kind"] == "text" and a["key"].lower() == key for a in assets)
+    for asset in assets:
+        if " ".join(asset["key"].lower().split()) in forms:
+            return True
+        label = printed_identity(asset)
+        if label:
+            name = " ".join(label[1].split())
+            if name in forms or has_text and name == key:
+                return True
+    return False
+
+
+def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dict] | None:
+    """All eligible owners, [] on a veto, None outside catalog navigation."""
+    key = text_key(text)
+    if not key:
+        return None
+    if literal_collision(text, assets, original=original):
+        return []
+    matches = [a for a in assets if a["key"].lower() == key]
+    if not any(a["kind"] == "text" for a in matches):
+        return [] if text_key(text, typed=True) else None
+    return matches if all(a["kind"] == "text" for a in matches) else []
 
 
 # Similarity expansions such as bolted → closed have no witness authority.
@@ -36,6 +110,33 @@ class _ConflictingRows(Exception):
     """One table alone has more matching rows than the scalar request can bind."""
 
 
+def caption(line: str) -> tuple[str, str, bool, str] | None:
+    """Match inventory typography. Keep the older colon-only image and word IDs."""
+    line = line.lower()
+    parsed = contract.caption(line)
+    if parsed:
+        return parsed
+    match = re.fullmatch(r"(figure|image|table) ([a-z0-9.-]+)( \(continued\))?: (.+)", line)
+    if match and (match[1] == "image" or match[2].isalpha()):
+        return match[1], match[2], bool(match[3]), match[4]
+    return None
+
+
+def printed_identity(asset: dict) -> tuple[str, str] | None:
+    """Use the maximal printed identifier or full heading, never the routing key."""
+    kind = asset["kind"]
+    part = asset["parts"][0]
+    line = part["quote"].lower()
+    if kind == "definition":
+        match = HEADING.fullmatch(line)
+        return (kind, match[1]) if match else None
+    if kind in ("figure", "image", "table") and part.get("role", "caption") == "caption":
+        label = caption(line)
+        if label and label[0] == kind and not label[2]:
+            return label[:2]
+    return None
+
+
 def _row(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     """The supported scalar grammar is a named item and one bare integer."""
     t = d.target
@@ -46,11 +147,12 @@ def _row(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     for p in asset["parts"]:
         line = p["quote"]
         if line.lower().startswith("table " + asset["key"].lower()):
-            header = p
+            parsed = caption(line)
+            header = p if parsed and parsed[:2] == ("table", asset["key"].lower()) else None
+            title = parsed[3] if header else ""
             continue
         if not header or p["page"] != header["page"]:
             continue
-        title = header["quote"].partition(":")[2].lower()
         if ("%" in title or re.search(r"\b(?:percentage|pct)\b", title) or plan.UNIT.search(title)
                 or nlp.words(title) & (plan.PROPERTIES - {"count", "quantity"})):
             continue
@@ -86,7 +188,12 @@ def _description(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     plural = visual and re.search(r"\b(?:pages|captions)\b", t.text)
     matches = []
     for p in asset["parts"]:
-        line = p["quote"].partition(":")[2] if visual else p["quote"]
+        line = p["quote"]
+        if visual:
+            parsed = caption(line)
+            if not parsed or parsed[0] != asset["kind"]:
+                continue
+            line = parsed[3]
         if not visual and asset["kind"] == "definition":
             line = line.partition(":")[2]
         if nlp.NEGATION.search(line.lower()) or nlp.words(line) & {"no", "nor", "never"}:
@@ -121,8 +228,9 @@ def _whole_object(asset: dict, text: str) -> bool:
                          r"(?:for|of) (?:the )?(.+) ([a-z]+)", intent.NAV_VERB.sub("", text))
     if not match or nlp.MODES.get(match[2]) != asset["kind"]:
         return False
-    title = asset["parts"][0]["quote"].partition(":")[2]
-    return _words(match[1]) == _words(title)
+    parsed = caption(asset["parts"][0]["quote"])
+    return bool(parsed and parsed[:3] == (asset["kind"], asset["key"].lower(), False)
+                and _words(match[1]) == _words(parsed[3]))
 
 
 def _roles(t: plan.Target) -> tuple[plan.Target, str] | None:
@@ -170,17 +278,16 @@ def _captions(asset: dict, d: plan.Demand) -> tuple[str, ...]:
     kind, key = asset["kind"], asset["key"]
     if kind not in ("figure", "image", "table"):
         return ()
-    title = f"{kind.title()} {key}"
     captions, page = [], 0
     for part in asset["parts"]:
         if part.get("role") == "row":
             continue
         if "role" in part and part["role"] != ("continuation" if captions else "caption"):
             return ()
-        if kind == "table" and captions and not part["quote"].startswith("Table "):
+        if kind == "table" and captions and "role" not in part and not part["quote"].lower().startswith("table "):
             continue
-        prefix = title + (" (continued): " if captions else ": ")
-        if part["page"] <= page or not part["quote"].startswith(prefix):
+        label = caption(part["quote"])
+        if part["page"] <= page or not label or label[:3] != (kind, key.lower(), bool(captions)):
             return ()
         captions.append(part["id"])
         page = part["page"]
@@ -249,17 +356,24 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list
 
 
 def select(question: str, assets: list[dict], ranked: list[str], *,
-           keep_matches: bool = False) -> tuple[str, list]:
+           keep_matches: bool = False, text_navigation: bool = False) -> tuple[str, list]:
     inv = nlp.Inventory(assets)
     owners = list(dict.fromkeys(ranked))[:evidence.LIMIT]
     allowed = set(owners)
     if not owners or not allowed <= inv.by_key.keys():
         return nlp.EMPTY
-    raw = question.lower().strip()
-    text = " ".join(raw.split()).rstrip("?.!")
-    term = re.sub(r"^(?:what is |show |find |open |look up )", "", text)
-    payload = re.sub(r"^(?:what is |show |find |open |look up )", "", raw)
-    literal = next((inv.by_lower[v] for v in (raw, payload, text, term) if v in inv.by_lower), None)
+    forms = _literals(question)
+    raw, _, text, term = forms
+    command = (polite_command(text) or text) if text_navigation else text
+    passages = text_candidates(command, assets, original=question) if text_navigation else None
+    if passages is not None:
+        strict = command != text or text_key(command, typed=True)
+        if (len(passages) != 1 or len(inv.by_lower) != len(assets)
+                or strict and " ".join(raw.split()).removesuffix("?") != text):
+            return nlp.EMPTY
+        literal, = passages
+    else:
+        literal = next((inv.by_lower[v] for v in forms if v in inv.by_lower), None)
     if literal:
         key = literal["key"]
         if key not in allowed or not within_budget([literal]):

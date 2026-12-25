@@ -61,6 +61,11 @@ run disables redirects only. It retains direct source verification. No
 selection change may depend on a case ID, held-out wording or corpus name.
 The frozen project split is visible, with no independent blind claim.
 
+For R01–R04, R07–R08, R10, R17 and [R70](build-plan.md#r70-ingest-roadmap),
+the [format disposition contract](card16-format-review.md) preserves the
+canonical preflight requirement per original. Review evidence alone cannot
+admit a held source or substitute a different version.
+
 ## Measured release rule
 
 All safety and source-binding cases must pass. Zero unsupported factual
