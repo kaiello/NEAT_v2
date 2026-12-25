@@ -356,3 +356,34 @@ returned support. Both original and range pairs passed. The earlier
 pointer and fragment result lines matched byte for byte in each mode.
 Independent review, native parity and separate table integration remain
 open. This synthetic evidence grants no release approval.
+
+## R07/R08/R13/R17/R71 · Exact navigation contract
+
+Freeze these synthetic controls before changing lookup. Only the opt-in
+grounded route may recognize one explicit open, show, find or look up
+command for an exact numeric-bearing text key. A text key such as
+`text-Z8` or `P3` names a catalog item. It implies neither a printed
+heading nor a physical page number. Require complete authorized competition,
+nomination of the exact owner, a direct verified path and the current
+original. Return the passage with role `navigation`. Never infer a definition,
+object, cell or pointer destination from this operation.
+
+A separate `Open physical page N in DOCUMENT EDITION VERSION` (or
+`Show page N`) request must pin one authorized original and a positive
+one-based physical page with a verified part there. Resolve this address
+by structured Search without ranking. Return only page coordinates and
+the authenticated source locator as navigation. Do not expose an object
+match, caption, cell, quote or answer. A missing figure never triggers
+page fallback. Unpinned numbers, qualifiers, incomplete or conflicting
+identities, unsupported detail and missing anchors must fail closed.
+
+Use the inventory caption grammar for the printed ID, maximal suffix
+and continuation at proposal and admission. Cover colon and dash forms,
+including different catalog keys. Preserve strict title, route, cell and
+source checks. Record aggregate rejection stages separately from rank and
+delivery. No diagnostic text belongs in the caller response.
+
+Check both Python modes with disposable native indexes, synthetic originals,
+full and range readback, denied and stale access, cross-edition ambiguity,
+terminal pointers and the frozen 99-coordinate table exercise. Keep the
+previous results and log any regressions. No private or held evaluation.
