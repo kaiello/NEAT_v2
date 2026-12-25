@@ -216,3 +216,9 @@ pointer requested for navigation may retain its own page with the role
 `navigation` only after the destination passes the same checks. A
 definition request still abstains. No changes to the default indexed
 reader, structured Search, Source, link approval grammar or payload limits.
+
+A supplemental check covers captions whose printed abbreviation contains
+a period. In this bounded profile, hold a caption or continuation with
+a standalone See token. A caption may omit its title delimiter and the
+period in an abbreviation cannot establish a terminal title. Preserve
+ordinary caption words such as "Seed".

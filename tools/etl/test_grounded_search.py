@@ -157,3 +157,21 @@ class GroundedSearch(TestCase):
         self.assertEqual(self.case.reader.ask("What is G2?"), dict(status="abstained"))
         self.case.actor = "partial"
         self.assertEqual(self.case.reader.ask("Show G3 and show G2"), dict(status="withheld"))
+
+    def test_abbreviated_caption_cannot_mask_another_pointer(self):
+        from dataclasses import replace
+        _, check, _, plan = self.api._begin()
+        origin, = plan.links
+        target = plan.links[origin]
+        mid, asset = plan.assets[target]
+        member = plan.members[mid]
+        for prefix in ("Fig. L1. ", "Fig. L1 — ", "Figure L1 ", "Figure L1:"):
+            for title, accepted in (("See Q4 in guide r3 printing-3.", False), ("Seed samples.", True)):
+                with self.subTest(prefix=prefix, title=title):
+                    part = dict(asset["parts"][0], quote=prefix + title, role="caption")
+                    entry = dict(asset, kind="figure", parts=[part])
+                    changed = replace(member, index=dict(member.index, assets=[entry]))
+                    view = replace(plan, members={**plan.members, mid: changed},
+                                   assets={**plan.assets, target: (mid, entry)})
+                    self.assertEqual(collection._standalone(view, check, [target]), accepted)
+                    self.assertEqual(collection._destination(view, check, origin) is not None, accepted)
