@@ -1,7 +1,7 @@
 """R71. Member-local fallback witnesses. Similarity never authorizes support."""
 import re
 
-from neat import evidence, nlp
+from neat import evidence, intent, nlp
 from tools.indexed import selection
 
 # Screen the entire request before touching any index. Ordinary lookup
@@ -10,7 +10,8 @@ _ACTION = re.compile(
     r"\b(?:calculat\w*|comput\w*|estimat\w*|predict\w*|deriv\w*|convert\w*|"
     r"design\w*|engineer\w*|optimi[sz]\w*|simulat\w*|diagnos\w*|troubleshoot\w*|"
     r"recommend\w*|prescribe\w*|certify|approve|verify compliance|"
-    r"generate|create|program|implement|write|code|script|cad|"
+    r"generate|create|build|propose|program|implement|write|code|script|cad|"
+    r"should (?:i|we) (?:use|choose|select|install|set|connect|buy)|"
     r"interpret\w*|infer\w*|analy[sz]\w*|describe|explain|crop|zoom|enlarge|"
     r"step by step|how (?:to|do i|can i|should i|would i|would you|do you)|"
     r"(?:is|are) .+ (?:safe|compliant))\b")
@@ -35,14 +36,21 @@ def _unframe(question: str) -> str:
 
 
 def _name(text: str) -> str:
-    return _ARTICLE.sub("", text).strip("'\"")
+    noun = _ARTICLE.sub("", text)
+    return noun[1:-1] if len(noun) > 2 and noun[0] in ("'", '"') and noun[-1] == noun[0] else noun
 
 
 def _body(text: str) -> tuple[str, ...]:
     """Preserve every content word in order, including relational words."""
     if not re.fullmatch("[a-z]+(?: [a-z]+)*", text) or nlp.NEGATION.search(text):
         return ()
-    return tuple(nlp.singular(w) for w in text.split() if w not in ("the", "a", "an"))
+    return tuple(_ARTICLE.sub("", text).split())
+
+
+def _contains(text: str, wanted: tuple) -> bool:
+    # Punctuation or extra details may veto uniqueness, never establish support.
+    words = tuple(re.findall("[a-z]+", text))
+    return bool(wanted) and any(words[i:i+len(wanted)] == wanted for i in range(len(words)))
 
 
 def _purpose(request: tuple, printed: tuple) -> bool:
@@ -54,6 +62,8 @@ def _purpose(request: tuple, printed: tuple) -> bool:
     for i in range(1, len(request)-2):
         if request[i:i+2] == ("used", "to"):
             verb = request[i+2]
+            if len(verb) < 4 or verb.endswith(("ie", "ye", "oe")):
+                return False
             gerund = verb.removesuffix("e") + "ing" if not verb.endswith("ee") else verb + "ing"
             return request[:i] + ("for", gerund) + request[i+3:] == printed
     return False
@@ -70,7 +80,8 @@ def _choice(matches: list[selection.Pick], owners: set[str], *, family=False) ->
 def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list] | None:
     """A printed headword or a complete one-passage description can identify a definition."""
     inverse = re.fullmatch(
-        r"(?:(?:what do (?:you|they) call|(?:what(?:'s| is) (?:the )?|is there a )(?:term|name) for) (.+)"
+        r"(?:(?:(?:which|what) term means|what do (?:you|they) call|"
+        r"(?:what(?:'s| is) (?:the )?|is there a )(?:term|name) for) (.+)"
         r"|what (.+) is called)", text)
     named = re.fullmatch(
         r"(?:(?:what does (?:the term )?(.+) mean)|(?:what(?:'s| is) |which )?(?:the )?"
@@ -85,14 +96,22 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
         if a["kind"] != "definition":
             continue
         quote = a["parts"][0]["quote"].lower()
-        title, sep, body = quote.partition(": ")
-        if sep and title and body:
-            definitions.append((a, title, body.removesuffix(".")))
+        heading = re.fullmatch(r"(.+?)(?:[.:] | [–—] )(.+)", quote)
+        if heading:
+            definitions.append((a, heading[1], heading[2].removesuffix(".")))
     if inverse:
         wanted = _body(inverse[1] or inverse[2])
-        matches = [selection.Pick(a["key"], (a["parts"][0]["id"],), detail=True)
-                   for a, _, body in definitions if len(a["parts"]) == 1
-                   and not body.startswith("see ") and _purpose(wanted, _body(body))]
+        if len(wanted) < 2:
+            return nlp.EMPTY
+        matches = []
+        for a, _, body in definitions:
+            printed = _body(body)
+            if _purpose(wanted, printed):
+                if len(a["parts"]) != 1 or body.startswith("see "):
+                    return nlp.EMPTY
+                matches.append(selection.Pick(a["key"], (a["parts"][0]["id"],), detail=True))
+            elif _contains(body, wanted):
+                return nlp.EMPTY
         return _choice(matches, owners)
     subject = next(g for g in named.groups() if g)
     names = subject.split(" and ") if "definitions of " in text else [subject]
@@ -103,7 +122,7 @@ def _definitions(text: str, assets: list[dict], owners: set[str]) -> tuple[str, 
         term = _name(noun)
         matches, family = [], []
         for a, title, _ in definitions:
-            if term == title or term == title.partition(" ")[2] and term:
+            if term and term in (title, title.partition(" ")[2]):
                 pick = selection.Pick(a["key"], tuple(p["id"] for p in a["parts"]), terminal_kind="definition")
                 (matches if term == title else family).append(pick)
         vote = _choice(matches or family, owners, family=not matches)
@@ -122,18 +141,42 @@ def _caption(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
         r"(?:the )?([a-z]+) (?:of |about |(?:that )?(?:shows|lists|contains) )?(.+)", text)
     if not frame or (kind := nlp.MODES.get(frame[1])) not in ("figure", "image", "table"):
         return None
+    code = re.fullmatch(r"(?=[a-z0-9.-]*[0-9])[a-z0-9]+(?:[.-][a-z0-9]+)*", frame[2])
     wanted = _body(frame[2])
-    if len(wanted) < 2:
+    if code and not text.endswith(frame[1] + " " + code[0]):
+        return nlp.EMPTY
+    if not code and len(wanted) < 2:
         return nlp.EMPTY
     matches = []
     for a in assets:
         if a["kind"] != kind:
             continue
-        p = a["parts"][0]
-        label, _, title = p["quote"].lower().partition(": ")
-        if (p.get("role", "caption") == "caption" and label == kind + " " + a["key"].lower()
-                and wanted == _body(title.removesuffix("."))):
-            matches.append(selection.Pick(a["key"], (p["id"],), terminal_kind=kind))
+        for i, p in enumerate(a["parts"]):
+            if p.get("role") == "row":
+                continue
+            label, _, title = p["quote"].lower().partition(": ")
+            printed = label.removesuffix(" (continued)").removeprefix(kind + " ")
+            if code:
+                if i or printed != code[0]:
+                    continue
+                captions = [part for part in a["parts"] if part.get("role") != "row"]
+                for part in captions[1:]:
+                    if (part.get("role") != "continuation" or
+                            not part["quote"].lower().startswith(label + " (continued): ")):
+                        return nlp.EMPTY
+                support = tuple(part["id"] for part in captions)
+            else:
+                # A more specific title or a matching continuation can
+                # veto uniqueness but cannot supply the whole-title proof.
+                words = _body(title.removesuffix("."))
+                if not _contains(title, wanted):
+                    continue
+                if i or words != wanted:
+                    return nlp.EMPTY
+                support = (p["id"],)
+            if p.get("role", "caption") != "caption" or not title or label != kind + " " + printed:
+                return nlp.EMPTY
+            matches.append(selection.Pick(a["key"], support, terminal_kind=kind))
     return _choice(matches, owners)
 
 
@@ -141,12 +184,16 @@ _TIME = re.compile(r"at (?:noon|midnight|sunrise|sunset|dawn|dusk)|"
                    r"on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?: morning| afternoon| evening)?")
 
 
+def _clause(text: str) -> tuple[str, ...]:
+    return tuple(nlp.singular(w) for w in _body(text))
+
+
 def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list]:
     """Fill one explicit time or place slot in an otherwise complete printed clause."""
-    frame = re.fullmatch(r"(when|where) (?:does|do|should i|can i|do i) (.+)", text)
+    frame = re.fullmatch(r"(when|where) (?:does|do i|do|should i|can i) (.+)", text)
     if not frame:
         return nlp.EMPTY
-    wanted = _body(frame[2])
+    wanted = _clause(frame[2])
     if len(wanted) < 2:
         return nlp.EMPTY
     matches = []
@@ -154,17 +201,20 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
         if a["kind"] != "text":
             continue
         for p in a["parts"]:
-            words = _body(p["quote"].lower().removesuffix("."))
+            words = _clause(p["quote"].lower().removesuffix("."))
             if len(words) <= len(wanted) or {"if", "never", "unless", "no", "only", "or", "and"} & set(words):
                 continue
             gap = len(words) - len(wanted)
             for i in range(2, len(wanted)+1):
-                slot = " ".join(words[i:i+gap])
-                if words[:i] + words[i+gap:] != wanted or wanted[i:i+1] and wanted[i] not in ("on", "before", "after"):
+                if i < len(wanted) and wanted[i] not in ("on", "before", "after"):
                     continue
-                time = _TIME.fullmatch(slot)
-                place = re.fullmatch(r"(?:in|at|under|beside|inside|outside) [a-z]+(?: [a-z]+){0,2}", slot)
-                if (time if frame[1] == "when" else place and not time):
+                if words[:i] + words[i+gap:] != wanted:
+                    continue
+                slot = words[i:i+gap]
+                # A preposition alone could equally introduce a time or a manner.
+                place = (len(slot) == 4 and slot[0] in ("at", "in", "beside", "inside", "outside")
+                         and slot[1] == "the" and slot[2] in intent.DIRECTIONS)
+                if (_TIME.fullmatch(" ".join(slot)) if frame[1] == "when" else place):
                     matches.append(selection.Pick(a["key"], (p["id"],), detail=True))
                     break
     if len({p.key for p in matches}) != len(matches):
@@ -179,7 +229,7 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
     prior = selection.select(question, assets, ranked, keep_matches=True)
     if prior[0] != "abstained":
         return prior
-    owners = set(dict.fromkeys(ranked[:evidence.LIMIT]))
+    owners = set(list(dict.fromkeys(ranked))[:evidence.LIMIT])
     by_key = {a["key"]: a for a in assets}
     if not owners or not owners <= by_key.keys():
         return nlp.EMPTY

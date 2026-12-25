@@ -67,6 +67,16 @@ class Witness(TestCase):
         self.assertEqual(self.resolve("Where is figure G2?"), ("abstained", []))
         self.assertEqual(self.resolve("Where is table G2.3?"), ("abstained", []))
 
+    def test_code_is_navigation_and_continuations_must_name_the_same_object(self):
+        sheet = item("opaque", "figure", "Figure C2.1: Cover.")
+        self.assets.append(sheet)
+        q = "Where is figure C2.1?"
+        self.assertEqual(self.resolve(q), ("sources", ["opaque"]))
+        self.assertEqual(self.resolve("Which drawing shows C2.1?"), ("abstained", []))
+        sheet["parts"].append(dict(id="second", page=2, role="continuation",
+                                   quote="Figure C2.2 (continued): Cover."))
+        self.assertEqual(self.resolve(q), ("abstained", []))
+
     def test_omitted_partial_or_continued_competitor(self):
         q = "Which illustration shows the panel below the handle?"
         second = item("F8", "figure", "Figure F8: Panel below the handle at night.")
