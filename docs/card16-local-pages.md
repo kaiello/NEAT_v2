@@ -152,3 +152,24 @@ Neo4j reported absent optional edge types. No live OCR, visual-region
 review, private ingestion, sealed evaluation, deployment or full-corpus
 acceptance was exercised. The [migration gates](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 remain in force.
+
+## Standard R6 local compatibility contract
+
+R01, R02, R04, R07 and R08. Exercise the existing admission checks
+with pypdf's optional AES provider on newly authored synthetic Standard
+R6 PDFs. The only runtime change allowed here is the optional local
+dependency. Keep the default strict readers and all payload limits.
+
+* Require ordinary no-password opening and recognized Standard R6
+  metadata. Check both effective user extraction rights and permission
+  validity before Docling. Printing alone cannot authorize extraction.
+  Reject required passwords, unknown handlers, denied or uncertain
+  rights, missing capabilities and reader disagreement.
+* Verify both physical pages, exact independent line evidence, the
+  original provider reference and immutable receipt. Deliver the same
+  original bytes including padding. Check full and suffix reads,
+  reattachment, rotation and denial through the existing collection.
+* Use fresh synthetic files only. Never give credentials to readers,
+  create alternative copies for access or change protections on an
+  existing document. Retain the earlier failures and separate native,
+  private, selection, full coverage and adoption gates.
