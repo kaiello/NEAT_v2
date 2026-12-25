@@ -136,6 +136,9 @@ Preserve legacy IDs, mapping decisions and provenance privately.
 
 ## Card 16A · Legacy pilot and staged integration
 
+The [bounded capacity experiment](card16-capacity.md) may run on
+synthetic inputs in parallel. It grants no migration or reader access.
+
 1. **C16** follows the completed Card 15 blind baseline. Freeze the
    migration criteria and compare against that baseline. **LegacyScope**
    requires owner approval of the specific sources, versions, rights,
