@@ -306,3 +306,53 @@ original bytes were reported.
 Preserve a veto on either the printed token or the compatibility form.
 A symbol next to a word can expand into letters and erase a boundary
 when normalized. Check both forms on definitions and captions.
+
+## Wrapped reference results
+
+The [live check](../tools/grounded/wrapped_check.py) at `e1f1a26` ran
+the unchanged `528c7241` lookup code on two new synthetic originals.
+Each route in each mode returned seven incorrect results. Both D2 and J5
+were supported alone, even when the reader lacked the other original.
+The approved D5 link also returned J5 as support for an unresolved
+second step. Quoted and bracketed variants failed. The denied Source
+opens still withheld all bytes.
+
+Runtime `9ac05ce17d9320aeb686ee93c80d965417653f80`, tree
+`78e1a86ee66a0d6e69811eb9ccfd157c81d8dca5`. Only the shared printed
+terminal check changed. It examines complete alphanumeric words on
+the original and NFKC forms with case folding. Modifier apostrophes
+and punctuation act as word boundaries. The printed heading, source
+identity, approved links and quote remain unchanged. Keep captions,
+continuations and unparsed definitions conservative if See occurs
+anywhere. This can withhold a legitimate ambiguous passage.
+
+Use the [Linux setup](#reproduction) with Python 3.12.14 and its
+Unicode 15.0.0 database. Repeat with `-O` after `-B`.
+
+~~~sh
+python -B -S -m unittest discover -s tools/grounded -t .
+python -B -S -m unittest discover -s tools/indexed -t .
+python -B -c 'from tools.etl import embeddings; embeddings.initialize(); import unittest; unittest.main(module=None)' tools.etl.test_grounded_search tools.etl.test_collection_search tools.etl.test_edition_lifecycle tools.etl.test_editions tools.etl.test_source_blocks tools.etl.test_local_spans.Spans
+python -B -m tools.grounded.wrapped_check
+python -B -m tools.grounded.pointer_check
+python -B -m tools.grounded.span_check
+~~~
+
+Both modes passed 46 grounded, 76 indexed and 64 collection, access
+and projection controls. The [mutation checks](../tools/grounded/test_terminal.py)
+include all 842 punctuation characters, colon and period headings,
+nested quotes, mixed case and compatibility forms. Folding alone missed
+seven supplemental symbol cases before the original-word veto was kept.
+
+On live Neo4j and local E5, each binding passed all 16 new requests per
+mode. Ten abstained, three withheld and three returned exact evidence.
+The two Seed definitions and the approved D6 follow produced four
+ordered full and range pairs. Four denied reads returned no bytes.
+
+The prior 13-request pointer exercise passed per binding, with four
+readback pairs and two denied opens. The split fragment remained
+navigation-only, its question abstained, and the intact passage still
+returned support. Both original and range pairs passed. The earlier
+pointer and fragment result lines matched byte for byte in each mode.
+Independent review, native parity and separate table integration remain
+open. This synthetic evidence grants no release approval.

@@ -1665,3 +1665,7 @@ The [pointer and projection follow-up](card16-grounded-collection.md#pointer-and
 records both review failures, the projection role check and the shared
 endpoint guard in the two local collection routes. Separate approval
 remains necessary for any actual release.
+
+The [wrapped reference regression](card16-grounded-collection.md#wrapped-reference-results)
+covers the later discovery of parenthesized See instructions, whole-word
+checks and exact authorized readback in both local collection bindings.
