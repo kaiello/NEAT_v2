@@ -1,5 +1,8 @@
 version = 1
 
+[adoption]
+# Leave empty until an exact commit and a dedicated C17 release gate are designated.
+
 [goal]
 Lookup = {path="GOAL.md"}
 Stewardship = {path="GOAL.md#gates"}
@@ -55,6 +58,8 @@ PR13 = {title="Owner decision on PR13 adoption", requirements=["R70"], status="p
 Corpus = {title="Card 15 - Validate one original and edition", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["PR13","Adopt14"], gates=[]}
 NLQ = {title="Card 15 - Frozen independent blind baseline", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["Corpus"], gates=[]}
 
+Capacity16 = {title="Card 16A - Bounded synthetic capacity", requirements=["R70","R71"], status="experimental", path="docs/card16-capacity.md", needs=["C14"], gates=["Synthetic14"]}
+
 # LegacyMap holds acceptance only. Private read-only schema mapping is active.
 LegacyMap = {title="Accept crosswalk - read-only legacy inventory and mapping active", requirements=["R70","R71"], status="proposed", path="docs/build-plan.md#legacy-inventory-and-crosswalk", needs=[], gates=[]}
 LegacyScope = {title="Owner approval of legacy source scope", requirements=["R70"], status="proposed", path="docs/build-plan.md#card-16a--legacy-pilot-and-staged-integration", needs=[], gates=[]}
@@ -68,6 +73,7 @@ C9 = {title="Owner and cloud approval for Lambda implementation", requirements=[
 C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=[]}
 
 [component]
+VolumeStage = {card="Capacity16", path="tools/etl/volumes.py"}
 IndexedReader = {card="C14A", path="tools/indexed/reader.py"}
 RegistryRelease = {card="C14B", path="tools/etl/release.py"}
 IndexedIntegration = {card="C14", path="tools/indexed/integration.py"}
@@ -100,6 +106,8 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+VolumeChecks = {component="VolumeStage", path="tools/etl/test_volumes.py"}
+VolumeSmoke = {component="VolumeStage", path="tools/etl/volume_smoke.py"}
 HandlerChecks14 = {component="IndexedReader", path="tools/indexed/check.py"}
 GrantChecks14 = {component="RegistryRelease", path="tools/etl/hybrid/test_activation.py"}
 RegistryView14 = {component="RegistryRelease", path="tools/etl/test_view.py"}
@@ -138,6 +146,9 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+VolumeMiss = {test="VolumeChecks", release="InitialVolume16", status="missed", commit="7d229e669764370b2d75a70b33e90cabe10861e3", path="docs/card16-capacity.md#prior-gaps-retained"}
+VolumeLinux = {test="VolumeSmoke", release="SyntheticVolume16", status="pass", commit="1dd2c27a943d0e538ad4cc89453f8f76e33506d0", path="docs/card16-capacity.md#synthetic-evidence-log"}
+
 # Keep the first public measurement and the subsequent independent miss together.
 Public14A = {test="HandlerChecks14", release="InitialReader14", status="pass", commit="3b18c1d4614a770d07b790d9bd131e73c858c61e", path="docs/card14a.md#public-results"}
 InitialReview14A = {test="HandlerChecks14", release="InitialReader14", status="missed", commit="7e0535c30bbb1cb6146a7f1a85e73514ef301e2d", path="docs/card14a.md#r71-independent-review-correction"}
@@ -204,6 +215,9 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+InitialVolume16 = {status="blocked", path="docs/card16-capacity.md#prior-gaps-retained"}
+SyntheticVolume16 = {status="checked", path="docs/card16-capacity.md#synthetic-evidence-log"}
+
 InitialReader14 = {status="blocked", path="docs/card14a.md#r71-independent-review-correction"}
 ReaderChecks14 = {status="checked", path="docs/card14a.md#public-correction-measurements"}
 RegistryChecks14 = {status="checked", path="docs/card14b-grants.md"}
@@ -230,6 +244,7 @@ Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
 CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
+BoundedVolume = {result="VolumeLinux", status="experimental", path="docs/card16-capacity.md"}
 IndexedDelivery = {result="JoinedReplay14", status="experimental", path="docs/card14.md"}
 
 PageWorkers = {result="PageControls", status="experimental", path="tools/etl/README.md"}

@@ -137,7 +137,9 @@ Preserve legacy IDs, mapping decisions and provenance privately.
 ## Card 16A · Legacy pilot and staged integration
 
 The [bounded capacity experiment](card16-capacity.md) may run on
-synthetic inputs in parallel. It grants no migration or reader access.
+synthetic inputs in parallel. Its [Linux author run](card16-capacity.md#synthetic-evidence-log)
+and [earlier failures](card16-capacity.md#prior-gaps-retained) belong to
+a separate experimental card. They grant no migration or reader access.
 
 1. **C16** follows the completed Card 15 blind baseline. Freeze the
    migration criteria and compare against that baseline. **LegacyScope**
@@ -202,10 +204,19 @@ requires renewed verification, parity and new independent questions.
 
 **Review16** requires independent review of all three receipts for the
 same commit, tree and frozen release. Record only approved public evidence
-of the decision. Keep detailed receipts private. For LegacyMigration,
-LegacyParity, C16B, Review16 and C9, a completed milestone requires
-its own passing result on a checked gate at the same revision.
-Experimental work cannot satisfy these milestones.
+of the decision. Keep detailed receipts private.
+
+Before recording any completed milestone, set `[adoption]` in the
+[engineering manifest](engineering.toml) to the exact candidate `commit`
+and a dedicated `release` gate ID. Add that gate to `C17.gates`. Use
+one public ID per frozen release and verify its private binding during
+review. Leave the table empty while no candidate is designated.
+
+LegacyMigration, LegacyParity, C16B, Review16 and C9 must each own a
+passing result for that exact pair before Lambda work. The selected gate
+must be checked and contain only those milestones' results on that commit.
+Preserve historical receipts under separate gates. A shared earlier pass,
+a different release of the same code or an experiment cannot substitute.
 
 ## Card 17 · Lambda packages and console review
 

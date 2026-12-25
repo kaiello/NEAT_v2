@@ -156,3 +156,7 @@ was not established. Both isolated repeats above passed. An intermediate
 optimized offline verifier also correctly refused a moving checkout
 during source recheck. Preserve these results and require independent
 review of the exact candidate before adoption.
+
+The two negative controls ran on `7d229e669764370b2d75a70b33e90cabe10861e3`.
+The [local edition and streaming experiment](card16-editions.md)
+preserves these results and the original delivery ceiling.

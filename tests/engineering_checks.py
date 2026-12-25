@@ -143,18 +143,7 @@ class Trace(unittest.TestCase):
         self.assertNotIn("Review PR12", eng.ready(self.data))
         self.assertIn("Handoff", eng.ready(self.data))
 
-        # Simulate the five decisions independently of the historical evidence.
-        keys = ("LegacyMigration", "LegacyParity", "C16B", "Review16", "C9")
-        cards = {k: {"status": "implemented"} for k in keys}
-        checked = {k: {"candidate"} for k in keys}
-        eng.check_milestones(cards, checked)
-        for key in keys:
-            with self.subTest(card=key):
-                with self.assertRaises(ValueError):
-                    eng.check_milestones(dict(cards, **{key: {"status": "experimental"}}), checked)
-                for missing_or_stale in (set(), {"previous"}):
-                    with self.assertRaises(ValueError):
-                        eng.check_milestones(cards, dict(checked, **{key: missing_or_stale}))
+        self.check_adoption()
 
         # A passing synthetic gate alone never advances a downstream proposal.
         self.data = deepcopy(self.original)
@@ -171,6 +160,56 @@ class Trace(unittest.TestCase):
                 self.data = deepcopy(self.original)
                 self.data["card"]["PR13"][field] = []
                 self.reject()
+
+    def check_adoption(self):
+        # Simulate a full candidate, preserving a shared older pass on every card.
+        head, = eng.git_files("rev-parse", "HEAD")
+        old, = eng.git_files("rev-parse", "HEAD^")
+        keys = ("LegacyMigration", "LegacyParity", "C16B", "Review16", "C9")
+        data = deepcopy(self.original)
+        data["adoption"] = dict(commit=head, release="Frozen")
+        data["card"]["C17"]["gates"] = ["Frozen"]
+        for gate in ("Earlier", "Frozen", "Other"):
+            data["release"][gate] = dict(status="checked", path="docs/build-plan.md")
+        for key in (*keys, "PR13", "Adopt14", "Corpus", "NLQ", "C16", "LegacyMap", "LegacyScope", "LegacyPilot"):
+            data["card"][key]["status"] = "implemented"
+            data["component"]["Sim" + key] = dict(card=key, path="tools/engineering.py")
+            data["test"]["Run" + key] = dict(component="Sim" + key, path="tests/engineering_checks.py")
+            prior = dict(test="Run" + key, release="Earlier", status="pass", commit=old, path="docs/build-plan.md")
+            data["result"]["Old" + key] = prior
+            if key in keys:
+                data["result"]["Now" + key] = dict(prior, release="Frozen", commit=head)
+                data["result"]["Other" + key] = dict(prior, release="Other", commit=head)
+        eng.validate(data)
+        self.assertIn("Hold C17 (deferred)", eng.ready(data))
+        self.assertIn(head, eng.render(data))
+        for pin in ({}, [], {"commit": head}, {"release": "Frozen"},
+                    dict(commit=old, release="Frozen"), dict(commit=head, release="Other")):
+            with self.subTest(pin=pin):
+                self.data = dict(data, adoption=pin)
+                self.reject()
+        for key in ("OldLegacyParity", "OldLegacyPilot"):
+            self.data = deepcopy(data)
+            self.data["result"]["Extra"] = dict(data["result"][key], release="Frozen",
+                                                commit=old if key == "OldLegacyParity" else head)
+            self.reject()
+        for key in keys:
+            for mutation in ("experiment", "missing", "previous", "same-code-other-release", "wrong-owner"):
+                with self.subTest(card=key, mutation=mutation):
+                    self.data = deepcopy(data)
+                    results = self.data["result"]
+                    row = results["Now" + key]
+                    if mutation == "experiment":
+                        self.data["card"][key]["status"] = "experimental"
+                    elif mutation == "missing":
+                        del results["Now" + key]
+                    elif mutation == "previous":
+                        row["commit"] = old
+                    elif mutation == "same-code-other-release":
+                        row["release"] = "Other"
+                    else:
+                        row["test"] = "RunLegacyPilot"
+                    self.reject()
 
     def test_rejects_wrong_and_unknown_commits(self):
         for sha in ("HEAD", "0" * 40, "123abc", "../.."):
@@ -337,4 +376,8 @@ class Trace(unittest.TestCase):
         view = eng.render(self.data)
         self.assertIn("PrintedRoutes", view)
         self.assertIn("HoldHandoff", view)
+        self.assertIn("No Lambda candidate or release designated", view)
+        self.assertIn("VolumeMiss (missed)", view)
+        self.assertIn("VolumeLinux (1dd2c27)", view)
+        self.assertEqual(self.data["card"]["Capacity16"]["status"], "experimental")
         self.assertIn(self.data["result"]["Blind6D"]["commit"][:7], view)
