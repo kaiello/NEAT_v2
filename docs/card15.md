@@ -107,3 +107,25 @@ Linux used the [Card 14 versions](card14.md#synthetic-linux-measurements)
 and Tesseract 5.5.0. These are author checks only. Independent review,
 hosted CI, native parity and private validation and evaluation remain
 separate. Retain the exact final replay receipt outside Git.
+
+## Public skills review and clarification
+
+The public operator skills at
+`97393d323ffd1c48bcb8ba701cccd0506d989b67` (tree
+`822ebfcb696415caa571c2b1bc56ac8576e81f87`) passed independent
+Cloud review and targeted Windows review. Windows used the native
+authenticated launcher in place of the Linux archive. Both Python modes
+passed seven skill controls, sixteen corpus readback pairs, seven rejected
+alterations and two grant rotations. The public book matched 17/17 with
+ten full and range pairs. The Windows receipt SHA-256 is
+`d00e65e5c4a3624fa5946eeed1db78182976f89a0bf4a1ff504116c233d68cd1`.
+This closes the public skill rehearsal checks on that revision.
+
+The [opt-in clarification contract](indexed-clarification.md) requires
+its own review. Freeze the trusted response version with the runtime
+and scorer. A generic candidate list cannot count as explicit v1
+clarification. Keep the original public book grader unchanged. Require
+independent review of the integrated revision and native verification
+before freezing a successor. Private Corpus validation and sealed NLQ
+evaluation remain separate gates. Keep the [roadmap](build-plan.md#card-15--corpus-and-independent-evaluation)
+and authorization boundaries in force.

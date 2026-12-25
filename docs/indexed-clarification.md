@@ -85,3 +85,34 @@ tokenizers 0.21.4, PDFium bindings 4.30.0, ReportLab 4.4.9,
 docling-parse 4.7.1 and PyArrow 17.0.0. The CLI smoke ran in normal
 mode only. No hosted CI, private adapter validation or independent
 evaluation was run for this change.
+
+## Clarification review and correction
+
+Independent Cloud review rejected `f0f57361fc75bc30192b040568cd271aaab72390`
+despite the earlier passing controls. Two qualified tables had the same
+printed row and no reviewed cells. Naming either table for a count
+correctly abstained. Asking generally returned explicit options because
+selection reduced the matches to keys before checking eligibility.
+
+The new [table](../tools/indexed/test_integration.py),
+[mixed support](../tools/indexed/test_reader.py) and
+[description](../tools/indexed/test_clarification.py) regressions first
+reported four failing assertions in both modes at `d12f9ba`.
+Revision `09f6bbf1de19a2fc0f062331d56298ae14465c3d` (tree
+`ce129fa561bd38d82721b63cb82df4c0d5770d86`) retains the witnesses in
+v1. Each detailed alternative passes through the named delivery checks
+before it can become an option. The proof stays internal. Legacy readers
+continue to return candidates.
+
+Independent synthetic review of this correction passed 69/69 indexed
+tests and 39/39 supplemental checks per mode using store and nomination
+doubles. It reproduced three prior false clarifications and verified
+named abstention, whole-table navigation, four full and range pairs,
+limited-reader denials and a supported three-way tie. This review and the
+[skills rehearsal](card15.md#public-skills-review-and-clarification)
+do not certify the integrated runtime or any private source.
+
+~~~sh
+python -B -S -m unittest tools.indexed.test_clarification tools.indexed.test_integration tools.indexed.test_reader
+python -B -S -O -m unittest discover -s tools/indexed -t .
+~~~
