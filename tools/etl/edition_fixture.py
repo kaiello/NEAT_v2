@@ -22,7 +22,7 @@ def _pdf(pages: list[list[str]], padding_mib: int) -> bytes:
     return buf.getvalue()
 
 
-def fixture(large: bool = False) -> tuple[bytes, dict[str, bytes]]:
+def fixture(large: bool = False) -> tuple[bytes, dict[tuple[str, str], tuple[dict, bytes]]]:
     require(type(large) is bool)
     members, pdfs = [], {}
     for name, edition, version, padding, definitions in (
@@ -33,8 +33,8 @@ def fixture(large: bool = False) -> tuple[bytes, dict[str, bytes]]:
         pages = [["Page 1", "Sample strips."], ["Page 2", *(quote for _, quote in definitions)]]
         pdf = _pdf(pages, padding if large else 0)
         digest = sha256(pdf).hexdigest()
-        pdfs[digest] = pdf
         source = dict(key=f"sources/rig/{edition}/{name}.pdf", version=version, sha256=digest)
+        pdfs[source["key"], version] = (dict(source), pdf)
         transcript = sha256()
         for n, lines in enumerate(pages, 1):
             transcript.update(canonical([n, str(n), "native", lines]) + b"\n")
@@ -48,3 +48,8 @@ def fixture(large: bool = False) -> tuple[bytes, dict[str, bytes]]:
     link = dict(source=dict(document="guide", edition="r3", version="printing-3", key="G2"),
                 target=dict(document="atlas", edition="r2", version="printing-2", key="L1"))
     return canonical(dict(schema="editions/v1", scope="rig", members=members, links=[link])), pdfs
+
+
+def opened(pdfs: dict, ref: dict) -> tuple[dict, BytesIO]:
+    observed, data = pdfs[ref["key"], ref["version"]]
+    return dict(observed), BytesIO(data)

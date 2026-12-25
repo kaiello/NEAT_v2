@@ -1,6 +1,5 @@
 """R01/R07/R08/R11. Disposable synthetic edition, graph and streaming exercise."""
 from hashlib import sha256
-from io import BytesIO
 from tempfile import TemporaryDirectory
 from time import perf_counter
 import tracemalloc
@@ -17,7 +16,7 @@ def _stage(store):
         mid = sha256(core.canonical(member)).hexdigest()
         doc, = member["documents"].values()
         ref = doc["source"]
-        refs[mid] = source_blocks.freeze(store, ref, doc["size"], BytesIO(pdfs[ref["sha256"]]))
+        refs[mid] = source_blocks.freeze(store, ref, doc["size"], edition_fixture.opened(pdfs, ref))
     return raw, editions.stage(store, raw, sha256(raw).hexdigest(), refs)
 
 
@@ -77,7 +76,7 @@ def _probe(store, graph, raw, seal):
         return [row["locator"] for row in result["evidence"]]
 
     live = activate("former", 0)
-    api = edition_reader.Reader(live, lambda: "former")
+    api = edition_reader.Reader(live, lambda: ("rig", "former"))
     guide, target = verified(api, [2, 1], follow=True)
     ordered = verified(api, [1, 0])  # Reverse the manifest order.
     for key, status in (("L1", "ambiguous"), ("G4", "abstained")):
@@ -95,7 +94,7 @@ def _probe(store, graph, raw, seal):
         peaks.append(dict(size=size, full=p, range=q))
         largest = max(largest, a, b)
     delivery = perf_counter()-start
-    retained = edition_reader.Reader(live, lambda: "reader")
+    retained = edition_reader.Reader(live, lambda: ("rig", "reader"))
     old, = verified(retained, [0])
     _empty(retained.open(target), 404)
     stream = api.open(target)
@@ -107,13 +106,13 @@ def _probe(store, graph, raw, seal):
         pass
     else:
         raise ValueError("revoked stream continued")
-    for denied in (api, edition_reader.Reader(current, lambda: "former"),
-                   edition_reader.Reader(current, lambda: "limited")):
+    for denied in (api, edition_reader.Reader(current, lambda: ("rig", "former")),
+                   edition_reader.Reader(current, lambda: ("rig", "limited"))):
         result = denied.search(dict(targets=[pins[1]], follow=False))
         require(result == dict(status="withheld"))
         _empty(denied.open(target), 404)
     for who in ("reader", "next"):
-        fresh = edition_reader.Reader(current, lambda who=who: who)
+        fresh = edition_reader.Reader(current, lambda who=who: ("rig", who))
         _empty(fresh.open(old), 404)
         source, _ = verified(fresh, [2, 1], follow=True)
         reply = fresh.open(source, "bytes=0-4")

@@ -56,3 +56,11 @@ a key. Match each attached engine to the exact expected member ticket,
 including the member build, edition, seal and collection. Enforce the
 existing 96-passage evidence window budget **across** all requested
 versions, including repeated identifiers. Abstain on overflow.
+
+Require the trusted session's organization scope and subject at each
+check. Do not mix equal subject IDs in different scopes. Preflight every
+passage with the exact local E5 tokenizer, prefix and special tokens
+before preparing any graph member. Reject inputs above 512 tokens. No
+truncation or implicit resegmentation. Keep production authentication,
+durable reattachment after restart and rollback as separate adoption
+gates. A disposable exercise cannot satisfy them.

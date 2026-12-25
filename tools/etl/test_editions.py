@@ -1,6 +1,6 @@
 """R04/R07/R08/R17. Exact versions, synthetic graph preparation and local delivery."""
 from hashlib import sha256
-from io import BytesIO
+import os
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
@@ -69,28 +69,48 @@ class Contract(unittest.TestCase):
                 editions.parse(bad, digest(bad))
 
 
+@unittest.skipUnless(os.getenv("NEAT_RANK_TEST") == "1", "requires pinned local tokenizer")
+class Tokens(unittest.TestCase):
+    def test_prefixed_passages_before_any_index(self):
+        raw, _ = edition_fixture.fixture()
+        doc = core.decode(raw)
+        part = doc["members"][-1]["documents"]["guide"]["assets"][-1]["parts"][0]
+        for count in (508, 509, 510):
+            part["quote"] = " ".join(["red"]*count)
+            raw = core.canonical(doc)
+            plan = editions.parse(raw, digest(raw))
+            if count == 508:
+                self.assertEqual(editions.preflight(plan), 512)
+            else:
+                with self.assertRaisesRegex(ValueError, "passage_token_limit"):
+                    editions.preflight(plan)
+
+
 class Delivery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         folder = cls.enterClassContext(TemporaryDirectory())
         cls.store = Objects(folder)
-        cls.raw, cls.pdfs = edition_fixture.fixture()
+        cls.raw, originals = edition_fixture.fixture()
+        cls.pdfs = {ref["sha256"]: pdf for ref, pdf in originals.values()}
         cls.digest, cls.pins = digest(cls.raw), {}
         for m in core.decode(cls.raw)["members"]:
             doc, = m["documents"].values()
             source = doc["source"]
             cls.pins[digest(core.canonical(m))] = source_blocks.freeze(
-                cls.store, source, doc["size"], BytesIO(cls.pdfs[source["sha256"]]))
+                cls.store, source, doc["size"], edition_fixture.opened(originals, source))
         cls.seal = editions.stage(cls.store, cls.raw, cls.digest, cls.pins)
 
     def setUp(self):
         self.actor = "reader"
+        self.scope = "rig"
+        self.tokens = self.enterContext(patch.object(editions, "preflight", create=True))
         self.access = {k: dict(read=["reader", "former", "limited"], source=["reader", "former"]) for k in self.pins}
         self.loader = self.enterContext(patch.object(editions.qualified, "load", side_effect=self.prepare))
         current = self.store.read("EDITIONS#rig")
         self.generation = current["generation"] if current else 0
         self.live = self.activate()
-        self.reader = edition_reader.Reader(self.live, lambda: self.actor)
+        self.reader = edition_reader.Reader(self.live, lambda: (self.scope, self.actor))
 
     def prepare(self, graph, current, who, mid, read, verify, *, volume):
         index, _, _ = editions.bridge.project(read(), mid, verify, volume=volume)
@@ -148,7 +168,7 @@ class Delivery(unittest.TestCase):
         stream = self.reader.open(token).body
         second = list(self.pins)[1]
         self.access[second]["source"].remove("former")
-        new = edition_reader.Reader(self.activate(), lambda: self.actor)
+        new = edition_reader.Reader(self.activate(), lambda: (self.scope, self.actor))
         with self.assertRaises(ValueError):
             next(stream)
         for client in (self.reader, new):
@@ -160,6 +180,24 @@ class Delivery(unittest.TestCase):
         self.assertEqual(new.search(query(dict(SECOND, key="absent"))), dict(status="withheld"))
         self.actor = "limited"
         self.assertEqual(new.search(query(FIRST)), dict(status="withheld"))
+
+    def test_wrong_scope_and_changed_session(self):
+        token = self.reader.search(query(FIRST))["evidence"][0]["locator"]
+        stream = self.reader.open(token).body
+        self.scope = "other"
+        self.assertEqual(self.reader.search(query(FIRST)), dict(status="withheld"))
+        self.assertEqual(self.reader.open(token).status, 404)
+        with self.assertRaises(ValueError):
+            next(stream)
+
+    def test_preflight_precedes_index_and_cas(self):
+        old = self.store.read("EDITIONS#rig")
+        self.loader.reset_mock()
+        self.tokens.side_effect = ValueError("passage_token_limit")
+        with self.assertRaisesRegex(ValueError, "passage_token_limit"):
+            self.activate()
+        self.loader.assert_not_called()
+        self.assertEqual(self.store.read("EDITIONS#rig"), old)
 
     def test_wrong_engine_with_same_grants(self):
         token = self.reader.search(query(FIRST))["evidence"][0]["locator"]
