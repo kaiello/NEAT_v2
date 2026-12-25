@@ -1701,3 +1701,7 @@ clarification parity, and the unchanged arithmetic hold.
 The [literal ownership check](card16-grounded-collection.md#literal-ownership-results)
 records the cross-member failure, authorized pre-ranking veto and
 original readbacks through grant and membership changes.
+
+The [polite command comparison](card16-grounded-collection.md#polite-text-navigation-results)
+records missed navigation, competing literal failures and exact
+readbacks after the correction. Independent successor review is pending.

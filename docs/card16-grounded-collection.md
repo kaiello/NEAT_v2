@@ -614,3 +614,51 @@ terminal pointers stay outside text navigation.
 Freeze paired synthetic checks first. Compare exact results and authorized
 full and range bytes, include denied and stale access, and repeat in both
 Python modes. Leave earlier exercises and receipts intact.
+
+## Polite text navigation results
+
+R07/R08/R13/R17/R71. The [paired exercise](../tools/grounded/framing_check.py)
+at `2f54842` ran on the unmodified `2b4f266` reader. Both modes missed
+13 expected navigation results and returned two unwanted sources on
+literal collisions. The [selector controls](../tools/grounded/test_navigation.py)
+at `199eb83` missed all 200 paired variants and 186 of 450 collision
+variants. An initial draft could remove framing twice
+from `Open P3 please please`. The final rule checks a complete command
+in one pass and keeps exposed literals for the ownership veto. The verb,
+type and original address still need independent validation. An exact
+version named `please` remains a version.
+
+At `1e6eb4d` all 38 requests passed in both modes. Two further synthetic
+catalogs at `14ed4e6` exposed a fallback to a printed definition when
+another member owned the complete polite phrase or its payload. Both
+returned an unwanted source in the normal-mode rehearsal. The same
+literal veto now applies before that fallback.
+
+Runtime `c09c8218398a298c5053f8014757ea9e0fd67d2f`, tree
+`1bbe675d76d8dca197e26497e405ee1242736670`, passed the 200 paired and
+450 collision variants in both Linux modes. Each mode passed 40 live
+requests. All 22 navigation results reopened the correct full original
+and exact byte range. Two duplicate-address clarifications carried no
+evidence. Fourteen abstentions and two withheld requests made no member
+nominations. Four denied opens returned no bytes. The 46 ownership, 32
+typed-prefix and 31 navigation requests produced byte-identical reports
+to the prior revision. The 68 grounded, 76 indexed and 24 collection tests
+also passed in each mode.
+
+Use the [pinned environment](#reproduction) and the
+[earlier exercises](#literal-ownership-results) plus these commands.
+The first prefix rerun stopped during synthetic staging with pypdf
+absent from the import path. It passed with the existing pinned pypdf
+6.21.4 and cryptography 50.0.0 dependencies available to that process.
+
+~~~sh
+for mode in -B -OB; do
+  python "$mode" -S -m unittest tools.grounded.test_navigation
+  python "$mode" -m tools.grounded.framing_check
+done
+~~~
+
+The arithmetic restriction on `Q35-2` remains. A missing printed figure
+identity still cannot establish a figure match. This synthetic result
+leaves independent successor review, native parity and actual acceptance
+open.
