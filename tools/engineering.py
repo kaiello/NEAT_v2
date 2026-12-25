@@ -238,6 +238,8 @@ def validate(data):
                        ("C9", {"C8A", "NLQ", "C16", "Review16"}),
                        ("C17", {"LegacyMigration", "LegacyParity", "C16B", "Review16", "C9"})):
         require(key in cards and needs <= set(cards[key]["needs"]), f"{key}: missing roadmap prerequisites")
+    require({"MatrixSynthetic", "MatrixAcceptance"} <= set(cards["C17"]["gates"]),
+            "C17 requires synthetic and independent matrix acceptance")
     owners = {c["card"] for c in data["component"].values()}
     for kind, key, row in records:
         if kind == "card":
