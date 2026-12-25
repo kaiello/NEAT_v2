@@ -302,3 +302,7 @@ original bytes were reported.
   synthetic originals, both partial grants and a real approved follow
   in normal and optimized Python. Check exact full and partial original
   reads and reject unsupported results without partial evidence.
+
+Preserve a veto on either the printed token or the compatibility form.
+A symbol next to a word can expand into letters and erase a boundary
+when normalized. Check both forms on definitions and captions.

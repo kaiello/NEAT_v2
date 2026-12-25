@@ -52,3 +52,10 @@ class Terminal(TestCase):
         for role in ("caption", "continuation"):
             self.assertFalse(printed.terminal(entry("Fig. V4. Seeds (See J4).", role)))
             self.assertTrue(printed.terminal(entry("Fig. V4. Seed varieties.", role)))
+
+    def test_compatibility_folding_cannot_absorb_a_word_boundary(self):
+        for role in ("passage", "caption", "continuation"):
+            for pattern in ("(№ {} C8.)", "({}™ C8.)", "‘{}℠ C8.’"):
+                with self.subTest(role=role, pattern=pattern):
+                    self.assertFalse(printed.terminal(entry("V4: " + pattern.format("See"), role)))
+                    self.assertTrue(printed.terminal(entry("V4: " + pattern.format("Seed"), role)))
