@@ -722,3 +722,19 @@ done
 The `Q35-2` arithmetic hold remains. Exact text navigation supplies no
 figure, cell or technical claim. Independent successor review, native
 parity and actual acceptance remain open.
+
+## R07/R08/R13/R17/R71 · Punctuation contract
+
+A terminal question mark can belong to a competing literal. For every
+exact command, preserve the original wording, command, payload and
+complete address with and without the supplied terminal punctuation.
+Removing the optional type or politeness must preserve that competition.
+Never add punctuation absent from the request or broaden the command
+grammar. These alternatives can only veto a shorter lookup.
+
+Freeze synthetic controls before correction. Compare all four verbs,
+plain and polite, with and without the type. Include a competing key,
+a heading with an unrelated key, a local rival and an excluded member.
+Require abstention before ranking when both alternatives are eligible.
+Check full and range readback when a pin or grant excludes the rival.
+Retain the existing nomination, role, edition, terminal and Source gates.
