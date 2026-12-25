@@ -403,3 +403,78 @@ before behavior changes and reproduce the reported classes locally.
   theatre controls, source authorization, stage counts and pre-fanout
   interface. Compare on real local Search and Source in both modes.
   No collection change, new grammar lane or model dependency.
+
+### Second corrective measurements
+
+The unchanged opt-in policy at `324debd` matched 10/20 on the new
+synthetic guide and manual. All 15 links reopened, but seven answered
+the wrong request. Three of four calculations or visual counts reached
+nomination. Both opaque-key detail requests also reached nomination.
+The [independent offline variants](../tools/grounded/test_invariants.py)
+matched 4/12. These are reproductions of the reported failure classes.
+
+The first change at `4d932a5` matched all 20. Two further offline
+controls found a key owned by a different record from the printed
+heading. That conflict now vetoes delivery even with one printed
+match. Two subsequent probes still admitted a percentage operation
+and a visual total at `1562a57`. The final policy screens operations,
+metrics and counts before navigation. Only the existing listed-count
+form can reach reviewed table evidence. An entry request checks the
+authorized inventory for the type behind a name. An inherited key
+cannot hide another printed definition. Missing nominees or a conflict
+between a key and printed owners prevent a unique answer. A scoped
+selection must still match its document. Article-insensitive event
+matching and the broader purpose comparison can only veto a witness.
+
+Use the same Linux pins and paired script above. Also run the new
+[guide and manual check](../tools/grounded/invariant_check.py).
+
+~~~sh
+python -B -m tools.grounded.invariant_check --standalone
+python -B -O -m tools.grounded.invariant_check --standalone
+~~~
+
+Measured runtime `3d249efb6c5c4b415a59b838b61e1d94f76067b4`, tree
+`6ba913736db91135cbfe0f4f65f8e38eaec7bb9b`. Each column below uses
+actual Search and Source on an isolated local graph. Counts matched in
+normal and optimized mode.
+
+| Per mode | Guide and manual | Theatre | Games |
+| --- | ---: | ---: | ---: |
+| Exact including preflight | 20/20 | 22/22 | 36/45 |
+| Complete delivery | 8/8 | 6/6 | 20/29 |
+| Clarification | 3/3 | 1/1 | 4/4 |
+| Ordinary abstention | 3/3 | 7/7 | 8/8 |
+| Required early refusal | 6/6 | 8/8 | 4/4 |
+| Screened / nomination calls / owner keys | 6 / 14 / 59 | 10 / 12 / 89 | 13 / 32 / 214 |
+| Selected picks or choices / no witness | 14 / 3 | 8 / 5 | 28 / 8 |
+| No nominees / rejected routes | 0 / 0 | 0 / 0 | 0 / 0 |
+| Wrong deliveries / surplus links | 0 / 0 | 0 / 0 | 0 / 0 |
+| Full and range pairs | 8/8 | 6/6 | 24/24 |
+
+The two additional preflight probes were also sent to the bound handler
+separately, with no nominations or links. They are outside the table.
+Search denials, original bytes, ranges and Source denial checks passed.
+Games retains the same nine positive misses as `72166a0` and the same
+gain from 10 to 20 supported deliveries over the indexed reader.
+The unchanged indexed reader and scorers, all source checks and the
+collection interface remain separate from the policy change.
+
+For collection use, first authorize and pin every eligible inventory.
+Evaluate preflight across those inventories before any fanout. A typed
+detail refusal in one cannot turn into a caption lookup elsewhere.
+Check global competition before delivery. No collection work is included.
+These patterns can overblock names containing operators or metric words
+and miss unfamiliar wording. Keep this opt-in for fresh independent
+review. Further natural-language coverage needs separate evidence of
+semantic understanding. No change to the consumed evaluation, private
+release, model dependencies or default reader.
+
+The paired measurement wrappers emitted all expected results and then
+returned status 1. An isolated successful shell command reproduced this
+in the login shell's `clear_console` logout hook after explicit `exit 0`
+with `set -e`. Both sets of results passed a separate count and outcome
+check. Both standalone CLI runs above exited 0. Games median Search
+latency in milliseconds was 99.45 indexed and 113.23 opt-in normally,
+95.56 and 103.96 optimized. Concurrent runs limit timing comparisons.
+No Windows, hosted CI, collection, private, blind or AWS run is claimed.
