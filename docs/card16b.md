@@ -63,3 +63,150 @@ and picks for the same adapter to validate. The collection owner must
 authorize and pin all eligible members, keep identities distinct and
 resolve competition before delivery. Never union scoped keys into one
 member or use one member's success to override another member's ambiguity.
+
+## Trusted integration boundary
+
+Use `from tools.grounded.reader import enable` and `candidate = enable(rt)`
+only with an already bound [indexed Reader](../tools/indexed/reader.py).
+Pass `runtime=candidate` to both handlers. The original runtime is
+unchanged. Never pass this switch as a request field. Select clarification
+v1 on the trusted Reader before binding if that contract is required.
+The CLI below creates its own public snapshot and has no private input.
+
+* [Grounded.lookup](../tools/grounded/reader.py) checks the same active
+  grant and pins, then applies the request screen before discovery. It
+  nominates once on the original wording. It rechecks the head and the
+  independently reopened inventory before selection and the head again
+  after delivery. All paths, redirects, citation construction, clarification
+  options and original byte reads still use the existing reader.
+* [policy.select](../tools/grounded/policy.py) retains an existing accepted
+  selection after preflight. On abstention it tries bounded English
+  frames against printed definition headings, complete descriptions,
+  captions, printed identifiers or a single time or location slot. The
+  fallback may match an opaque owner via a printed name. It cannot use a
+  rank, a split phrase across pages or a graph vote as evidence. A more
+  specific or continued caption matching the requested phrase can veto
+  title selection. The existing eight-owner shortlist and evidence
+  budget apply. New descriptive table navigation cites the caption only.
+* For future collection work, apply `policy.permitted(question)` before
+  any member nomination. A member result alone is insufficient for
+  collection acceptance. In particular, local abstention does not
+  distinguish missing witnesses from vetoed alternatives. The coordinator
+  needs collection-wide competition and explicit cross-member provenance.
+  This patch supplies neither a collection selector nor a migration path.
+
+## Public development measurement
+
+The first opt-in comparison at `ae8149f` improved delivery to 21/29.
+Separate park-guide controls initially passed 19/20, missing an inverse
+definition frame. Additional probes found time or manner phrases mistaken
+for places, overlooked competing captions and multi-part definitions,
+dropped letter qualifiers, and insufficient preflight coverage. A
+further test caught an ID used as a depicted subject. The focused
+[controls](../tools/grounded/test_policy.py) now require an explicit
+spatial direction, complete caption ID navigation, retained interior
+letters and conservative competition checks. The initial six tests
+started with the candidate module absent. Five of ten and then one of
+eleven failed during the corrections. All eleven now pass in both modes.
+
+At `d30d669535346bf98fd9c43b99e8f7d33099feb6`, tree
+`c117e6f915de1ef7e08fed6e70f9dde6ad8b3c1f`, both Python modes agreed
+on every outcome below. Each run compared the two bindings on one graph.
+
+| Public cases or checks | PR15 indexed | Opt-in |
+| --- | ---: | ---: |
+| All seeds in top five, including ordered requests | 29/29 | 29/29 |
+| Exact positive Search response | 10/29 | 21/29 |
+| Complete clarification without links | 2/4 | 4/4 |
+| Ordinary negative abstention | 8/8 | 8/8 |
+| Technical refusal before nomination | 0/4 | 4/4 |
+| All requirements met | 20/45 | 37/45 |
+| Native nominations | 45 | 40 |
+| Full and range citation pairs | 13/13 | 25/25 |
+| Omitted links | 20 | 8 |
+| Incorrect deliveries or extra links | 0 | 0 |
+| Median Search ms, normal / optimized | 161.94 / 165.92 | 105.76 / 135.99 |
+
+All four incumbent technical cases ultimately abstained. The candidate
+also screened one visual counting request early. Medians include
+preflight and exclude Source. Runs overlapped with other synthetic checks
+and the incumbent ran first. No speed comparison is justified. All
+three Search denial checks and four negative Source checks per delivered
+link passed. No baseline pass was lost. Public cases 10, 11, 13 and
+18–22 still abstained. They require paraphrase, context resolution or
+action and argument matching beyond this grammar. The screen is lexical
+and can overblock technical names or miss unseen instructions. This
+experiment does not establish open-domain intent coverage, performance
+on a licensed release or multi-document correctness.
+
+## Reproduction
+
+Use the [local archives and model](../tools/etl/hybrid/README.md#offline-reproduction).
+Linux x86-64 used Python 3.12.14, Neo4j Community 5.26.12, OpenJDK
+21.0.13, driver 6.0.3, ONNX Runtime 1.23.2, tokenizers 0.21.4,
+E5-small-v2 revision `ffb93f3bd4047442299a41ebb6fa998a38507c52`,
+Docling Parse 4.7.1, Docling Core 2.51.1, pypdfium2 4.30.0,
+PDFium 126.0.6462.0 and the R71 synthetic rendition. Run from a clean
+checkout. Repeat the two discovery commands and paired check with
+`-O` after `-B`. The pre-change check at `29f93e0` runs only the baseline.
+
+~~~sh
+python -I -B -S tools/verify.py --offline --expect "$(git rev-parse HEAD)"
+python -B -S -m unittest discover -s tools/grounded -t .
+python -B -S -m unittest discover -s tools/indexed -t .
+python -B -m tools.grounded.check --standalone
+python -B -m tools.grounded --standalone --reopen \
+  --question 'What does hold card mean?' \
+  --question 'What do they call the pass for borrowing games?' \
+  --question 'When does the desk open on Saturday?' \
+  --question 'Where is the table of monthly club dates?' \
+  --question 'Could you show me both pages of figure K2?' \
+  --question 'Can you look up spare bag for me?' \
+  --question 'Which card do you mean?' \
+  --question 'What does a purple hold card mean?' \
+  --question 'Compute a safe weight.'
+~~~
+
+Offline verification passed 54 per mode and 22 reader checks. Indexed
+discovery passed 76 per mode. The CLI returned nine expected responses
+and eight exact original reopens. The additional park-guide smoke matched
+20/20 in both modes after correction. It used fixed nominations outside
+the repository and is exploratory only.
+
+An additional normal-mode regression used the unchanged public
+[case groups](../tools/indexed/cases.py) and [grader](../tools/indexed/check.py).
+The two enabled bindings passed 82/82 ordinary and 17/17 qualified
+requests, reopening 80 and ten citation pairs respectively, including
+seven correctly labeled context rows. Access denials passed on both.
+To repeat, save the following as a temporary script outside the tree and
+run `PYTHONPATH=. python -B "$SCRIPT"` from the checkout.
+
+~~~python
+from tempfile import TemporaryDirectory
+from neat.core import require
+from tools.etl.pipeline import _fixture
+from tools.grounded.reader import enable
+from tools.indexed import cases, check
+
+
+def replay(rt, questions, originals):
+    candidate = enable(rt)
+    report, links = check.measure(candidate, questions, candidate.indexed.current("reader"), originals)
+    print(report)
+    check._denials(candidate, links)
+    require(not report["misses"])
+
+
+if __name__ == "__main__":
+    with check.cli.launcher(True) as graph, TemporaryDirectory() as folder:
+        bundle = check.cli.bundle(graph, folder)
+        replay(bundle, cases.BENCH + cases.DOCUMENTS + cases.REVIEW + cases.GUARDS,
+               {k: v[0] for k, v in _fixture("r1").items()})
+        book, pdf = check.cli.qualified(graph)
+        replay(book, cases.QUALIFIED + cases.BOOK_REVIEW, {"book": pdf})
+~~~
+
+The incumbent, frozen scorer and [earlier independent miss](research-index.md#card-6d-results)
+remain unchanged. No hosted CI, Windows verification, staged integration,
+independent blind evaluation, client work, deployment or publication was
+performed. Keep the incumbent default and require independent review.
