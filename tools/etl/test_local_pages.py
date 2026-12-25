@@ -1,6 +1,8 @@
 """R01–R04/R07/R08. Benign generated PDF inputs for the opt-in local reader."""
 from hashlib import sha256
 from io import BytesIO
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -123,6 +125,34 @@ class Envelope(unittest.TestCase):
         with patch.object(pdfium.raw, "FPDF_GetDocUserPermissions", return_value=0), self.assertRaises(ValueError):
             self.review(pdf_bytes("allowed"))
 
+    def test_parser_count_mismatch(self):
+        with patch("docling_parse.pdf_parser.PdfDocument.number_of_pages", return_value=1):
+            with self.assertRaises(ValueError):
+                self.review(pdf_bytes())
+
+    def test_mixed_launcher_orders_e5_before_parsers(self):
+        # Exercise a fresh interpreter without loading the graph or model.
+        program = """
+import runpy, sys
+from unittest.mock import patch
+from tools.etl import embeddings
+class Checked(Exception):
+    pass
+def first():
+    if set(sys.modules) & {"pypdf", "pypdfium2", "docling_parse", "pyarrow", "neo4j"}:
+        raise RuntimeError("late model initialization")
+    raise Checked
+with patch.object(embeddings, "initialize", first):
+    try:
+        runpy.run_module("tools.etl.local_pages_smoke", run_name="__main__")
+    except Checked:
+        pass
+    else:
+        raise RuntimeError("model initialization missing")
+"""
+        flags = ["-O"] if sys.flags.optimize else []
+        subprocess.run([sys.executable, "-B", *flags, "-c", program], check=True, timeout=15)
+
     def test_strict_readers_stay_closed(self):
         from tools.assets8a.inventory import inventory
 
@@ -219,6 +249,19 @@ class Proof(unittest.TestCase):
                                          (4, None, 1, "Unobserved.")):
             with patch.dict(part, page=page, label=label, line=line, quote=quote), self.assertRaises(ValueError):
                 stage(self.store, member, data)
+
+    def test_review_reports_every_page_and_only_verified_lines(self):
+        from . import local_pages
+
+        data = pdf_bytes(lines=[["Page 1", "Figure 5: Blue strip.", "Keep this note."],
+                                ["Page 2", "A1: Green strip."], []])
+        observed = []
+        proof = local_pages.review(data, source(data), 3, observe=lambda *args: observed.append(args))
+        self.assertEqual([(n, label, accepted) for n, label, accepted, _, _ in observed],
+                         [(1, "1", {3: "Keep this note."}), (2, "2", {2: "A1: Green strip."}), (3, None, {})])
+        self.assertEqual(observed[0][3], {2: "caption"})
+        self.assertEqual(observed[2][3], {0: "no_native_passage"})
+        self.assertEqual(proof["page_proof"]["quarantined"], 2)
 
     def test_independent_line_competition_and_mismatch(self):
         from . import local_pages
