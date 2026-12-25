@@ -15,6 +15,13 @@ class Pick:
     detail: bool = False
     terminal_kind: str = ""
     documents: frozenset[str] = frozenset()
+    navigation: bool = False
+
+
+def text_key(text: str) -> str:
+    """One complete catalog address, never a suffix or an answer request."""
+    match = re.fullmatch(r"(?:show|open|find|look up) (?:text )?([a-z][a-z0-9]*(?:[._-][a-z0-9]+)*)", text)
+    return match[1] if match and re.search("[0-9]", match[1]) else ""
 
 
 # Similarity expansions such as bolted → closed have no witness authority.
@@ -240,7 +247,7 @@ def _witness(asset: dict, d: plan.Demand, terminal: dict, dest: str) -> Pick | N
     return Pick(key, proof, d.redirect, detail, dest, documents)
 
 
-def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list[Pick]:
+def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str], *, address: str = "") -> list[Pick]:
     roles = _roles(target)
     if not roles:
         return []
@@ -248,7 +255,12 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list
     demand = plan.demand(target, inv)
     if not demand or target.excluded_text:
         return []
-    if target.identifiers and tuple(k.lower() for k in target.keys) != target.identifiers:
+    identifiers = tuple(k.lower() for k in target.keys)
+    if address and identifiers == (address,) and inv.by_key[target.keys[0]]["kind"] == "text":
+        # The parser extracts code tokens *inside* a compound key. Compare
+        # like with like only after binding the entire navigation command.
+        identifiers = tuple(m[0] for m in nlp.CODE.finditer(address))
+    if target.identifiers and identifiers != target.identifiers:
         return []
     if not target.keys and not target.modalities:
         return []
@@ -267,7 +279,7 @@ def _matches(target: plan.Target, inv: nlp.Inventory, owners: list[str]) -> list
 
 
 def select(question: str, assets: list[dict], ranked: list[str], *,
-           keep_matches: bool = False) -> tuple[str, list]:
+           keep_matches: bool = False, text_navigation: bool = False) -> tuple[str, list]:
     inv = nlp.Inventory(assets)
     owners = list(dict.fromkeys(ranked))[:evidence.LIMIT]
     allowed = set(owners)
@@ -323,7 +335,7 @@ def select(question: str, assets: list[dict], ranked: list[str], *,
                         t = replace(t, text=t.text[:both.start()] + t.text[both.start(1):])
             elif shared:
                 t = replace(t, modalities=shared)
-        matches = _matches(t, inv, owners)
+        matches = _matches(t, inv, owners, address=text_key(text) if text_navigation else "")
         if not 1 <= len(matches) <= nlp.LIMIT or any(p.key not in allowed for p in matches):
             return nlp.EMPTY
         if len(matches) > 1:

@@ -23,6 +23,9 @@ def _direct(assets: list[dict], kind: str, name: str) -> list[Pick]:
 
 def _expected(question: str, assets: list[dict], owners: set[str]) -> list[Pick]:
     text = policy._unframe(question)
+    passages = printed.text_owners(text, assets)
+    if passages is not None:
+        return [Pick(a["id"], tuple(p["id"] for p in a["parts"]), navigation=True) for a in passages]
     subject = intent.NAV_VERB.sub("", text)
     kind, name = printed._requested(subject)
     if name:

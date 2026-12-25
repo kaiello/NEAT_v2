@@ -1,4 +1,5 @@
 """R71. Member-local fallback witnesses. Similarity never authorizes support."""
+from collections import Counter
 import re
 
 from neat import evidence, intent, nlp, plan
@@ -330,13 +331,20 @@ def _passage(text: str, assets: list[dict], owners: set[str]) -> tuple[str, list
     return _choice(matches, owners) if len(matches) == 1 else nlp.EMPTY
 
 
-def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, list]:
+def select(question: str, assets: list[dict], ranked: list[str], *, counts: Counter | None = None) -> tuple[str, list]:
     """Input must be a complete, already authorized snapshot of one member."""
     inventory = nlp.Inventory(assets)
     owners = set(list(dict.fromkeys(ranked))[:evidence.LIMIT])
     if not owners or not owners <= inventory.by_key.keys() or not permitted(question, inventory=inventory):
         return nlp.EMPTY
     text = _unframe(question)
+
+    def admit(proposal, inherited):
+        result = printed.admit(text, inventory, owners, proposal, inherited=inherited)
+        if counts is not None and not result[1]:
+            counts["identity_rejected"] += 1
+        return result
+
     # A shorter key may be embedded in a longer printed title.
     subject = intent.NAV_VERB.sub("", text)
     restricted = (printed.SOURCE.fullmatch(subject) or subject.endswith(" entry")
@@ -345,14 +353,14 @@ def select(question: str, assets: list[dict], ranked: list[str]) -> tuple[str, l
                   or (subject.startswith(("what does ", "when ", "where "))
                       and not nlp.REDIRECT.search(subject) and not subject.startswith("where is ")))
     if not restricted:
-        prior = selection.select(question, assets, ranked, keep_matches=True)
+        prior = selection.select(question, assets, ranked, keep_matches=True, text_navigation=True)
         if prior[0] != "abstained":
             if (_relation(question.lower()) or _LISTED.fullmatch(text)) and any(
                     not isinstance(p, selection.Pick) or not p.detail for p in prior[1]):
                 return nlp.EMPTY
-            return printed.admit(text, inventory, owners, prior, inherited=True)
+            return admit(prior, True)
     status, picks = (_definitions(subject, assets, owners) or _caption(text, assets, owners)
                      or _passage(text, assets, owners))
     if not picks or not selection.within_budget([inventory.by_key[p.key] for p in picks]):
         return nlp.EMPTY
-    return printed.admit(text, inventory, owners, (status, picks), inherited=False)
+    return admit((status, picks), False)

@@ -33,7 +33,7 @@ class Grounded(Reader):
         require(self.current(who) == head)
         index = self.adapter.snapshot(who)
         require(index["assets"] == engine.inventory.assets)
-        status, picks = policy.select(text, index["assets"], ranked)
+        status, picks = policy.select(text, index["assets"], ranked, counts=self.counts)
         if status == "ambiguous":
             result = self._ambiguity(who, index, picks)
         elif picks:

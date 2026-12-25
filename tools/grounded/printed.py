@@ -1,5 +1,6 @@
 """R71. Final identity veto over a complete, authorized, source-verified member."""
 from collections import defaultdict
+from dataclasses import replace
 import re
 from unicodedata import category, normalize
 
@@ -117,12 +118,33 @@ def _caption_matches(text: str, asset: dict, label: tuple) -> bool:
     return bool(parsed and claim[2] == body_words(parsed[3].removesuffix(".")))
 
 
+def text_owners(text: str, assets: list[dict]) -> list[dict] | None:
+    """None leaves ordinary printed requests alone. An empty list vetoes a collision."""
+    key = selection.text_key(text)
+    if not key:
+        return None
+    matches = [a for a in assets if a["key"].lower() == key]
+    if not any(a["kind"] == "text" for a in matches):
+        return None
+    if (any(a["kind"] != "text" for a in matches)
+            or any(label[1] == key for a in assets if (label := identity(a)))):
+        return []
+    return matches
+
+
 def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, inherited: bool) -> tuple:
     """A nomination cannot make a hidden printed alternative go away."""
     status, picks = proposal
     keys = [p if isinstance(p, str) else p.key for p in picks]
     if not keys or len(inv.assets) != len(inv.by_key) or not set(keys) <= owners:
         return nlp.EMPTY
+    passages = text_owners(text, inv.assets)
+    if passages is not None:
+        if (not inherited or len(passages) != 1 or keys != [passages[0]["key"]]
+                or status == "ambiguous" or picks[0].detail or picks[0].redirect
+                or "see" in passages[0] or not terminal(passages[0])):
+            return nlp.EMPTY
+        return status, [replace(picks[0], navigation=True)]
     subject = intent.NAV_VERB.sub("", text)
     named = SOURCE.fullmatch(subject)
     scope = _SCOPE.fullmatch(subject) if not nlp.REDIRECT.search(subject) else None
