@@ -30,6 +30,7 @@ def polite_command(text: str) -> str | None:
     return command if command != text and text_key(command) else None
 
 
+HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
 _VERB = re.compile(r"^(?:what is |show |find |open |look up )")
 
 
@@ -39,7 +40,7 @@ def _literals(question: str) -> tuple[str, str, str, str]:
     return raw, _VERB.sub("", raw), text, _VERB.sub("", text)
 
 
-def _catalog_literals(original: str) -> tuple[set[str], bool]:
+def _catalog_literals(original: str) -> set[str]:
     """A framing word may itself be part of an eligible literal key."""
     literals = _literals(" ".join(original.split()))
     raw, _, clean, _ = literals
@@ -51,7 +52,29 @@ def _catalog_literals(original: str) -> tuple[set[str], bool]:
         before, _, after = clean.partition(command)
         stems = (before + command, command, _VERB.sub("", command), text_key(command))
         forms.update(stem + end + mark for stem in stems for end in ("", after) for mark in ("", raw[len(clean):]))
-    return forms, command is not None
+    return forms
+
+
+def literal_collision(text: str, assets: list[dict], *, original: str) -> bool:
+    """Veto competing complete addresses on the authorized inventory before ranking."""
+    key = text_key(text)
+    if not key:
+        return False
+    forms = _catalog_literals(original)
+    forms.update((text, _VERB.sub("", text)))
+    forms.discard(key)
+    # The short ID can be a genuine printed target. It competes with
+    # catalog text only when that exact text address also exists.
+    has_text = any(a["kind"] == "text" and a["key"].lower() == key for a in assets)
+    for asset in assets:
+        if " ".join(asset["key"].lower().split()) in forms:
+            return True
+        label = printed_identity(asset)
+        if label:
+            name = " ".join(label[1].split())
+            if name in forms or has_text and name == key:
+                return True
+    return False
 
 
 def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dict] | None:
@@ -59,16 +82,10 @@ def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dic
     key = text_key(text)
     if not key:
         return None
-    matches = [a for a in assets if a["key"].lower() == key]
-    has_text = any(a["kind"] == "text" for a in matches)
-    # A polite literal can also veto a fallback to a printed short ID.
-    # Folding whitespace can veto but never establish ownership.
-    forms, polite = _catalog_literals(original)
-    forms.update((text, _VERB.sub("", text)))
-    forms.discard(key)
-    if (polite or has_text) and any(" ".join(a["key"].lower().split()) in forms for a in assets):
+    if literal_collision(text, assets, original=original):
         return []
-    if not has_text:
+    matches = [a for a in assets if a["key"].lower() == key]
+    if not any(a["kind"] == "text" for a in matches):
         return [] if text_key(text, typed=True) else None
     return matches if all(a["kind"] == "text" for a in matches) else []
 
@@ -102,6 +119,21 @@ def caption(line: str) -> tuple[str, str, bool, str] | None:
     match = re.fullmatch(r"(figure|image|table) ([a-z0-9.-]+)( \(continued\))?: (.+)", line)
     if match and (match[1] == "image" or match[2].isalpha()):
         return match[1], match[2], bool(match[3]), match[4]
+    return None
+
+
+def printed_identity(asset: dict) -> tuple[str, str] | None:
+    """Use the maximal printed identifier or full heading, never the routing key."""
+    kind = asset["kind"]
+    part = asset["parts"][0]
+    line = part["quote"].lower()
+    if kind == "definition":
+        match = HEADING.fullmatch(line)
+        return (kind, match[1]) if match else None
+    if kind in ("figure", "image", "table") and part.get("role", "caption") == "caption":
+        label = caption(line)
+        if label and label[0] == kind and not label[2]:
+            return label[:2]
     return None
 
 

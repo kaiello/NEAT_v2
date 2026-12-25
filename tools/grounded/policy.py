@@ -84,6 +84,8 @@ def permitted(question: str, *, inventory: nlp.Inventory | None = None) -> bool:
             or intent.METRIC.search(_unframe(text).removesuffix(" mean"))
             or words & {"edition", "version", "generation"}):
         return False
+    if inventory is not None and selection.literal_collision(_unframe(question), inventory.assets, original=question):
+        return False
     if _LISTED.fullmatch(text):
         # Never interpret an arbitrary ID as a reviewed table.
         if inventory is None or not isinstance(inventory.by_lower, dict):

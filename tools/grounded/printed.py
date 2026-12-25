@@ -8,7 +8,8 @@ from neat import intent, nlp
 from tools.indexed import selection
 
 ARTICLE = re.compile(r"^(?:the|a|an) ")
-HEADING = re.compile(r"(.+?)(?:[.:] | [–—] )(.+)")
+HEADING = selection.HEADING
+identity = selection.printed_identity
 _WORD = re.compile(r"[^\W_]+")
 SOURCE = re.compile(r"how does the ([a-z0-9-]+) define (.+)")
 _SCOPE = re.compile(r"(.+) (?:from|in|within) (?:the )?([a-z0-9-]+)")
@@ -66,21 +67,6 @@ def terminal(asset: dict, *, catalog: bool = False) -> bool:
     return True
 
 
-def identity(asset: dict) -> tuple[str, str] | None:
-    """Use the maximal printed identifier or full heading, never the routing key."""
-    kind = asset["kind"]
-    part = asset["parts"][0]
-    line = part["quote"].lower()
-    if kind == "definition":
-        match = HEADING.fullmatch(line)
-        return (kind, match[1]) if match else None
-    if kind in _VISUAL and part.get("role", "caption") == "caption":
-        label = selection.caption(line)
-        if label and label[0] == kind and not label[2]:
-            return label[:2]
-    return None
-
-
 def nonrows(asset: dict) -> list[dict]:
     """Some legacy table projections omit roles on their plain rows."""
     if asset["kind"] != "table":
@@ -124,12 +110,7 @@ def _caption_matches(text: str, asset: dict, label: tuple) -> bool:
 
 def text_owners(text: str, assets: list[dict], *, original: str | None = None) -> list[dict] | None:
     """A printed identity can still veto an otherwise exact catalog address."""
-    matches = selection.text_candidates(text, assets, original=original or text)
-    if matches:
-        key = matches[0]["key"].lower()
-        if any(label[1] == key for a in assets if (label := identity(a))):
-            return []
-    return matches
+    return selection.text_candidates(text, assets, original=original or text)
 
 
 def admit(text: str, inv: nlp.Inventory, owners: set[str], proposal: tuple, *, inherited: bool) -> tuple:
