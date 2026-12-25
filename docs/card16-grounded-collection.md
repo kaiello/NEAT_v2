@@ -463,3 +463,19 @@ reject a request before that binding runs. No diagnostics enter responses.
 Synthetic Linux checks only. Independent successor review, native
 parity, actual source coverage, regression and fresh cross-document
 acceptance remain open. No deployment approval follows.
+
+## R07/R08/R13/R17/R71 · Typed text prefix contract
+
+Independent review of `7321e8a0` found seven safe misses. An optional
+`text` prefix left a complete native line address or dotted key in the
+generic parser. Its numeric and punctuation guards then rejected the key.
+
+Freeze the comparison on synthetic originals. After normal preflight, one
+explicit `open`, `show`, `find` or `look up` command with the `text` prefix
+must resolve the same exact text address as the unprefixed command. Bind
+one nominated owner per member before generic parsing. An absent, competing
+or wrong-kind literal cannot trigger a different lookup. Preserve full
+authorized competition, ambiguity without links, exact pinning, terminal
+checks, typed navigation and original full/range readback. Keep the
+arithmetic screen unchanged, including its conservative hold on `Q35-2`.
+Exercise both Python modes and retain the prior navigation controls.
