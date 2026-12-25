@@ -143,6 +143,14 @@ a separate experimental card. The [edition and streaming successor](card16-editi
 and [authorized collection search](card16-search.md) have separate
 synthetic checks. None grants migration or reader access.
 
+**Format16** rehearses [format review after preflight](card16-format-review.md)
+for R01–R04, R07–R08, R10, R17 and R70 using synthetic metadata only.
+**FormatUse16** is deferred. Independent
+review of this checker must precede publication. Operational review and
+ingestion require separate authorization. An unresolved hold blocks
+LegacyMigration. Keep the inventory frozen and request a qualified human
+review or an authoritative replacement under its own identity.
+
 1. **C16** follows the completed Card 15 blind baseline. Freeze the
    migration criteria and compare against that baseline. **LegacyScope**
    requires owner approval of the specific sources, versions, rights,

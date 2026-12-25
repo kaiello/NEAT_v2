@@ -60,6 +60,9 @@ PR13 = {title="Owner decision on PR13 adoption", requirements=["R70"], status="p
 Corpus = {title="Card 15 - Validate one original and edition", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["PR13","Adopt14"], gates=[]}
 NLQ = {title="Card 15 - Frozen independent blind baseline", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["Corpus"], gates=[]}
 
+Format16 = {title="Card 16A - Rehearse format disposition with mock receipts", requirements=["R01-R12","R17-R20","R70"], status="experimental", path="docs/card16-format-review.md", needs=["C0-5"], gates=[]}
+FormatUse16 = {title="Card 16A - Owner decision on operational format review", requirements=["R01-R12","R17-R20","R70"], status="deferred", path="docs/card16-format-review.md#operator-boundary", needs=["Format16","LegacyScope"], gates=["SyntheticFormat16","IndependentFormat16"]}
+
 Editions16 = {title="Card 16A - Local edition access and binary delivery", requirements=["R01-R12","R17-R20","R70","R71"], status="experimental", path="docs/card16-editions.md", needs=["Capacity16"], gates=["SyntheticVolume16"]}
 Capacity16 = {title="Card 16A - Bounded synthetic capacity", requirements=["R70","R71"], status="experimental", path="docs/card16-capacity.md", needs=["C14"], gates=["Synthetic14"]}
 
@@ -76,6 +79,7 @@ C9 = {title="Owner and cloud approval for Lambda implementation", requirements=[
 C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=["MatrixSynthetic","MatrixAcceptance"]}
 
 [component]
+FormatDisposition = {card="Format16", path="tools/etl/disposition.py"}
 MatrixCollection = {card="MatrixXY", path="tools/tablexy/collection.py"}
 TablePort = {card="MatrixXY", path="tools/tablexy/reader.py"}
 CollectionSearch = {card="Search16", path="tools/etl/collection_search.py"}
@@ -115,6 +119,7 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+FormatChecks = {component="FormatDisposition", path="tools/etl/test_disposition.py"}
 MatrixCombinedCheck = {component="MatrixCollection", path="tools/tablexy/combined_check.py"}
 MatrixCollectionChecks = {component="MatrixCollection", path="tools/tablexy/collection_check.py"}
 AxisChecks = {component="TablePort", path="tools/tablexy/competition.py"}
@@ -165,6 +170,8 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+FormatReplay16 = {test="FormatChecks", release="SyntheticFormat16", status="pass", commit="aa10d57bdc70287f1d0e71b81128041641aac4a8", path="docs/card16-format-review.md#synthetic-evidence"}
+FormatPeer16 = {test="FormatChecks", release="IndependentFormat16", status="pending", path="docs/card16-format-review.md#independent-review"}
 MatrixCombinedMiss = {test="MatrixCombinedCheck", release="MatrixCombinedAttempt", status="missed", commit="8da53071bbe5536eaae8666db0b4b696a180dc5d", path="docs/table-collection.md#combined-regression"}
 MatrixCombinedLocal = {test="MatrixCombinedCheck", release="MatrixSynthetic", status="pass", commit="c511e063624022f12f1bf7727c9bf6ce2caeaa09", path="docs/table-collection.md#combined-results"}
 MatrixCollectionFirst = {test="MatrixCollectionChecks", release="MatrixCollectionAttempt", status="missed", commit="3317a6117afef251bb9988a77aaba91ac17c6ca9", path="docs/table-collection.md#development-findings"}
@@ -251,6 +258,8 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+SyntheticFormat16 = {status="checked", path="docs/card16-format-review.md#synthetic-evidence"}
+IndependentFormat16 = {status="pending", path="docs/card16-format-review.md#independent-review"}
 MatrixCombinedAttempt = {status="blocked", path="docs/table-collection.md#combined-regression"}
 MatrixCollectionAttempt = {status="blocked", path="docs/table-collection.md#development-findings"}
 AxisBaseline = {status="blocked", path="docs/table-xy.md#reproduced-selection-failures"}
@@ -289,6 +298,7 @@ Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
 CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
+ReceiptRouting = {result="FormatReplay16", status="experimental", path="docs/card16-format-review.md"}
 LocalCollectionSearch = {result="CollectionLinux", status="experimental", path="docs/card16-search.md"}
 LocalEditionAccess = {result="EditionLinux", status="experimental", path="docs/card16-editions.md"}
 BoundedVolume = {result="VolumeLinux", status="experimental", path="docs/card16-capacity.md"}
@@ -302,6 +312,7 @@ AliasReview = {result="Ablation", status="experimental", path="docs/card8.md"}
 PixelReview = {result="NativeChecks", status="experimental", path="docs/card8a.md"}
 
 [decision]
+HoldFormatUse = {result="FormatPeer16", status="deferred", path="docs/card16-format-review.md#operator-boundary"}
 SyntheticUse14 = {result="JoinedWindows14", status="implemented", path="docs/card14.md#synthetic-engineering-decision"}
 HoldAdoption14 = {result="Independent14", status="deferred", path="docs/card14.md"}
 

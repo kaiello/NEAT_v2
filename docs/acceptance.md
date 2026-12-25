@@ -1713,3 +1713,10 @@ authorized exact readbacks and remaining review gates.
 The [address punctuation comparison](card16-grounded-collection.md#address-punctuation-results)
 records the later plain typed command failure, verified ownership across
 both routes, exact readback and outstanding gates.
+
+## Card 16A · Format review disposition
+
+R01–R04, R07–R08, R10, R17 and R70. The [synthetic receipt](card16-format-review.md#synthetic-evidence)
+records the missing initial implementation, expanded controls, measured
+revision and both Python modes. [Independent review](card16-format-review.md#independent-review)
+is pending. No format or source has been admitted by these checks.

@@ -38,6 +38,34 @@ The [local preview](../tools/assets8a/preview.py) favors the whole page
 when a crop is uncertain. If the harness expects two reviewed regions
 and either check fails, it withholds both. See the [v7 receipt](card8a-paper.md).
 
+## Format review boundary
+
+**Implemented experiment.** The [offline checker](../tools/etl/disposition.py)
+compares synthetic observations with trusted pins and an immutable
+history of at most two entries per attempt. It returns a proposed
+disposition. It cannot open a source, write a queue, issue a grant,
+change a ticket or invoke ETL. The existing reader and preflight are
+unchanged.
+
+**Proposed operations.** This diagram describes the
+[review contract](card16-format-review.md). The isolated queue and
+trusted authority integration have no implementation or approval here.
+
+~~~mermaid
+flowchart LR
+  I[Approved inventory identity] --> P{Existing preflight}
+  P -->|Accepted| E[Canonical ETL with all checks]
+  P -->|Held with reason| H[Isolated independent review]
+  P -->|Missing or invalid| Q[Quarantine]
+  H -->|Unresolved| Q
+  H -->|Reviewed evidence| R[Still held pending a new authorized assessment]
+  H -->|Proposed replacement| N[Separate identity and owner review]
+~~~
+
+Only a fresh canonical decision can admit a previously held identity.
+A replacement must pass its own review and preflight. Neither proposal
+alters the original or counts toward coverage.
+
 ## Proposed Lambda deployment
 
 The diagram below describes the deployment target. Local checks do not
