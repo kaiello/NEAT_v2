@@ -185,3 +185,26 @@ external inference, cloud operations or hosted CI were attempted here.
 The existing [pilot gates](card16-search.md#pilot-gates) remain open.
 Full catalog checks and member-local readback have no measured
 large-collection latency or cost guarantee.
+
+## Pointer and projection correction contract
+
+R07, R08, R13, R15, R17 and R71. Independent review of `db962110`
+blocked adoption. An unlinked period-delimited See entry yielded standalone
+support without destination access. Following an approved link could also
+claim an unresolved See entry as its terminal witness.
+
+* Use the printed heading grammar for colon, period and spaced en or em
+  dash openings. Reject a See instruction as standalone support or as the
+  end of a traversal, including mixed case and alternate spacing. Keep
+  ordinary terms such as "Seed" distinct.
+* Only follow one approved, exact directed link on an explicit request
+  with both grants. Require a unique, non-pointer printed destination.
+  Withhold or abstain without citations for any incomplete route. Never
+  follow an inferred second edge. Keep authorized structured navigation.
+* Integrate the reviewed span projection without changing its tests,
+  policy, evidence IDs or discovery-only overlay. Navigation-only bindings
+  cannot become grounded support. Preserve explicit original-page access.
+* Reproduce both review failures on the unchanged reader. Exercise fresh
+  valid and denied lookups, exact ordered source identities and full and
+  range readback with synthetic originals and live local indexes in both
+  modes. Preserve earlier results and independent acceptance gates.
