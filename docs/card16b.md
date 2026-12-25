@@ -210,3 +210,36 @@ The incumbent, frozen scorer and [earlier independent miss](research-index.md#ca
 remain unchanged. No hosted CI, Windows verification, staged integration,
 independent blind evaluation, client work, deployment or publication was
 performed. Keep the incumbent default and require independent review.
+
+## Corrective contract after independent review
+
+Independent review rejected `45beedb`. Its public development gain stood,
+but plausible prose was mistaken for location evidence, a competing time
+was missed, named documents and an article were lost, and inherited
+navigation could substitute an ID or a caption for a relation or row.
+Technical and visual questions also reached discovery. Retain this
+decision and the prior measurements.
+
+Before modifying behavior, freeze [22 new public theatre controls](../tools/grounded/theatre.py)
+across two synthetic documents in **one** authorized member. They were
+authored independently of the implementation. They exercise the reported
+classes with fresh examples. They do not reproduce the reviewer's run.
+Use the same opt-in Search and Source handlers before and after correction.
+Require zero wrong deliveries or surplus links, complete byte and range
+readback of every issued citation, all eight prohibited requests refused
+before nomination and no access regressions. Require the original
+development gate on the unchanged scorer, counting only actual nominations.
+Record every remaining miss in normal and optimized Python.
+
+* Screen the complete supported request before fanout or nomination.
+  Reject unsupported technical instructions and visual interpretation.
+  An ID used as a relation object cannot identify the requesting asset.
+  A row, cell or column cannot be delivered as caption navigation.
+* Bind explicit source names and complete printed names before removing
+  conversational framing. Require positive location evidence and veto
+  competing clauses even when the second value is outside the grammar.
+  Apply the checks before accepting inherited results.
+* Permit trusted operator counts only. Count actual nominations, selected
+  candidates, validated delivery and reasons for refusal separately. Do
+  not record questions, identities, sources or candidate keys. Preserve
+  incumbent behavior, independent truth and the collection boundary.
