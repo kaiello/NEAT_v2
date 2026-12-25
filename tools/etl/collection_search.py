@@ -5,6 +5,7 @@ import re
 
 from neat import core, intent, nlp, plan as facets
 from neat.core import require
+from tools.grounded import printed, scope
 from tools.indexed import normalized, reader, selection
 from . import editions, source_blocks, volumes
 
@@ -135,6 +136,7 @@ def ask(client, question: str) -> dict:
     if not 1 <= len(clauses) <= 3 or any(not q or re.search(r"\band\b", q, re.I) for q in clauses):
         return dict(_EMPTY)
     selected = []
+    destination = None
     for clause in clauses:
         hits, follow = _clause(client.live, session, clause, len(clauses) == 1)
         if len(hits) != 1:
@@ -145,7 +147,22 @@ def ask(client, question: str) -> dict:
                             prompt="Please specify the document, edition, version and key.",
                             options=[asdict(t) for t, _ in hits])
             return dict(_EMPTY)
-        selected.extend(hits)
+        (origin, roles), = hits
+        if follow or origin in plan.links:
+            destination = scope.destination(plan, check, origin)
+            if not destination:
+                return dict(_EMPTY)
+            if not follow:
+                # Preserve an explicit page request in this route's mixed
+                # navigation grammar. Never claim the pointer defines a term.
+                pin = _PIN.fullmatch(clause)
+                text = (pin[1] if pin else clause).lower()
+                if not intent.NAV_VERB.match(text) or intent.NAV_VERB.sub("", text) != origin.key.lower():
+                    return dict(_EMPTY)
+                roles = dict.fromkeys(roles, "navigation")
+        elif not printed.terminal(plan.assets[origin][1]):
+            return dict(_EMPTY)
+        selected.append((origin, roles))
     if len({t for t, _ in selected}) != len(selected):
         return dict(_EMPTY)
     # Reopen all selected originals together. Keep only indexed witnesses and their
@@ -155,8 +172,7 @@ def ask(client, question: str) -> dict:
         return answered
     roles = {eid: role for _, support in selected for eid, role in support.items()}
     if follow:
-        target = plan.links[selected[0][0]]
-        roles.update({p["id"]: "support" for p in plan.assets[target][1]["parts"]})
+        roles.update(dict.fromkeys(destination.support, "support"))
     rows = [dict(row, part_role=row["role"], role=roles[row["id"]])
             for row in answered["evidence"] if row["id"] in roles]
     require(roles and {r["id"] for r in rows} == roles.keys())
