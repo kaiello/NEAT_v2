@@ -250,3 +250,26 @@ four duplicate clarifications and denial of all 43 distinct cell links
 after grant rotation. The main exercise took 14.016 seconds normally
 and 12.270 seconds optimized on the local Linux worker. No inference
 from missing neighbors or expansion of the old query defaults is needed.
+
+## Literal path preservation
+
+R42 and R52. Independent review of `c63559d` reproduced both prior
+fixes but rejected two answers on a third sparse original. Under
+`Dry (kg)`, adjacent `Ready` and `Ready?` columns hold 12 and 18 for
+Delta/Elm, 14 and 20 for Delta/Fir. Both English requests ending
+in `Ready?` selected the shorter label and reopened its original.
+
+Treat the full captured row and column paths as a pair before allowing
+any conversational punctuation or qualifier to be discarded. Include
+the complete literal spelling and each valid qualifier boundary.
+A competing reviewed coordinate must veto support even when both
+coordinates share a merged value or only one has a declared slot.
+Request clarification without a source. These readings can never
+supply a value. Keep row spelling, punctuation inside labels, and
+explicit X/Y paths exact. Do not add new punctuation or qualifier
+syntax. Require exact X/Y if English cannot identify the intersection.
+
+Freeze the failures, a merged span, duplicate rows, punctuation in
+either axis and a literal unit suffix. Check the approved originals,
+qualified member handlers, current grants, and full and range reopens.
+Keep MatrixAcceptance pending for independent collection review.

@@ -1,6 +1,7 @@
 """Independent readback of the six-page synthetic fixture only. No review authority."""
 from io import BytesIO
 import subprocess
+from typing import Literal
 from xml.etree import ElementTree
 
 from PIL import Image, ImageOps
@@ -62,7 +63,7 @@ def _rules(im: Image.Image, cells: dict) -> None:
                     require(dark > .95 if expected else dark < .5)
 
 
-def check_original(raw: bytes, *, competing: bool = False) -> None:
+def check_original(raw: bytes, *, competing: bool | Literal["punctuated"] = False) -> None:
     """Reopen only the locally reproducible original with a second renderer."""
     require(type(raw) is bytes and raw == f.generate(competing=competing))
     for n, caption in f.CAP.items():

@@ -102,3 +102,36 @@ class Structure(TestCase):
         page["cells"]["r1c3"]["text"] = "Low on page 4"
         self.assertEqual(self.resolve(stem + " on page 4 in kg?"), "ambiguous")
         self.assertEqual(self.resolve("XY T8 | X Dry (kg)/Low | Y West/Lime | page 4 | unit kg"), "12")
+
+    def test_full_literal_paths_before_sentence_punctuation(self):
+        cells = self.doc["fragments"][0]["cells"]
+        cells["r1c2"]["text"], cells["r1c3"]["text"] = "Ready", "Ready?"
+        for row, left, right in (("West/Lime", "12", "18"), ("West/Pine", "14", "20"),
+                                 ("East/Lime", "30-35", "30-35")):
+            stem = f"Show the entry in table T8 for row {row} and column Dry (kg)/Ready"
+            with self.subTest(row=row):
+                self.assertEqual(self.resolve(stem + "?"), "ambiguous")
+                self.assertEqual(self.resolve(stem), left)
+                self.assertEqual(self.resolve(stem + "? on page 4"), right)
+                self.assertEqual(self.resolve(f"XY T8 | X Dry (kg)/Ready? | Y {row}"), right)
+
+    def test_row_and_column_literals_survive_qualifier_parsing(self):
+        cells = self.doc["fragments"][0]["cells"]
+        cells["r2c1"]["text"] = "Lime in kg!"
+        cells["r3c1"]["text"] = "Lime"
+        stem = "Find the entry in table T8 for row West/Lime in kg! and column Dry (kg)/Low"
+        for label, tail in (("Low in kg?", " in kg?"), ("Low on page 4?", " on page 4?"),
+                            ("Low at column ordinal 3?", " at column ordinal 3?"),
+                            ("Low?!?", "?!?")):
+            cells["r1c2"]["text"] = "Low?!" if tail == "?!?" else "Low"
+            cells["r1c3"]["text"] = label
+            with self.subTest(label=label):
+                self.assertEqual(self.resolve(stem + tail), "ambiguous")
+                self.assertEqual(self.resolve(f"XY T8 | X Dry (kg)/{label} | Y West/Lime in kg!"), "18")
+                self.assertEqual(self.resolve(f"XY T8 | X Dry (kg)/{label} | Y West/Lime"), "20")
+        cells["r1c2"]["text"] = "Low."
+        cells["r1c3"]["text"] = "Low!"
+        self.assertEqual(self.resolve(stem + "."), "12")
+        self.assertEqual(self.resolve(stem + "!"), "18")
+        self.assertEqual(self.resolve(stem.replace("Lime in kg!", "Lime") + "!"), "20")
+        self.assertEqual(self.resolve(stem.replace("Lime in kg!", "Lime in kg") + "!"), "absent")

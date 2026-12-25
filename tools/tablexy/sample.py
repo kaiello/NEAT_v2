@@ -1,6 +1,7 @@
 """Disposable synthetic operator annotations. No application imports this module."""
 from copy import deepcopy
 from hashlib import sha256
+from typing import Literal
 
 from neat import core, handlers
 from neat.core import require
@@ -10,8 +11,11 @@ from tools.indexed.reader import Reader
 from .contract import Review, SCHEMA
 
 
+Competing = bool | Literal["punctuated"]
+
+
 def _fragment(n: int, part: dict, key: str, ref: dict, previous: str | None, *,
-              competing: bool = False) -> dict:
+              competing: Competing = False) -> dict:
     from . import fixture as f, witness
     pin = dict(document="ledger", table=key, source=ref, previous=previous, box=witness.CAPTION_BOX,
                caption=part["id"], **{k: part[k] for k in ("page", "line", "label", "occurrence")})
@@ -43,7 +47,7 @@ def _fragment(n: int, part: dict, key: str, ref: dict, previous: str | None, *,
     return dict(anchor=pin, size=f.SIZE, cells=cells, rows=rows, columns=columns, bindings=bindings)
 
 
-def originals(*, competing: bool = False) -> tuple[bytes, bytes, bytes]:
+def originals(*, competing: Competing = False) -> tuple[bytes, bytes, bytes]:
     """Only the fixed generated book and its independently checked physical locations."""
     from tools.assets8a.inventory import inventory
     from . import fixture as f, witness
@@ -82,7 +86,7 @@ def originals(*, competing: bool = False) -> tuple[bytes, bytes, bytes]:
 class Sample:
     """Mutable source and approval providers for denial tests in a disposable graph."""
 
-    def __init__(self, graph, *, competing: bool = False):
+    def __init__(self, graph, *, competing: Competing = False):
         self.pdf, raw, self.memo = originals(competing=competing)
         self.ref = core.decode(raw)["documents"]["ledger"]["source"]
         digest = sha256(raw).hexdigest()
@@ -111,5 +115,7 @@ class Sample:
         approved = "16666127d9e6acb0a8fb88c0311fcae6ba0ed7559aab2c1e8fe4c4ffecc5ed20"
         if competing:
             approved = "4947d3ec393394c2b8827d1d98e2c17ee02af05f09ff1bbffd57566099f5d4dc"
+        if competing == "punctuated":
+            approved = "caab3eb2deddff2992273e87ccccd714ca5485af096e2f96be005fa4957469a9"
         self.review = Review(approved, lambda: self.memo,
                              lambda ticket, pin: self.allowed and ticket == self.head["ticket"] and pin == approved)

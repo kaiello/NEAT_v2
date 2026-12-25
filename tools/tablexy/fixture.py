@@ -36,8 +36,6 @@ Y=(150,195,240,285,330,375,420)
 
 def truth(n, *, competing=False):
     zones,names,values=DATA[n]
-    cells=[(0,2,0,1,"Zone"),(0,2,1,2,"Tree"),(0,1,2,4,"Dry (kg)"),(0,1,4,6,"Wet (kg)"),
-           (2,4,0,1,zones[0]),(4,6,0,1,zones[1])]
     leaves = ("Low", "High", "Low", "High")
     if competing and n == 4:
         # Two distinct literal readings of "Low in kg" and sparse duplicate X axes.
@@ -46,6 +44,14 @@ def truth(n, *, competing=False):
         # The last Birch lacks a Wet/High cell. Both printed labels still compete.
         names = ("Oak", "Oak", "Birch", "Birch")
         leaves = ("L", "L in kg", "Low", "High")
+    if competing == "punctuated" and n == 4:
+        zones, names = ("Delta", "Vale"), ("Elm", "Fir", "Elm", "Ash")
+        leaves = ("Ready", "Ready?", "Hold", "Hold")
+    if competing == "punctuated" and n == 5:
+        zones, names = ("Ridge", "Glen"), ("Bramble", "Bramble", "Plum", "Plum")
+        leaves = ("Net", "Net in kg", "Low", "Hold")
+    cells=[(0,2,0,1,"Zone"),(0,2,1,2,"Tree"),(0,1,2,4,"Dry (kg)"),(0,1,4,6,"Wet (kg)"),
+           (2,4,0,1,zones[0]),(4,6,0,1,zones[1])]
     cells.extend((1,2,j,j+1,s) for j,s in enumerate(leaves,2))
     for i,row in enumerate(values,2):
         cells.append((i,i+1,1,2,names[i-2]))
