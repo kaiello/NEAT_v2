@@ -173,3 +173,27 @@ on representative shapes. The full graph comparison is deliberately
 bounded and expensive. Production throughput, deployment, actual
 content and blind language coverage remain unverified. No earlier
 failure or approval state is superseded by this synthetic result.
+
+## Coordinate resolution correction
+
+Independent review rejected the first synthetic candidate. It chose the
+only populated slot for duplicate row paths and stripped a printed
+column suffix as a unit qualifier. Both wrong supports reopened the
+original page. Correct original bytes cannot resolve an ambiguous key.
+
+Resolve the complete reviewed axes before eligibility or slot lookup.
+A missing edge, blocked binding, blank, dash, shared merged cell or
+identical value cannot disambiguate competing coordinates. Preserve even
+an axis with no bindings. Narrow by viewer page, local row ordinal and
+optional column ordinal first. A repeated header on a continuation with
+no matching row is outside the selected fragment. Use a single declared
+edge only after the exact row and column are unique. Retain original
+denials, sparse topology and independent approval. Do not add filler
+edges for testing or lookup.
+
+In English, a longer printed header may include words that also introduce
+a qualifier. Check those readings on reviewed axes, including any
+remaining qualifiers. A competing literal reading requires clarification
+or the explicit X/Y syntax. Never reinterpret a failed request as a
+different answer. The optional one-based column ordinal follows the row
+ordinal and precedes units. Use `| column 5` or `at column ordinal 5`.

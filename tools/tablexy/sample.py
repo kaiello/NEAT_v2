@@ -10,12 +10,13 @@ from tools.indexed.reader import Reader
 from .contract import Review, SCHEMA
 
 
-def _fragment(n: int, part: dict, key: str, ref: dict, previous: str | None) -> dict:
+def _fragment(n: int, part: dict, key: str, ref: dict, previous: str | None, *,
+              competing: bool = False) -> dict:
     from . import fixture as f, witness
     pin = dict(document="ledger", table=key, source=ref, previous=previous, box=witness.CAPTION_BOX,
                caption=part["id"], **{k: part[k] for k in ("page", "line", "label", "occurrence")})
     cells, addresses = {}, {}
-    for span, (literal, box) in sorted(f.truth(n).items()):
+    for span, (literal, box) in sorted(f.truth(n, competing=competing).items()):
         i, r, j, c = span
         role = ("corner" if j < 2 else "column_header") if i < 2 else ("row_header" if j < 2 else "body")
         state = {"": "blank", "-": "dash", "30-35": "range"}.get(literal, "value")
@@ -30,7 +31,7 @@ def _fragment(n: int, part: dict, key: str, ref: dict, previous: str | None) -> 
     bindings = []
     for y, row in enumerate(f.DECLARED[n], 2):
         for x, expected in enumerate(row, 2):
-            if expected is None:
+            if expected is None or competing and (n, y, x) == (4, 2, 5):
                 require((y, x) not in addresses)
                 continue
             cell = addresses[y, x]
@@ -42,12 +43,12 @@ def _fragment(n: int, part: dict, key: str, ref: dict, previous: str | None) -> 
     return dict(anchor=pin, size=f.SIZE, cells=cells, rows=rows, columns=columns, bindings=bindings)
 
 
-def originals() -> tuple[bytes, bytes, bytes]:
+def originals(*, competing: bool = False) -> tuple[bytes, bytes, bytes]:
     """Only the fixed generated book and its independently checked physical locations."""
     from tools.assets8a.inventory import inventory
     from . import fixture as f, witness
-    pdf = f.generate()
-    witness.check_original(pdf)
+    pdf = f.generate(competing=competing)
+    witness.check_original(pdf, competing=competing)
     ref = dict(key="sources/test/r1/ledger.pdf", version="v1", sha256=sha256(pdf).hexdigest())
     data = inventory(pdf, "test", "r1", "ledger", "v1", [4, 5, 6])
     assets = []
@@ -71,7 +72,7 @@ def originals() -> tuple[bytes, bytes, bytes]:
         previous = None
         for part in asset["parts"]:
             p = dict(part, occurrence=occurrences[part["id"]])
-            fragments.append(_fragment(part["page"], p, asset["key"], ref, previous))
+            fragments.append(_fragment(part["page"], p, asset["key"], ref, previous, competing=competing))
             previous = part["id"]
     memo = core.canonical(dict(schema=SCHEMA, scope="test", edition="r1",
                                build=index["build"], fragments=fragments))
@@ -81,8 +82,8 @@ def originals() -> tuple[bytes, bytes, bytes]:
 class Sample:
     """Mutable source and approval providers for denial tests in a disposable graph."""
 
-    def __init__(self, graph):
-        self.pdf, raw, self.memo = originals()
+    def __init__(self, graph, *, competing: bool = False):
+        self.pdf, raw, self.memo = originals(competing=competing)
         self.ref = core.decode(raw)["documents"]["ledger"]["source"]
         digest = sha256(raw).hexdigest()
         self.head = dict(scope="test", edition="r1", generation=1, build=core.identify("qualified/v2", digest),
@@ -108,5 +109,7 @@ class Sample:
         self.rt = handlers.Runtime(None, "test", graph, "local", "local", indexed=Reader(self.adapter))
         # Frozen after independent source and X/Y checks. Never derive approval from a proposal.
         approved = "16666127d9e6acb0a8fb88c0311fcae6ba0ed7559aab2c1e8fe4c4ffecc5ed20"
+        if competing:
+            approved = "4947d3ec393394c2b8827d1d98e2c17ee02af05f09ff1bbffd57566099f5d4dc"
         self.review = Review(approved, lambda: self.memo,
                              lambda ticket, pin: self.allowed and ticket == self.head["ticket"] and pin == approved)

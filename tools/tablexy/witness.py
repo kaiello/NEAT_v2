@@ -62,9 +62,9 @@ def _rules(im: Image.Image, cells: dict) -> None:
                     require(dark > .95 if expected else dark < .5)
 
 
-def check_original(raw: bytes) -> None:
+def check_original(raw: bytes, *, competing: bool = False) -> None:
     """Reopen only the locally reproducible original with a second renderer."""
-    require(type(raw) is bytes and raw == f.generate())
+    require(type(raw) is bytes and raw == f.generate(competing=competing))
     for n, caption in f.CAP.items():
         words = _words(raw, n) if n in (4, 5) else None
         pgm = _run(raw, "pdftoppm", "-f", str(n), "-l", str(n), "-singlefile", "-gray",
@@ -75,12 +75,14 @@ def check_original(raw: bytes) -> None:
             _read(im, words, (30, 565, 180, 600), f"Page S-{n}")
             if n not in f.DATA:
                 continue
-            cells = f.truth(n)
+            cells = f.truth(n, competing=competing)
             _rules(im, cells)
             for literal, box in cells.values():
                 _read(im, words, box, literal)
             _read(im, words, NOTE_BOX, f.NOTE if n == 4 else "")
             _read(im, words, RULE_BOX, f.SPAN_RULE if n == 4 else "")
+            if competing and n == 4:
+                _read(im, words, (f.X[-2], f.Y[2], f.X[-1], f.Y[3]), "")
             if n == 5:
                 _read(im, words, (f.X[-2], f.Y[-2], f.X[-1], f.Y[-1]), "")
             require(not words)

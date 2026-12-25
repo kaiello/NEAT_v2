@@ -34,22 +34,30 @@ DATA = {
 X=(30,120,210,285,360,435,510)
 Y=(150,195,240,285,330,375,420)
 
-def truth(n):
+def truth(n, *, competing=False):
     zones,names,values=DATA[n]
     cells=[(0,2,0,1,"Zone"),(0,2,1,2,"Tree"),(0,1,2,4,"Dry (kg)"),(0,1,4,6,"Wet (kg)"),
            (2,4,0,1,zones[0]),(4,6,0,1,zones[1])]
-    cells.extend((1,2,j,j+1,s) for j,s in enumerate(("Low","High","Low","High"),2))
+    leaves = ("Low", "High", "Low", "High")
+    if competing and n == 4:
+        # Two distinct literal readings of "Low in kg" and sparse duplicate X axes.
+        leaves = ("Low", "Low in kg", "High", "High")
+    if competing and n == 5:
+        # The last Birch lacks a Wet/High cell. Both printed labels still compete.
+        names = ("Oak", "Oak", "Birch", "Birch")
+        leaves = ("L", "L in kg", "Low", "High")
+    cells.extend((1,2,j,j+1,s) for j,s in enumerate(leaves,2))
     for i,row in enumerate(values,2):
         cells.append((i,i+1,1,2,names[i-2]))
         for j,v in enumerate(row,2):
-            if v is None:
+            if v is None or competing and (n,i,j)==(4,2,5):
                 continue
             r=i+1+int(n==4 and (i,j)==(4,5))
             c=j+1+int(n==4 and (i,j)==(4,2))
             cells.append((i,r,j,c,v))
     return {(i,r,j,c): (s,(X[j],Y[i],X[c],Y[r])) for i,r,j,c,s in cells}
 
-def draw(c,n):
+def draw(c,n,competing):
     c.setFont("Helvetica",16)
     if n==1:
         c.saveState()
@@ -76,7 +84,7 @@ def draw(c,n):
     if n in DATA:
         c.setLineWidth(1)
         c.setFont("Helvetica",14)
-        for s,(x,t,r,b) in truth(n).values():
+        for s,(x,t,r,b) in truth(n, competing=competing).values():
             c.rect(x,620-b,r-x,b-t)
             if s:
                 c.drawCentredString((x+r)/2,620-(t+b)/2-5,s)
@@ -85,16 +93,16 @@ def draw(c,n):
     c.setFont("Helvetica",14)
     c.drawString(40,35,f"Page S-{n}")
 
-def generate():
+def generate(*, competing=False):
     stream=BytesIO()
     c=Canvas(stream,pagesize=SIZE,invariant=1,pageCompression=1)
     for n in range(1,7):
         if n in (4,5):
-            draw(c,n)
+            draw(c,n,competing)
         else:
             source=BytesIO()
             a=Canvas(source,pagesize=SIZE,invariant=1)
-            draw(a,n)
+            draw(a,n,competing)
             a.showPage()
             a.save()
             with closing(pdf.PdfDocument(source.getvalue())) as d,closing(d[0]) as p,closing(p.render(scale=3,grayscale=True)) as b:
