@@ -2,6 +2,7 @@
 import argparse
 from base64 import b64decode
 from contextlib import contextmanager
+from dataclasses import replace
 from hashlib import sha256
 import logging
 from tempfile import TemporaryDirectory
@@ -58,10 +59,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--standalone", action="store_true", help="use verified local Linux archive")
     parser.add_argument("--qualified", action="store_true", help="use the synthetic normalized book")
+    parser.add_argument("--clarification-v1", action="store_true", help="ask for a precise identifier on ambiguity")
     parser.add_argument("--question", required=True, action="append", help="one English lookup, repeatable")
     parser.add_argument("--reopen", action="store_true", help="fetch cited PDFs through Source in this session")
     args = parser.parse_args(argv)
     with session(args.standalone, args.qualified) as rt:
+        if args.clarification_v1:
+            rt = replace(rt, indexed=replace(rt.indexed, clarification="v1"))
         for text in args.question:
             result = ask(rt, text)
             report = dict(result=result)
