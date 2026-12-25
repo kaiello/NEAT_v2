@@ -88,3 +88,38 @@ class Navigation(TestCase):
             a = item("T7", "table", "Table T7" + sep + "Percentage")
             a["parts"].append(dict(id="row", role="row", quote="Pins 4", page=1))
             self.assertEqual(selection.select("How many pins in table T7?", [a], ["T7"]), nlp.EMPTY)
+
+    def test_catalog_passages_have_no_reliable_heading_boundary(self):
+        for line in ("Q6 - (See P3.)", "Q6 (See P3.)", "Q6 [Ｓｅｅ P3.]"):
+            a = item("Q6", "text", line)
+            for q in ("Show Q6", "Show passage Q6"):
+                with self.subTest(line=line, q=q):
+                    self.assertEqual(policy.select(q, [a], ["Q6"]), nlp.EMPTY)
+        a = item("Q6", "text", "Q6 - (Seed packets.)")
+        self.assertTrue(policy.select("Show Q6", [a], ["Q6"])[1][0].navigation)
+
+    def test_internal_colon_is_not_a_second_caption_heading(self):
+        q = "Find both captions for the square tile figure"
+        a = item("A1", "figure", "Figure A1 - Winter: Square tile")
+        a["parts"].append(dict(id="next", role="continuation", page=2, quote="Figure A1 (continued) - Frost"))
+        for select in (selection.select, policy.select):
+            with self.subTest(module=select.__module__):
+                self.assertEqual(select(q, [a], ["A1"]), nlp.EMPTY)
+        a["parts"][0]["quote"] = "Figure A1 - Square tile"
+        self.assertEqual(policy.select(q, [a], ["A1"])[1][0].support, ("one-part", "next"))
+
+    def test_untyped_rows_never_become_caption_witnesses(self):
+        a = item("summer", "table", "Table T7 - Opening hours")
+        a["parts"].append(dict(id="row", page=1, quote="Doors 2"))
+        q = "Show table T7"
+        self.assertEqual(scope.witnesses(q, [a])[0].support, ("one-part",))
+        self.assertEqual(policy.select(q, [a], ["summer"])[1][0].support, ("one-part",))
+
+    def test_native_line_addresses_are_indivisible(self):
+        for key in ("page-3-line-6", "page-3-line-6-at-12"):
+            a = item(key, "text", "The park opens at dawn.")
+            with self.subTest(key=key):
+                _, picks = policy.select("Open " + key, [a], [key])
+                self.assertTrue(picks[0].navigation)
+                for q in (key, "Show 3-6", "Show page 3 line 6", "Open " + key + " and 6"):
+                    self.assertEqual(policy.select(q, [a], [key]), nlp.EMPTY)
