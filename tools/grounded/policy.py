@@ -341,14 +341,17 @@ def _guard_names(text: str, assets: list[dict], owners: set[str], prior: tuple) 
         if a["kind"] != "definition":
             continue
         heading = _HEADING.fullmatch(a["parts"][0]["quote"].lower())
-        if not heading or not nlp.literal(text, heading[1]):
+        if not heading or heading[1] not in text or not nlp.literal(text, heading[1]):
             continue
         if _ARTICLE.match(heading[1]) and any(
                 k != a["key"].lower() and nlp.literal(heading[1], k) for k in keys):
             return nlp.EMPTY
         groups.setdefault(heading[1], []).append(a)
     for title, group in groups.items():
-        if len(group) < 2 or not any(a["key"].lower() in keys for a in group):
+        named = {a["key"].lower() for a in group}
+        if title in keys and title not in named:
+            return nlp.EMPTY
+        if len(group) < 2 or named.isdisjoint(keys):
             continue
         # Never infer the meaning of a qualifier, compound or route.
         # Named document definitions are handled separately by _definitions.
