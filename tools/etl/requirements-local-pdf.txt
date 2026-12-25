@@ -1,2 +1,3 @@
-# Additional metadata reader for the opt-in local page proof only.
-pypdf==6.21.4
+# Optional metadata reader and supported AES provider for local page proof only.
+pypdf[crypto]==6.21.4
+cryptography==50.0.0
