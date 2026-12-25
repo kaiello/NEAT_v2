@@ -1,0 +1,141 @@
+"""R07/R08/R15/R17. Exact local lookup and authenticated streaming. No network endpoint."""
+from dataclasses import dataclass
+from typing import Callable, Iterator
+
+from neat import core, handlers
+from neat.core import require
+from . import editions, source_blocks, volumes
+from .editions import Plan, Release, Target
+
+
+@dataclass(frozen=True)
+class Reply:
+    status: int
+    headers: dict[str, str]
+    body: Iterator[bytes]
+
+
+def _select(plan: Plan, request: dict, check) -> tuple[str, list[Target]]:
+    core.shape(request, "targets follow")
+    rows, follow = request["targets"], request["follow"]
+    require(type(rows) is list and 1 <= len(rows) <= (1 if follow else 3) and type(follow) is bool)
+    picks = []
+    for row in rows:
+        if type(row) is dict and set(row) == {"key"}:
+            require(type(row["key"]) is str and 0 < len(row["key"]) <= 240)
+            for k in plan.members:  # Never pick a surviving edition by filtering out denied ones.
+                check(k)
+            matches = [t for t in plan.assets if t.key == row["key"]]
+            if len(matches) != 1:
+                return ("ambiguous" if matches else "abstained"), []
+            target, = matches
+        else:
+            target = Target.pinned(row)
+            if target not in plan.assets:
+                return "abstained", []
+        check(plan.assets[target][0])
+        picks.append(target)
+    if follow:
+        if picks[0] not in plan.links:
+            return "abstained", []
+        target = plan.links[picks[0]]
+        check(plan.assets[target][0])
+        picks.append(target)
+    return "verified", picks
+
+
+def _locator(live: Release, who: str, m: editions.Member, p: dict) -> str:
+    return p["id"] + core.identify("edition-source", live.head["ticket"], who, m.ref, p["id"], p["page"])
+
+
+@dataclass(frozen=True)
+class Reader:
+    live: Release
+    subject: Callable[[], str]  # Trusted local session. Never extracted from a lookup or locator.
+
+    def _begin(self):
+        who = self.subject()
+        require(core.matches(r"[A-Za-z0-9-]{1,96}", who))
+        live, head = self.live, self.live.head
+        allowed = [mid for mid, g in head["access"].items() if who in g["source"]]
+        require(allowed)
+
+        def check(mid):
+            require(self.subject() == who)
+            live.current(mid, who)
+
+        check(allowed[0])
+        record = editions.root(live.store, head["build"], head["seal"], live.raw)
+        plan = editions.parse(live.raw, head["build"])
+        check(allowed[0])
+        return who, check, record, plan
+
+    def _member(self, who, check, record, plan, mid):
+        """Verify this edition and all its typed graph evidence under this reader's grant."""
+        check(mid)
+        m = plan.members[mid]
+        require(volumes.check(self.live.store, mid, record["seals"][mid]) == m.raw)
+        check(mid)
+        engine = self.live.engines[mid]
+        with engine.driver.session(default_access_mode="READ") as session:
+            engine._schema(session)
+            session.execute_read(engine._eligible, who)
+        check(mid)
+        return m, record["receipts"][mid]
+
+    def search(self, request: dict) -> dict:
+        try:
+            who, check, record, plan = self._begin()
+            status, picks = _select(plan, request, check)
+            if not picks:
+                return dict(status=status)
+            evidence, seen = [], set()
+            for target in picks:
+                mid, asset = plan.assets[target]
+                m = plan.members[mid]
+                if mid not in seen:
+                    _, receipt = self._member(who, check, record, plan, mid)
+                    source_blocks.check(self.live.store, m.ref, m.size, receipt, lambda: check(mid))
+                    seen.add(mid)
+                for p in asset["parts"]:
+                    evidence.append(dict(p, key=target.key, edition=target.edition, version=target.version,
+                                         sha256=m.ref["sha256"], locator=_locator(self.live, who, m, p)))
+            for mid in seen:
+                check(mid)
+            return dict(status="verified", evidence=evidence)
+        except Exception:
+            return dict(status="withheld")
+
+    def open(self, locator: str, span: str | None = None) -> Reply:
+        """Only an authorized reader may distinguish an invalid range from a denied lookup."""
+        try:
+            require(core.matches(r"[a-f0-9]{128}", locator))
+            who, check, record, plan = self._begin()
+            (mid, part), = [(mid, p) for mid, a in plan.assets.values()
+                            for p in a["parts"] if p["id"] == locator[:64]]
+            require(locator == _locator(self.live, who, plan.members[mid], part))
+            m, receipt = self._member(who, check, record, plan, mid)
+            size = m.size
+            headers = {"Cache-Control": "private, no-store", "Accept-Ranges": "bytes"}
+            try:
+                require(span is None or type(span) is str and len(span) <= 40)
+                bounds = handlers._range({"headers": {"Range": span}}, size) if span is not None else None
+            except ValueError:
+                check(mid)
+                headers["Content-Range"] = f"bytes */{size}"
+                return Reply(416, headers, iter(()))
+            start, end = bounds or (0, size-1)
+            if bounds:
+                headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+            headers.update({"Content-Length": str(end-start+1), "Content-Type": "application/pdf"})
+            parts = source_blocks.blocks(self.live.store, m.ref, size, receipt, start, end+1, lambda: check(mid))
+            first = next(parts)  # Finish integrity preflight before reporting success.
+
+            def stream():
+                check(mid)
+                yield first
+                yield from parts  # Subsequent reads reauthorize before and after I/O.
+
+            return Reply(206 if bounds else 200, headers, stream())
+        except Exception:
+            return Reply(404, {"Cache-Control": "private, no-store"}, iter(()))
