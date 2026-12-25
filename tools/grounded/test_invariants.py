@@ -54,3 +54,14 @@ class Invariants(TestCase):
                 status, picks = policy.select(q, assets, list(ranked))
                 found = tuple(p if isinstance(p, str) else p.key for p in picks)
                 self.assertEqual((status, found), (expected, keys))
+
+    def test_document_qualified_navigation(self):
+        for q in ("Find baton in the guide", "Show baton from the guide"):
+            with self.subTest(q=q):
+                status, picks = policy.select(q, TERMS, ["baton", "folio-b"])
+                self.assertEqual((status, [p.key for p in picks]), ("sources", ["baton"]))
+
+    def test_aggregate_lookup(self):
+        for operation in ("mean", "average"):
+            with self.subTest(operation=operation):
+                self.assertFalse(policy.permitted(f"Find the {operation} of 2 and 3"))
