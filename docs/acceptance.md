@@ -1693,3 +1693,7 @@ The [navigation results](card16-grounded-collection.md#exact-navigation-results)
 record the initial misses, follow-up findings, exact runtime, synthetic
 Search and Source outcomes, targeted regression revisions and remaining
 review gates. Catalog and pinned page navigation do not certify an answer.
+
+The [typed text prefix comparison](card16-grounded-collection.md#typed-text-prefix-results)
+records seven prior misses, an alias collision, exact navigation and
+clarification parity, and the unchanged arithmetic hold.

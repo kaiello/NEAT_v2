@@ -479,3 +479,47 @@ authorized competition, ambiguity without links, exact pinning, terminal
 checks, typed navigation and original full/range readback. Keep the
 arithmetic screen unchanged, including its conservative hold on `Q35-2`.
 Exercise both Python modes and retain the prior navigation controls.
+
+## Typed text prefix results
+
+The [paired exercise](../tools/grounded/prefix_check.py) at `172bc577`
+used the unchanged `7321e8a0` runtime. Six expected navigation responses
+and one duplicate-edition clarification abstained in each mode. The
+[selector tests](../tools/grounded/test_navigation.py) also exposed a
+member-local fallback to a definition whose key included the word
+`text`. The collection had already vetoed that fallback.
+
+Runtime `1b72de197100c39d562e461e14a3f40a31c34dee`, tree
+`782671ddbb8788baf5173772f3aa08ad4dd12cf9`, resolves the complete
+typed address through the existing exact lookup and budget checks.
+It rejects colliding literals and does not retry a missing typed key
+as another request. Catalog identity, printed references, grant checks
+and authenticated Source remain separate checks. The arithmetic screen
+still withholds `Q35-2` before nomination, with or without the prefix.
+
+Each Linux mode passed 32 live requests. All eight pairs gave identical
+responses with and without the prefix. Fourteen navigation results
+reopened the exact original in full and by range. Two clarifications,
+13 abstentions and three withheld requests carried no evidence. Both
+denied opens returned no bytes. The original 31-request navigation
+exercise matched its previous output byte for byte. Each mode passed 59
+grounded, 76 indexed and 24 collection tests.
+
+Use the [pinned environment](#reproduction) with three synthetic
+originals and disposable loopback Neo4j. Run the first live command on
+`172bc577` to reproduce the seven baseline misses. Run the full sequence
+at the corrected revision.
+
+~~~sh
+for mode in -B -OB; do
+  python "$mode" -m tools.grounded.prefix_check
+  python "$mode" -m tools.grounded.navigation_check
+  python "$mode" -S -m unittest discover -s tools/grounded -t .
+  python "$mode" -S -m unittest discover -s tools/indexed -t .
+  python "$mode" -c 'from tools.etl import embeddings;embeddings.initialize();import unittest;unittest.main(module=None)' tools.etl.test_grounded_search tools.etl.test_collection_search
+  python "$mode" -S tools/engineering.py --check
+done
+~~~
+
+Independent successor review, native parity and actual-corpus acceptance
+remain separate gates. No broader interpretation or release is authorized.
