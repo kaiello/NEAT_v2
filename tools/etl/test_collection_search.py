@@ -30,8 +30,21 @@ class Collection(unittest.TestCase):
                 dict(rows=[dict(sha256=sha256(line.encode()).hexdigest(), vector=[1.] + [0.]*383) for line in lines])), \
                 patch.object(editions.native.Native, "build", autospec=True, side_effect=ready), \
                 patch.object(editions.native.Native, "verify", autospec=True, side_effect=ready):
-            cls.live = editions.activate(cls.store, MagicMock(), raw, approved, seal, grants,
+            graph = MagicMock()
+            cls.live = editions.activate(cls.store, graph, raw, approved, seal, grants,
                                          expected=0, operator="viewer")
+
+        # Supply the disposable driver's SHOW INDEXES result to the real Source check.
+        indexes = []
+        for engine in cls.live.engines.values():
+            for lane, (label, fields, dimensions) in engine.schemas.items():
+                config = ({"vector.dimensions": dimensions, "vector.similarity_function": "COSINE",
+                           "vector.quantization.enabled": False} if dimensions else {"fulltext.eventually_consistent": False})
+                indexes.append(dict(name=engine._name(lane), type=lane.upper(), entityType="NODE",
+                                    labelsOrTypes=[label], properties=fields, state="ONLINE", populationPercent=100,
+                                    options=dict(indexConfig=config)))
+        cls.session = graph.driver.session.return_value.__enter__.return_value
+        cls.session.run.return_value = indexes
 
     def setUp(self):
         self.scope, self.actor = "rig", "viewer"
@@ -71,6 +84,10 @@ class Collection(unittest.TestCase):
         self.assertEqual(self.calls, ["r1"])
         self.assertEqual(self.reader.ask("What is L1 in atlas r1 printing-2?"), dict(status="abstained"))
         self.assertEqual(self.calls, ["r1"])
+
+    def test_missing_native_index_cannot_deliver(self):
+        with patch.object(self.session, "run", return_value=[]):
+            self.assertEqual(self.reader.ask("Show G3"), dict(status="withheld"))
 
     def test_no_nomination_no_answer(self):
         self.rank.side_effect = lambda *a, **kw: []
