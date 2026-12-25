@@ -88,3 +88,20 @@ class PrintedEvidence(TestCase):
                   "Locate 48 divided by 2", "Show 39 less 8"):
             with self.subTest(q=q):
                 self.assertFalse(policy.permitted(q, inventory=nlp.Inventory(FEES)))
+
+    def test_entire_request_used_as_a_catalog_key_still_needs_the_type(self):
+        for kind, quote in (("text", "Weights by row."), ("definition", "Table T8: A nickname.")):
+            other = record("guide", "table T8", kind, quote)
+            self.check([other], "Open table T8", [("abstained", ())])
+
+    def test_proposal_must_match_the_actual_named_object(self):
+        from tools.grounded.printed import admit
+        from tools.indexed.selection import Pick
+        for item, text in ((MAPS[0], "show figure f7"), (FEES[1], "open table t9"),
+                           (TOOLS[1], "find definition needle")):
+            inv = nlp.Inventory([item])
+            pick = Pick(item["key"], (item["parts"][0]["id"],))
+            for inherited in (True, False):
+                with self.subTest(text=text, inherited=inherited):
+                    self.assertEqual(admit(text, inv, {pick.key}, ("sources", [pick]),
+                                           inherited=inherited), nlp.EMPTY)
