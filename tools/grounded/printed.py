@@ -122,17 +122,13 @@ def _caption_matches(text: str, asset: dict, label: tuple) -> bool:
     return bool(parsed and claim[2] == body_words(parsed[3].removesuffix(".")))
 
 
-def text_owners(text: str, assets: list[dict]) -> list[dict] | None:
-    """None leaves ordinary printed requests alone. An empty list vetoes a collision."""
-    key = selection.text_key(text)
-    if not key:
-        return None
-    matches = [a for a in assets if a["key"].lower() == key]
-    if not any(a["kind"] == "text" for a in matches):
-        return None
-    if (any(a["kind"] != "text" for a in matches)
-            or any(label[1] == key for a in assets if (label := identity(a)))):
-        return []
+def text_owners(text: str, assets: list[dict], *, original: str | None = None) -> list[dict] | None:
+    """A printed identity can still veto an otherwise exact catalog address."""
+    matches = selection.text_candidates(text, assets, original=original or text)
+    if matches:
+        key = matches[0]["key"].lower()
+        if any(label[1] == key for a in assets if (label := identity(a))):
+            return []
     return matches
 
 

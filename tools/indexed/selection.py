@@ -24,6 +24,33 @@ def text_key(text: str, *, typed: bool = False) -> str:
     return match[2] if match and (match[1] or not typed) and re.search("[0-9]", match[2]) else ""
 
 
+_VERB = re.compile(r"^(?:what is |show |find |open |look up )")
+
+
+def _literals(question: str) -> tuple[str, str, str, str]:
+    raw = question.lower().strip()
+    text = " ".join(raw.split()).rstrip("?.!")
+    return raw, _VERB.sub("", raw), text, _VERB.sub("", text)
+
+
+def text_candidates(text: str, assets: list[dict], *, original: str) -> list[dict] | None:
+    """All eligible owners, [] on a veto, None outside catalog navigation."""
+    key = text_key(text)
+    if not key:
+        return None
+    matches = [a for a in assets if a["key"].lower() == key]
+    if not any(a["kind"] == "text" for a in matches):
+        return [] if text_key(text, typed=True) else None
+    # Treat full commands and verb-stripped payloads as potential competing
+    # literals. Folding whitespace can veto but never establish ownership.
+    forms = set(_literals(" ".join(original.split()))) | {text, _VERB.sub("", text)}
+    forms.discard(key)
+    if (any(a["kind"] != "text" for a in matches)
+            or any(" ".join(a["key"].lower().split()) in forms for a in assets)):
+        return []
+    return matches
+
+
 # Similarity expansions such as bolted → closed have no witness authority.
 _EQUIVALENTS = {w: nlp.STATES[w] for w in ("upstream", "downstream", "shut", "lamp")}
 
@@ -281,20 +308,16 @@ def select(question: str, assets: list[dict], ranked: list[str], *,
     allowed = set(owners)
     if not owners or not allowed <= inv.by_key.keys():
         return nlp.EMPTY
-    raw = question.lower().strip()
-    command = " ".join(raw.split())
-    text = command.rstrip("?.!")
-    term = re.sub(r"^(?:what is |show |find |open |look up )", "", text)
-    payload = re.sub(r"^(?:what is |show |find |open |look up )", "", raw)
-    literal = next((inv.by_lower[v] for v in (raw, payload, text, term) if v in inv.by_lower), None)
-    if text_navigation and (address := text_key(text, typed=True)):
-        # Bind the complete address before generic number and punctuation
-        # checks. Neither a competing literal nor a missing key can fall back.
-        if literal or len(inv.by_lower) != len(assets) or command.removesuffix("?") != text:
+    forms = _literals(question)
+    raw, _, text, term = forms
+    passages = text_candidates(text, assets, original=question) if text_navigation else None
+    if passages is not None:
+        if (len(passages) != 1 or len(inv.by_lower) != len(assets)
+                or text_key(text, typed=True) and " ".join(raw.split()).removesuffix("?") != text):
             return nlp.EMPTY
-        literal = inv.by_lower.get(address)
-        if not literal or literal["kind"] != "text":
-            return nlp.EMPTY
+        literal, = passages
+    else:
+        literal = next((inv.by_lower[v] for v in forms if v in inv.by_lower), None)
     if literal:
         key = literal["key"]
         if key not in allowed or not within_budget([literal]):

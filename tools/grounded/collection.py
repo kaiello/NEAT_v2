@@ -178,7 +178,10 @@ class _Collection(edition_reader.Reader):
 
         # Rank only after the whole request and all eligible catalogs are pinned.
         owners = {a["id"]: (target, mid) for target, (mid, a) in plan.assets.items() if mid in eligible}
-        proofs = scope.witnesses(text, [a for mid, a in plan.assets.values() if mid in eligible])
+        # The request parser removes the optional question mark. Preserve it
+        # for the collision veto only, without adding source pins to the key.
+        command = text + ("?" if question.strip().endswith("?") else "")
+        proofs = scope.witnesses(command, [a for mid, a in plan.assets.values() if mid in eligible])
         if not proofs or follow and len(proofs) != 1:
             return self._reject("scope_rejected")
         targets = [owners[p.key][0] for p in proofs]
