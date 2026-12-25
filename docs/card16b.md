@@ -243,3 +243,137 @@ Record every remaining miss in normal and optimized Python.
   candidates, validated delivery and reasons for refusal separately. Do
   not record questions, identities, sources or candidate keys. Preserve
   incumbent behavior, independent truth and the collection boundary.
+
+## Corrected member guard and operator interface
+
+At `304999e` the unchanged opt-in reader on the new theatre book passed
+8/22. It issued six wrong links on cases 1, 5, 6, 9, 10 and 11. All
+eleven links reopened successfully, including the wrong ones. The eight
+technical or visual requests all reached nomination. The five initial
+regression failures and absent counter API at `c5f2026` were followed
+by two further failed controls for inherited article and preflight handling.
+The first repair at `93547e9` passed all 22 but four fresh controls at
+`adbfcc9` still failed on navigation, reordered competition and preflight.
+These are public development observations. Preserve the rejection of
+`45beedb` and require a new independent review.
+
+* Before discovery, [permitted](../tools/grounded/policy.py) accepts
+  bounded lookup and evidence request forms. Unknown commands, explicit
+  row or cell requests, references used as relation objects and recognized
+  interpretation or technical work decline. A listed count needs a known
+  table and still requires the existing reviewed cell proof. The grammar
+  can overblock names and miss novel wording. It is not authorization.
+* Explicit document names in definition requests must resolve to the
+  source document. A complete printed heading wins before any indefinite
+  article is removed. Shorter inherited navigation cannot override a
+  printed name. When an event has conflicting witnesses, even reordered
+  text or a value unknown to the positive parser can veto selection.
+  Evidence still needs ordered matching and a recognized time, or a
+  direction with a known place noun. This conservative veto can suppress
+  distinct schedules of the same event.
+* Use `enable(rt, counts=Counter())` with a separate trusted counter for
+  each local run. No request switch, response metadata, payload logging
+  or change to Source. Count successful authorized lookups only. A screen
+  refusal increments `screened`. Otherwise `nominations` counts calls,
+  `nominees` counts all returned owner keys before shortlist truncation,
+  and `selected` counts proposed picks or choices before path checks.
+  Each such request ends as `no_nominees`, `no_witness` (including
+  competition veto), `route_rejected`, `clarified` or `delivered`.
+  A selected redirect can deliver more than one source. Denials and
+  exceptions are outside these counts. No question, key or identity is
+  captured. A counter is for one local operator, not shared telemetry.
+* For future collection use, authorize and pin first, then call
+  `permitted(question, inventory=authorized_catalog)` before any index
+  fanout. Use only an already authorized in-memory inventory. Without
+  it, bare names, family lookups and listed counts can be refused.
+  Keep the same check per eligible member. An absent nomination,
+  screened member or local abstention cannot prove global uniqueness.
+  Collection-wide competition, cross-member routes and activation remain
+  separate work. No collection branch was edited.
+
+### Corrective replay
+
+Use the Linux dependencies and CLI above. The new check also uses
+two disposable printed originals and the same pinned synthetic rendition.
+Run both checks in normal and optimized mode. The frozen development
+scorer, original cases and reader are unchanged.
+
+~~~sh
+python -B -m tools.grounded.check --standalone
+python -B -m tools.grounded.theatre_check --standalone
+~~~
+
+To include internal stage counts, use a temporary script like the one
+below with `PYTHONPATH=. python -B "$SCRIPT"`, then add `-O` after `-B`.
+Both graphs must be fresh. Do not share this fixture or its bindings with
+another corpus.
+
+~~~python
+from collections import Counter
+from tools.grounded import check, reader, sample, theatre_check
+from tools.indexed.__main__ import launcher
+
+if __name__ == "__main__":
+    for book, audit in ((sample, check), (theatre_check, theatre_check)):
+        with launcher(True) as graph:
+            rt, raw = book.build(graph)
+            if book is sample:
+                print(audit.measure(rt, raw))
+            counts = Counter()
+            print(audit.measure(reader.enable(rt, counts=counts), raw), counts)
+~~~
+
+### Corrected public measurements
+
+Linux at `6ac8ae98c004148eac45364ee65423a9b7abdb79`, tree
+`b1864ff5a96be60587be26792f3ae39b8bb70016`, using the same dependency
+pins as the first experiment. Counts matched across normal and optimized
+runs of the paired development and theatre scripts.
+
+| Games book | PR15 indexed | First opt-in | Corrected opt-in |
+| --- | ---: | ---: | ---: |
+| All required seeds in actual top five | 29/29 | 29/29 | 24/29 |
+| Complete supported delivery | 10/29 | 21/29 | 20/29 |
+| Clarification | 2/4 | 4/4 | 4/4 |
+| Ordinary abstention | 8/8 | 8/8 | 8/8 |
+| Technical refusal before nomination | 0/4 | 4/4 | 4/4 |
+| Exact including preflight | 20/45 | 37/45 | 36/45 |
+| Full and range pairs | 13/13 | 25/25 | 24/24 |
+| Missing citations | 20 | 8 | 9 |
+| Wrong deliveries or extra links | 0 | 0 | 0 |
+
+Public case 4 now abstains. Its named handbook is absent from the
+approved document map. The other misses remain 10, 11, 13 and 18–22.
+Five positives were screened, so only 24/29 have measured nominations.
+The other four positive misses lacked a witness after discovery. No
+PR15 success regressed. The exploratory park smoke now matches 19/20
+in both modes. The request for advice about bicycle parking stops
+before search. The navigation CLI matched nine expected results with
+eight exact PDF reopens. Games median Search times in ms were 240.52
+and 118.04 normally, 193.85 and 105.76 optimized, baseline first.
+Runs overlapped, and the bindings screened different numbers of requests.
+Do not interpret these timings as throughput gains.
+
+The theatre pack matched 22/22, including 6/6 supported results, one
+complete clarification, 7/7 ordinary abstentions and 8/8 preflight
+refusals. All six links matched exact evidence and reopened in full
+and by range. Neither corrected pack had a wrong delivery or an extra
+link. Both packs passed their pinned Search and Source denial checks.
+
+| Corrected stage totals per mode | Games | Theatre |
+| --- | ---: | ---: |
+| Screened | 13 | 10 |
+| Nominations / owner keys returned | 32 / 214 | 12 / 89 |
+| Picks and proposed choices | 28 | 8 |
+| No nominees / no witness / rejected route | 0 / 8 / 0 | 0 / 5 / 0 |
+| Delivered / clarified | 20 / 4 | 6 / 1 |
+
+The forced path-rejection control checks the separate rejection counter.
+Both modes passed 19 focused and 76 indexed offline tests. The offline
+verifier passed 54 controls per mode and 22 reader checks.
+The earlier public regression above passed 82/82 ordinary and 17/17
+qualified cases with 90 pairs and the expected denials in normal mode.
+These results are local author checks. No native Windows replay, hosted
+CI, collection integration, held evaluation, private release, AWS work or
+publication was attempted. Keep the prior failure visible and wait for
+independent review before integration.
