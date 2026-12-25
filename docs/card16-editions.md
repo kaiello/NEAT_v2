@@ -6,7 +6,7 @@ path. Preserve all existing profiles, API limits, portable artifacts and
 reader defaults. Actual migration still follows the independent Card 15
 baseline and [owner approval](build-plan.md#card-16a--legacy-pilot-and-staged-integration).
 
-## Contract before implementation
+## Contract
 
 1. Freeze an exact immutable original in at most 256 binary blocks of
    256 KiB each. Check the observed version, source key, length and
@@ -45,3 +45,14 @@ baseline and [owner approval](build-plan.md#card-16a--legacy-pilot-and-staged-in
    real local graph membership, at least one synthetic PDF above 16 MiB,
    exact full and range comparisons, and bounded delivery allocation.
    Record constraints and observed failures. Keep adoption gates open.
+
+### Review controls
+
+Use a trusted local source provider that reports the observed key,
+version and digest alongside the bounded stream. Identical bytes cannot
+establish version identity. Match the full observed reference before
+writes. Authorize a pinned revision before checking whether it contains
+a key. Match each attached engine to the exact expected member ticket,
+including the member build, edition, seal and collection. Enforce the
+existing 96-passage evidence window budget **across** all requested
+versions, including repeated identifiers. Abstain on overflow.

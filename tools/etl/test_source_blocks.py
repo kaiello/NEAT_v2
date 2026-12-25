@@ -19,7 +19,8 @@ class SourceBlocks(unittest.TestCase):
         self.ref = dict(key="sources/rig/r1/notes.pdf", version="rev-3", sha256=sha256(self.data).hexdigest())
 
     def freeze(self, ref=None):
-        return source.freeze(self.store, ref or self.ref, self.size, BytesIO(self.data))
+        expected = ref or self.ref
+        return source.freeze(self.store, expected, self.size, (dict(expected), BytesIO(self.data)))
 
     def read(self, receipt, start=0, stop=1, guard=lambda: None):
         return source.blocks(self.store, self.ref, self.size, receipt, start, stop, guard)
@@ -33,7 +34,7 @@ class SourceBlocks(unittest.TestCase):
                     raise AssertionError("unbounded read")
                 return super().read(min(size, 3103))
 
-        receipt = source.freeze(self.store, self.ref, self.size, Partial(self.data))
+        receipt = source.freeze(self.store, self.ref, self.size, (dict(self.ref), Partial(self.data)))
         self.assertEqual(source.load(self.store, self.ref, self.size, receipt), (self.ref, self.data))
         for start, stop in ((0, self.size), (262143, 262147), (262144, 524288), (524288, self.size)):
             chunks = list(self.read(receipt, start, stop))
@@ -46,14 +47,14 @@ class SourceBlocks(unittest.TestCase):
     def test_length_version_digest_and_siblings(self):
         for size in (0, True, -1, 67108865):
             with self.assertRaises(ValueError):
-                source.freeze(self.store, self.ref, size, BytesIO(self.data))
+                source.freeze(self.store, self.ref, size, (dict(self.ref), BytesIO(self.data)))
         for ref in (dict(self.ref, version="latest"), dict(self.ref, version="null"),
                     dict(self.ref, key="../notes.pdf"), dict(self.ref, sha256="0"*64)):
             with self.assertRaises(ValueError):
                 self.freeze(ref)
         for actual in (self.data[:-1], self.data+b"x", b"x"+self.data[1:]):
             with self.assertRaises(ValueError):
-                source.freeze(self.store, self.ref, self.size, BytesIO(actual))
+                source.freeze(self.store, self.ref, self.size, (dict(self.ref), BytesIO(actual)))
         receipt = self.freeze()
         for sibling in (dict(self.ref, version="rev-4"), dict(self.ref, key="sources/rig/r1/other.pdf")):
             other = self.freeze(sibling)
@@ -62,6 +63,23 @@ class SourceBlocks(unittest.TestCase):
                 next(self.read(other))
         with self.assertRaises(ValueError):
             source.load(self.store, self.ref, self.size-1, receipt)
+
+    def test_observed_identity_before_writes_even_on_retry(self):
+        for retry in (False, True):
+            if retry:
+                self.freeze()
+            with (patch.object(self.store, "put", side_effect=AssertionError("unexpected write")) as put,
+                  patch.object(self.store, "checkpoint", side_effect=AssertionError("unexpected marker")) as checkpoint):
+                for observed in (dict(self.ref, version="rev-4"), dict(self.ref, key="sources/rig/r1/other.pdf")):
+                    with self.subTest(retry=retry, observed=observed):
+                        stream = BytesIO(self.data)
+                        with self.assertRaises(ValueError):
+                            source.freeze(self.store, self.ref, self.size, (observed, stream))
+                        self.assertEqual(stream.tell(), 0)
+                with self.assertRaises(ValueError):
+                    source.freeze(self.store, self.ref, self.size, BytesIO(self.data))
+                put.assert_not_called()
+                checkpoint.assert_not_called()
 
     def test_retry_and_lost_unrequested_tail(self):
         with patch.object(self.store, "checkpoint", side_effect=InterruptedError), self.assertRaises(InterruptedError):

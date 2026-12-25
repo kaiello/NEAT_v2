@@ -24,6 +24,18 @@ def query(*targets, follow=False):
 
 
 class Contract(unittest.TestCase):
+    def test_combined_evidence_budget_counts_same_key_twice(self):
+        raw, _ = edition_fixture.fixture()
+        doc = core.decode(raw)
+        for member in doc["members"][:2]:
+            asset, = member["documents"]["atlas"]["assets"]
+            asset["parts"] = [dict(asset["parts"][0], line=n) for n in range(2, 51)]
+        raw = core.canonical(doc)
+        plan = editions.parse(raw, digest(raw))
+        self.assertEqual(edition_reader._select(plan, query(FIRST), lambda mid: None)[0], "verified")
+        result = edition_reader._select(plan, query(FIRST, SECOND), lambda mid: None)
+        self.assertEqual(result, ("abstained", []))
+
     def test_pins_and_aggregate_limits(self):
         raw, _ = edition_fixture.fixture()
         with self.assertRaises(ValueError):
@@ -145,8 +157,16 @@ class Delivery(unittest.TestCase):
             self.assertEqual(client.search(query(FIRST, SECOND)), dict(status="withheld"))
             self.assertEqual(client.search(query(dict(key="L1"))), dict(status="withheld"))
         self.assertEqual(new.search(query(FIRST))["status"], "verified")
+        self.assertEqual(new.search(query(dict(SECOND, key="absent"))), dict(status="withheld"))
         self.actor = "limited"
         self.assertEqual(new.search(query(FIRST)), dict(status="withheld"))
+
+    def test_wrong_engine_with_same_grants(self):
+        token = self.reader.search(query(FIRST))["evidence"][0]["locator"]
+        first, second, _ = self.pins
+        with patch.dict(self.live.engines, {first: self.live.engines[second]}):
+            self.assertEqual(self.reader.search(query(FIRST)), dict(status="withheld"))
+            self.assertEqual(self.reader.open(token).status, 404)
 
     def test_replay_integrity_and_failed_rotation(self):
         old = self.store.read("EDITIONS#rig")
