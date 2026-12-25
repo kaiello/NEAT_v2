@@ -29,6 +29,7 @@ R69 = {goal="Stewardship", path="docs/cloud.md#r69-contract"}
 R70 = {goal="Stewardship", path="docs/build-plan.md#r70-ingest-roadmap"}
 
 [card]
+MatrixXY = {title="Reviewed table intersections on synthetic originals", requirements=["R01-R12","R42-R45","R71"], status="experimental", path="docs/table-xy.md", needs=["C14"], gates=[]}
 Search16 = {title="Card 16A - Authorized local collection search", requirements=["R01-R12","R13-R16","R17-R20","R70","R71"], status="experimental", path="docs/card16-search.md", needs=["Editions16"], gates=["SyntheticEditions16"]}
 # Synthetic integration is separate from PR13 adoption, private originals and unseen questions.
 C14A = {title="Indexed Search and Source", requirements=["R71"], status="experimental", path="docs/card14a.md", needs=["PR13Lab"], gates=["IntegrationReview"]}
@@ -72,9 +73,10 @@ LegacyParity = {title="Card 16B - Source-validated known legacy NLQ parity", req
 C16B = {title="Card 16B - Fresh independent cross-document NLQ acceptance", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration"], gates=[]}
 Review16 = {title="Card 16B - Independent review of full corpus and both NLQ results", requirements=["R17-R20","R70","R71"], status="deferred", path="docs/build-plan.md#card-16b--cross-document-evaluation-and-measured-improvements", needs=["LegacyMigration","LegacyParity","C16B"], gates=[]}
 C9 = {title="Owner and cloud approval for Lambda implementation", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["C8A","NLQ","C16","Review16"], gates=[]}
-C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=[]}
+C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=["MatrixSynthetic","MatrixAcceptance"]}
 
 [component]
+TablePort = {card="MatrixXY", path="tools/tablexy/reader.py"}
 CollectionSearch = {card="Search16", path="tools/etl/collection_search.py"}
 EditionTickets = {card="Editions16", path="tools/etl/editions.py"}
 EditionReader = {card="Editions16", path="tools/etl/edition_reader.py"}
@@ -112,6 +114,8 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+AxisChecks = {component="TablePort", path="tools/tablexy/competition.py"}
+MatrixChecks = {component="TablePort", path="tools/tablexy/check.py"}
 CollectionChecks = {component="CollectionSearch", path="tools/etl/test_collection_search.py"}
 CollectionSmoke = {component="CollectionSearch", path="tools/etl/collection_smoke.py"}
 LifecycleChecks = {component="EditionTickets", path="tools/etl/test_edition_lifecycle.py"}
@@ -158,6 +162,10 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+MatrixLocal = {test="MatrixChecks", release="MatrixSynthetic", status="pass", commit="738291c5d39af335008cbc0af548eceab0c1355a", path="docs/table-xy.md#synthetic-results"}
+AxisFirst = {test="AxisChecks", release="AxisBaseline", status="missed", commit="f3e2f5e1a51027988dff2a1637204ff1fb0eef2e", path="docs/table-xy.md#reproduced-selection-failures"}
+AxisCorrection = {test="AxisChecks", release="MatrixSynthetic", status="pass", commit="851bd87afd26ca100dc81f92c2138253f39c9f46", path="docs/table-xy.md#corrected-selection-evidence"}
+MatrixIndependent = {test="MatrixChecks", release="MatrixAcceptance", status="pending", path="docs/table-xy.md#acceptance-still-pending"}
 CollectionMiss = {test="CollectionChecks", release="InitialSearch16", status="missed", commit="89a5fd2e1604d4ffa2cdf19df733c6146c805209", path="docs/card16-search.md#earlier-failures"}
 CollectionControls = {test="CollectionChecks", release="SyntheticSearch16", status="pass", commit="ef3e75eb1cae48b011e13fcc67d6142a80d0dd95", path="docs/card16-search.md#synthetic-linux-results"}
 LifecycleControls = {test="LifecycleChecks", release="SyntheticSearch16", status="pass", commit="ef3e75eb1cae48b011e13fcc67d6142a80d0dd95", path="docs/card16-search.md#synthetic-linux-results"}
@@ -236,6 +244,9 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+AxisBaseline = {status="blocked", path="docs/table-xy.md#reproduced-selection-failures"}
+MatrixSynthetic = {status="checked", path="docs/table-xy.md#synthetic-results"}
+MatrixAcceptance = {status="pending", path="docs/table-xy.md#acceptance-still-pending"}
 InitialSearch16 = {status="blocked", path="docs/card16-search.md#earlier-failures"}
 SyntheticSearch16 = {status="checked", path="docs/card16-search.md#synthetic-linux-results"}
 InitialEditions16 = {status="blocked", path="docs/card16-editions.md#earlier-results"}

@@ -229,6 +229,9 @@ review pass. **C9** requires C8A, NLQ, C16 and Review16 plus explicit
 owner and cloud approval for that exact revision. The board checks
 dependencies and recorded evidence. It grants no permission.
 
+[Reviewed matrix lookup](table-xy.md) also needs synthetic checks and
+independent collection acceptance before packaging.
+
 Only then build and test Ingest, Index, Search and Source Lambda packages
 locally. Verify digests, size limits, permissions, rollback and revocation.
 Stop at the
