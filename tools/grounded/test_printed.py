@@ -105,3 +105,26 @@ class PrintedEvidence(TestCase):
                 with self.subTest(text=text, inherited=inherited):
                     self.assertEqual(admit(text, inv, {pick.key}, ("sources", [pick]),
                                            inherited=inherited), nlp.EMPTY)
+
+    def test_typed_word_is_not_descriptive_and_untyped_code_needs_unique_kind(self):
+        other = record("manual", "sheet", "figure", "Figure Oak: Pin rack.")
+        red = record("guide", "F6", "figure", "Figure F6: Oak.")
+        table = record("manual", "fees", "table", "Table F6: Costs.")
+        for ranked in (["F6"], ["F6", "sheet"]):
+            self.check([red, other], "Show figure Oak", [("abstained", ())], ranked)
+        self.check([red, table], "Open F6", [("abstained", ())])
+        self.check([red, table], "Show figure F6", [("sources", ("F6",))])
+        self.check([red, table], "Open table F6", [("sources", ("fees",))])
+
+    def test_arithmetic_inflection_independent_of_digit_notation(self):
+        for q in ("Find thirty less fifteen", "Find the differences between eleven and fifteen",
+                  "Find the result of adding fifty to one"):
+            with self.subTest(q=q):
+                self.assertFalse(policy.permitted(q, inventory=nlp.Inventory(FEES)))
+
+    def test_printed_title_is_checked_before_admission(self):
+        from tools.grounded.printed import admit
+        from tools.indexed.selection import Pick
+        pick = Pick("T8", ("guide-T8",))
+        self.assertEqual(admit("where is the table of binding fees", nlp.Inventory(FEES),
+                               {"T8", "paper"}, ("sources", [pick]), inherited=False), nlp.EMPTY)
