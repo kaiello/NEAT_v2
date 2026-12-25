@@ -16,7 +16,7 @@ def enable(client: edition_reader.Reader, *, counts: Counter | None = None) -> e
     return _Collection(client.live, client.session, counts)
 
 
-def _parse(question: str):
+def _parse(question: str) -> tuple[str, tuple | None, bool] | None:
     if type(question) is not str or not question.isprintable() or not 0 < len(question) <= 240:
         return None
     text = question.strip().removesuffix("?")
@@ -84,7 +84,19 @@ def _destination(plan, check, origin):
     return None
 
 
-def _deliver(client, who, origin, proofs):
+def _standalone(plan: editions.Plan, check, targets: list[editions.Target]) -> bool:
+    # A printed pointer is not a self-contained answer. Never reveal
+    # its destination as a side effect of a direct lookup.
+    for t in targets:
+        if t in plan.links:
+            check(plan.assets[plan.links[t]][0])
+            return False
+        if any(re.match(r"^[^:]+: see ", p["quote"], re.I) for p in plan.assets[t][1]["parts"]):
+            return False
+    return True
+
+
+def _deliver(client, who: str, origin: editions.Target, proofs: list[Pick]) -> dict:
     # Structured Search opens a fresh session. Keep it bound to the same
     # principal whose eligible catalogs determined this answer.
     def pinned():
@@ -119,15 +131,17 @@ class _Collection(edition_reader.Reader):
         if not request:
             return dict(base._EMPTY)
         text, pin, follow = request
-        eligible, hidden = _eligible(self.live, session, text, pin)
         # This exact collection shorthand is solely a definition request.
         # Resolve the untyped ID globally first and reject every other kind.
         shorthand = re.fullmatch(r"what is ([a-z]+[0-9]+[a-z]?)", text, re.I)
         lookup = "Show definition " + shorthand[1] if shorthand else text
+        if not policy.permitted(lookup):
+            return dict(base._EMPTY)
+        eligible, hidden = _eligible(self.live, session, text, pin)
         if not eligible or not all(policy.permitted(lookup, inventory=inv) for inv in eligible.values()):
             return dict(base._EMPTY)
 
-        # No fanout until the whole request and all eligible catalogs are pinned.
+        # Rank only after the whole request and all eligible catalogs are pinned.
         owners = {a["id"]: (target, mid) for target, (mid, a) in plan.assets.items() if mid in eligible}
         proofs = scope.witnesses(text, [a for mid, a in plan.assets.values() if mid in eligible])
         if not proofs or follow and len(proofs) != 1:
@@ -137,21 +151,16 @@ class _Collection(edition_reader.Reader):
             return dict(base._EMPTY)
         require(not any(t.document in hidden for t in targets))
         origin = targets[0]
-        if not follow:
-            # A printed pointer is not a self-contained answer. Never reveal
-            # its destination as a side effect of a direct lookup.
-            for t in targets:
-                if t in plan.links:
-                    check(plan.assets[plan.links[t]][0])
-                    return dict(base._EMPTY)
-                if any(re.match(r"^[^:]+: see ", p["quote"], re.I) for p in plan.assets[t][1]["parts"]):
-                    return dict(base._EMPTY)
-        else:
+        deliver = proofs
+        if follow:
             if origin.key.lower() != text.lower():
                 return dict(base._EMPTY)
             destination = _destination(plan, check, origin)
             if not destination:
                 return dict(base._EMPTY)
+            deliver = [*proofs, destination]
+        elif not _standalone(plan, check, targets):
+            return dict(base._EMPTY)
 
         for mid in eligible:
             api = base._bind(self.live, who, check, record, plan, mid)
@@ -165,7 +174,7 @@ class _Collection(edition_reader.Reader):
                           prompt="Please specify the document, edition, version and key.",
                           options=[asdict(t) for t in targets])
         else:
-            result = _deliver(self, who, origin, [*proofs, destination] if follow else proofs)
+            result = _deliver(self, who, origin, deliver)
         for mid in eligible:
             check(mid)
         if follow:
