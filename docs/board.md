@@ -63,6 +63,7 @@ No Lambda candidate or release designated.
 | experimental | [C8 · Reviewed aliases](../docs/card8.md) | [R58-R60](../docs/card8.md) | C7B | [Ablation (pass)](../docs/card8-acceptance.md#native-windows-completion) |
 | experimental | [C8A · Original pixels and registry](../docs/card8a.md) | [R61-R66](../docs/card8a.md), [R67](../docs/card8a-portable.md#r67--registry-checks) | C8 | [AssetChecks (pass)](../docs/card8a-paper.md#linux-replay), [LinuxDiscovery (error)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [NativeChecks (pass)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay), [RegistryChecks (pass)](../docs/card8a-paper.md#linux-replay) |
 | experimental | [Capacity16 · Card 16A - Bounded synthetic capacity](../docs/card16-capacity.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | C14, Synthetic14 | [VolumeLinux (pass)](../docs/card16-capacity.md#synthetic-evidence-log), [VolumeMiss (missed)](../docs/card16-capacity.md#prior-gaps-retained) |
+| experimental | [Editions16 · Card 16A - Local edition access and binary delivery](../docs/card16-editions.md) | [R01-R12](../docs/spec.md), [R17-R20](../docs/spec.md#second-corpus), [R70](../docs/build-plan.md#r70-ingest-roadmap), [R71](../docs/card14.md) | Capacity16, SyntheticVolume16 | [EditionControls (pass)](../docs/card16-editions.md#synthetic-linux-results), [EditionLinux (pass)](../docs/card16-editions.md#synthetic-linux-results), [EditionMiss (missed)](../docs/card16-editions.md#earlier-results), [StreamLinux (pass)](../docs/card16-editions.md#synthetic-linux-results) |
 | experimental | [PR13Lab · Synthetic parallel ingest and native retrieval](../docs/pr13.md) | [R70](../docs/build-plan.md#r70-ingest-roadmap) | C8A, CorrectedCloud | [CorrectedCLI (pass)](../docs/pr13.md#candidate-review), [EditionSwitch (pass)](../docs/pr13.md#integration-checks), [FusionChecks (pass)](../docs/pr13.md#integration-checks), [InitialWindows (error)](../docs/pr13.md#r70-native-compatibility-correction), [NormalizedLoad (pass)](../docs/pr13.md#integration-checks), [OperatorChecks (pass)](../docs/pr13.md#integration-checks), [Order13 (pass)](../docs/pr13.md#transition-replay), [PageControls (pass)](../docs/pr13.md#integration-checks), [Review13 (pass)](../docs/pr13.md#candidate-review), [SkillChecks (pass)](../docs/pr13.md#integration-checks), [WindowControls (pass)](../docs/pr13.md#integration-checks) |
 
 ## Release gates
@@ -74,6 +75,7 @@ No Lambda candidate or release designated.
 - [Handoff](../docs/research-index.md#independent-retrieval) · **blocked** · Blind6C, Blind6D
 - [IndexChecks](../docs/pr13.md#integration-checks) · **checked** · EditionSwitch, FusionChecks, NormalizedLoad
 - [IngestChecks](../docs/pr13.md#integration-checks) · **checked** · OperatorChecks, PageControls, SkillChecks, WindowControls
+- [InitialEditions16](../docs/card16-editions.md#earlier-results) · **blocked** · EditionMiss
 - [InitialNative](../docs/pr13.md#r70-native-compatibility-correction) · **blocked** · InitialWindows
 - [InitialReader14](../docs/card14a.md#r71-independent-review-correction) · **blocked** · InitialReview14A, Public14A
 - [InitialVolume16](../docs/card16-capacity.md#prior-gaps-retained) · **blocked** · VolumeMiss
@@ -89,6 +91,7 @@ No Lambda candidate or release designated.
 - [RegistryReview14](../docs/card14.md#independent-review-boundaries) · **checked** · RegistryIndependent14
 - [Review14](../docs/card14.md#combined-linux-review) · **checked** · Independent14, LinuxFocus14
 - [Synthetic14](../docs/card14.md) · **checked** · JoinedRendition14, JoinedReplay14
+- [SyntheticEditions16](../docs/card16-editions.md#synthetic-linux-results) · **checked** · EditionControls, EditionLinux, StreamLinux
 - [SyntheticVolume16](../docs/card16-capacity.md#synthetic-evidence-log) · **checked** · VolumeLinux
 - [Unadapted14](../docs/card14.md#initial-joined-result) · **blocked** · InitialMerge14
 - [V7](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) · **checked** · AssetChecks, NativeChecks, RegistryChecks
@@ -100,6 +103,7 @@ No Lambda candidate or release designated.
 | [AliasReview](../docs/card8.md) | experimental | [Aliases](../neat/semantic.py) | [Pottery](../tools/evaluate8.py) | [Ablation (95b3d2c)](../docs/card8-acceptance.md#native-windows-completion) |
 | [BoundedVolume](../docs/card16-capacity.md) | experimental | [VolumeStage](../tools/etl/volumes.py) | [VolumeSmoke](../tools/etl/volume_smoke.py) | [VolumeLinux (1dd2c27)](../docs/card16-capacity.md#synthetic-evidence-log) |
 | [IndexedDelivery](../docs/card14.md) | experimental | [IndexedIntegration](../tools/indexed/integration.py) | [JoinedChecks14](../tools/indexed/test_integration.py) | [JoinedReplay14 (71e6b56)](../docs/card14.md) |
+| [LocalEditionAccess](../docs/card16-editions.md) | experimental | [EditionReader](../tools/etl/edition_reader.py) | [EditionSmoke](../tools/etl/edition_smoke.py) | [EditionLinux (8405cae)](../docs/card16-editions.md#synthetic-linux-results) |
 | [PageWorkers](../tools/etl/README.md) | experimental | [PageIngest](../tools/etl/pipeline.py) | [Shards](../tools/etl/test_pipeline.py) | [PageControls (c24c69a)](../docs/pr13.md#integration-checks) |
 | [PixelReview](../docs/card8a.md) | experimental | [Regions](../tools/assets8a/preview.py) | [Paper](../tests/card8a_paper.py) | [NativeChecks (df796f4)](../docs/card8a-paper.md#independent-engineering-review-and-final-native-replay) |
 | [PrintedRoutes](../docs/card7a.md) | experimental | [Expansion](../tools/select7a.py) | [Greenhouse](../tools/evaluate7a.py) | [RouteRecall (62505dd)](../docs/card7a-acceptance.md) |

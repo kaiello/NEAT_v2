@@ -1628,3 +1628,7 @@ source gate, earlier receipts and release status are unchanged.
 See the [bounded experiment and synthetic evidence log](card16-capacity.md#synthetic-evidence-log).
 The [migration and evaluation prerequisites](build-plan.md#card-16a--legacy-pilot-and-staged-integration)
 remain open.
+
+The [local edition and original delivery results](card16-editions.md#synthetic-linux-results)
+cover synthetic versions, grants, authenticated streaming and prior
+failure controls. [Adoption](card16-editions.md#remaining-gates) stays open.

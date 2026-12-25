@@ -58,6 +58,7 @@ PR13 = {title="Owner decision on PR13 adoption", requirements=["R70"], status="p
 Corpus = {title="Card 15 - Validate one original and edition", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["PR13","Adopt14"], gates=[]}
 NLQ = {title="Card 15 - Frozen independent blind baseline", requirements=["R70","R71"], status="deferred", path="docs/build-plan.md#card-15--corpus-and-independent-evaluation", needs=["Corpus"], gates=[]}
 
+Editions16 = {title="Card 16A - Local edition access and binary delivery", requirements=["R01-R12","R17-R20","R70","R71"], status="experimental", path="docs/card16-editions.md", needs=["Capacity16"], gates=["SyntheticVolume16"]}
 Capacity16 = {title="Card 16A - Bounded synthetic capacity", requirements=["R70","R71"], status="experimental", path="docs/card16-capacity.md", needs=["C14"], gates=["Synthetic14"]}
 
 # LegacyMap holds acceptance only. Private read-only schema mapping is active.
@@ -73,6 +74,9 @@ C9 = {title="Owner and cloud approval for Lambda implementation", requirements=[
 C17 = {title="Card 17 - Lambda implementation and console review", requirements=["R01-R12","R70","R71"], status="deferred", path="docs/build-plan.md#card-17--lambda-packages-and-console-review", needs=["LegacyMigration","LegacyParity","C16B","Review16","C9"], gates=[]}
 
 [component]
+EditionTickets = {card="Editions16", path="tools/etl/editions.py"}
+EditionReader = {card="Editions16", path="tools/etl/edition_reader.py"}
+OriginalBlocks = {card="Editions16", path="tools/etl/source_blocks.py"}
 VolumeStage = {card="Capacity16", path="tools/etl/volumes.py"}
 IndexedReader = {card="C14A", path="tools/indexed/reader.py"}
 RegistryRelease = {card="C14B", path="tools/etl/release.py"}
@@ -106,6 +110,9 @@ Profile = {card="PR12", path="tools/cloud_benchmark.py"}
 Originals = {card="PR12", path="neat/fixtures.py"}
 
 [test]
+EditionChecks = {component="EditionTickets", path="tools/etl/test_editions.py"}
+StreamChecks = {component="OriginalBlocks", path="tools/etl/test_source_blocks.py"}
+EditionSmoke = {component="EditionReader", path="tools/etl/edition_smoke.py"}
 VolumeChecks = {component="VolumeStage", path="tools/etl/test_volumes.py"}
 VolumeSmoke = {component="VolumeStage", path="tools/etl/volume_smoke.py"}
 HandlerChecks14 = {component="IndexedReader", path="tools/indexed/check.py"}
@@ -146,6 +153,10 @@ Digests = {component="Originals", path="tests/pdf_checks.py"}
 
 # The commit pins the observed code. The linked report may be a later document.
 [result]
+EditionMiss = {test="EditionChecks", release="InitialEditions16", status="missed", commit="992b57c100a24ffa37f1acdfb2934a72d6495ff6", path="docs/card16-editions.md#earlier-results"}
+EditionLinux = {test="EditionSmoke", release="SyntheticEditions16", status="pass", commit="8405caecfafe053591cffc8d68567259f15f0734", path="docs/card16-editions.md#synthetic-linux-results"}
+StreamLinux = {test="StreamChecks", release="SyntheticEditions16", status="pass", commit="8405caecfafe053591cffc8d68567259f15f0734", path="docs/card16-editions.md#synthetic-linux-results"}
+EditionControls = {test="EditionChecks", release="SyntheticEditions16", status="pass", commit="cbadf374f466fd8b6e7fec13a676096e3d536e86", path="docs/card16-editions.md#synthetic-linux-results"}
 VolumeMiss = {test="VolumeChecks", release="InitialVolume16", status="missed", commit="7d229e669764370b2d75a70b33e90cabe10861e3", path="docs/card16-capacity.md#prior-gaps-retained"}
 VolumeLinux = {test="VolumeSmoke", release="SyntheticVolume16", status="pass", commit="1dd2c27a943d0e538ad4cc89453f8f76e33506d0", path="docs/card16-capacity.md#synthetic-evidence-log"}
 
@@ -215,6 +226,8 @@ Order13 = {test="RuntimeOrder", release="IntegrationReview", status="pass", comm
 Review13 = {test="Shards", release="IntegrationReview", status="pass", commit="f05c0eccb65fa2a80dbddfc74e17f5cd8b00a07c", path="docs/pr13.md#candidate-review"}
 
 [release]
+InitialEditions16 = {status="blocked", path="docs/card16-editions.md#earlier-results"}
+SyntheticEditions16 = {status="checked", path="docs/card16-editions.md#synthetic-linux-results"}
 InitialVolume16 = {status="blocked", path="docs/card16-capacity.md#prior-gaps-retained"}
 SyntheticVolume16 = {status="checked", path="docs/card16-capacity.md#synthetic-evidence-log"}
 
@@ -244,6 +257,7 @@ Cloud = {status="blocked", path="docs/cloud.md#cloud-a"}
 CorrectedCloud = {status="checked", path="docs/cloud.md#corrected-engineering-acceptance"}
 
 [experiment]
+LocalEditionAccess = {result="EditionLinux", status="experimental", path="docs/card16-editions.md"}
 BoundedVolume = {result="VolumeLinux", status="experimental", path="docs/card16-capacity.md"}
 IndexedDelivery = {result="JoinedReplay14", status="experimental", path="docs/card14.md"}
 
