@@ -1705,3 +1705,7 @@ original readbacks through grant and membership changes.
 The [polite command comparison](card16-grounded-collection.md#polite-text-navigation-results)
 records missed navigation, competing literal failures and exact
 readbacks after the correction. Independent successor review is pending.
+
+The [printed ownership comparison](card16-grounded-collection.md#printed-literal-ownership-results)
+records the later failure on unrelated routing keys, the shared veto,
+authorized exact readbacks and remaining review gates.

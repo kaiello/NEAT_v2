@@ -683,3 +683,42 @@ Freeze synthetic direct and collection controls before correction. Vary
 the routing key independently of the original, the member partition and
 order, the printed role and both grants. Compare both Python modes and
 reopen the selected original in full and by range.
+
+## Printed literal ownership results
+
+R07/R08/R13/R17/R71. Independent review rejected `880fd50a`. The
+[synthetic exercise](../tools/grounded/heading_check.py) at `54ce7a8`
+reproduced all six cross-member wrong links with unrelated routing keys.
+Across both member orders the expanded exercise found 20 wrong links
+per mode, including those six. Fourteen came through the collection
+and six through the direct reader. With matching routing keys three
+direct refusals still ran the indexes. The [selector matrix](../tools/grounded/test_navigation.py)
+at `021f2bf` varied punctuation, spaces, case, placement, role and alias.
+
+Runtime `f119ee5b54c87181f520eda20d76d00161f92925`, tree
+`7a552797e2189e6a3aed1d418fbf32b23103ffe6`, checks the same complete
+forms against both keys and verified printed identities before ranking.
+Only an exact printed heading or opening ID participates. A title,
+body word or routing alias cannot establish printed evidence.
+
+Both Linux modes passed 57 collection and 18 direct requests on the
+same two synthetic PDFs across three generations. All 39 abstentions
+and three withheld results returned no evidence and ran neither search
+lane. The 18 support and 15 navigation results each reopened the correct
+full original and bytes 17 through 40. Ten denied or stale opens returned
+no bytes. The prior 149 requests in four exercises produced identical
+reports. All 70 grounded, 76 indexed and 24 collection tests passed per
+mode.
+
+Use the [pinned environment](#reproduction), [earlier commands](#polite-text-navigation-results)
+and the new exercise.
+
+~~~sh
+for mode in -B -OB; do
+  python "$mode" -m tools.grounded.heading_check
+done
+~~~
+
+The `Q35-2` arithmetic hold remains. Exact text navigation supplies no
+figure, cell or technical claim. Independent successor review, native
+parity and actual acceptance remain open.
