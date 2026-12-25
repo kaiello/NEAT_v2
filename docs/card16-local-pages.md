@@ -173,3 +173,39 @@ dependency. Keep the default strict readers and all payload limits.
   create alternative copies for access or change protections on an
   existing document. Retain the earlier failures and separate native,
   private, selection, full coverage and adoption gates.
+
+## Standard R6 synthetic results
+
+The earlier isolated review at `ecd3da15` remains separate. Its local
+reader already checks the named handler, matching revisions and
+extraction rights. In a clean process with pypdf alone, an otherwise
+eligible R6 fixture failed with a missing provider and no page proof.
+The [optional local requirements](../tools/etl/requirements-local-pdf.txt)
+now select `pypdf[crypto]==6.21.4` and `cryptography==50.0.0`.
+No credentials, reader policy changes or alternate originals are needed.
+
+Tested Linux revision `7dc0e49c80a2c3ee3e98647bed9b784f35e134b0`,
+tree `310881d69168de51cff0016a6f0ff3c0be9195ef`. Use the same
+environment above with the optional requirements. Repeat with `-O`
+after `-B`.
+
+~~~sh
+python -B -m unittest -v tools.etl.test_local_pages tools.etl.test_local_r6
+python -B -m tools.etl.local_pages_smoke --r6
+~~~
+
+Each mode passed 21/21 checks including six new R6 controls. Print-only
+and password-required originals stopped before text extraction. Missing
+or inconsistent permissions, an unknown handler report, invalid tails,
+changed identity or anchors and a failed permission recheck blocked
+acceptance. The live Neo4j/E5 collection used two fresh two-page
+originals, permitted Standard R3 and Standard R6. The R6 file had 369
+bytes of trailing padding. Four pinned questions and one ordered lookup
+returned six exact full originals and nine exact ranges, including three
+R6 reads spanning EOF. Read-only reattachment and one grant rotation
+succeeded. Three searches were withheld and four original opens denied.
+
+This measures the generated cases only. Require independent review,
+native parity, authorized scope and private page verification before
+pilot use. Wider selection, full-corpus coverage, independent evaluation
+and deployment remain separate gates.
