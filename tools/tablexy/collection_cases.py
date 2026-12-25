@@ -54,3 +54,31 @@ def negatives():
                  "What is the value in table T8 for row West/Lime and column Dry (kg)/Low plus 1?",
                  "Show table T8 and find the value in row West/Lime", "Find the entry in table T8"):
         yield None, text, "abstained"
+
+
+def grid():
+    """Enumerate the fixture coordinates, including its five explicitly absent positions."""
+    from .fixture import DECLARED, ROWS
+
+    variants = [
+        (FIRST, 4, ROWS[4], ("Low", "High", "Low", "High")),
+        (FIRST, 5, ROWS[5], ("Low", "High", "Low", "High")),
+        (SECOND, 4, ROWS[4], ("Low", "Low in kg", "High", "High")),
+        (SECOND, 5, [("North", "Oak")]*2+[("South", "Birch")]*2, ("L", "L in kg", "Low", "High")),
+        (GUIDE, 4, [("Delta", "Elm"), ("Delta", "Fir"), ("Vale", "Elm"), ("Vale", "Ash")],
+         ("Ready", "Ready?", "Hold", "Hold")),
+        (GUIDE, 5, [("Ridge", "Bramble")]*2+[("Glen", "Plum")]*2, ("Net", "Net in kg", "Low", "Hold")),
+        (GUIDE, 6, ROWS[6], ("Low", "High", "Low", "High")),
+    ]
+    for pin, n, rows, leaves in variants:
+        key = "T9" if n == 6 else "T8"
+        for i, row in enumerate(DECLARED[n], 2):
+            y = "/".join(rows[i-2])
+            for j, cell in enumerate(row, 2):
+                if pin != FIRST and (n, i, j) == (4, 2, 5):
+                    cell = None
+                x = ("Dry (kg)/" if j < 4 else "Wet (kg)/") + leaves[j-2]
+                text = f"XY {key} | X {x} | Y {y} | page {n} | ordinal {i+1} | column {j+1} | unit kg"
+                if cell == "22*":
+                    text += " | for blue bins"
+                yield pin, text, (n, i, j, cell, y, x)

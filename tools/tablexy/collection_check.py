@@ -10,7 +10,7 @@ from neat.core import require
 from tools.etl import edition_reader, editions, embeddings, pipeline
 from tools.etl.hybrid.standalone import sandbox
 from tools.grounded import collection as grounded
-from .collection_cases import FIRST, GUIDE, SECOND, SHARED, UNIQUE, negatives, positives
+from .collection_cases import FIRST, GUIDE, SECOND, SHARED, UNIQUE, grid, negatives, positives
 from .contract import Review
 
 
@@ -55,10 +55,39 @@ def _witness(api, result, pin, wanted, pdfs, review):
     return row["locator"], cell["id"]
 
 
+def _grid(api, pdfs, reviews, owner, links):
+    counts, cells = Counter(), set()
+    for pin, text, wanted in grid():
+        reply = api.ask(text, source=pin)
+        state = {None: "absent", "-": "dash", "blank": "blank"}.get(wanted[3])
+        if state:
+            require(reply == dict(status="abstained", disposition=state))
+            counts[state] += 1
+        else:
+            link, cell = _witness(api, reply, pin, wanted, pdfs, reviews[owner(pin)].digest)
+            links.add(link)
+            cells.add(cell)
+            counts["pairs"] += 1
+    require(counts == dict(absent=5, blank=4, dash=4, pairs=99))
+    require(len(links) == 99 and len(cells) == 93)
+    return dict(counts, physical_value_cells=len(cells))
+
+
+def _stricter(raw):
+    doc = core.decode(raw)
+    cells = doc["fragments"][0]["cells"]
+    cells["r2c2"]["state"] = "blocked"
+    cells["r1c3"]["state"] = "unresolved"
+    memo = core.canonical(doc)
+    pin = "494bf6df459fe75bbb113176bcf69700e35801784e5fc5cc40a34368b791671e"
+    require(sha256(memo).hexdigest() == pin)
+    return pin, memo
+
+
 def _probe(store, graph, raw, approved, seal, pdfs, memos):
     from . import collection
     plan = editions.parse(raw, approved)
-    ids = {tuple((next(iter(m.index["sources"])), m.index["edition"], m.ref["version"])): k
+    ids = {(next(iter(m.index["sources"])), m.index["edition"], m.ref["version"]): k
            for k, m in plan.members.items()}
 
     def owner(pin):
@@ -113,6 +142,13 @@ def _probe(store, graph, raw, approved, seal, pdfs, memos):
             require(result == dict(status="abstained", disposition=status))
         counts[status] += 1
 
+    # The incumbent and its wrapper both retain exact original page navigation.
+    for q, pages in (("Show table T9", [6]), ("Show table T8 in ledger r1 v1", [4, 5])):
+        navigation = api.ask(q)
+        require(navigation == api.client.ask(q) and navigation["status"] == "sources")
+        require([e["page"] for e in navigation["evidence"]] == pages)
+        require(all(e["part_role"] in ("caption", "continuation") for e in navigation["evidence"]))
+    coverage = _grid(api, pdfs, reviews, owner, links)
     missing = client(live, {owner(FIRST): reviews[owner(FIRST)]})
     require(missing.ask(SHARED)["status"] == "ambiguous")
     require(missing.ask(UNIQUE) == dict(status="withheld"))
@@ -168,15 +204,20 @@ def _probe(store, graph, raw, approved, seal, pdfs, memos):
         _pair(api, p["locator"], original)
     former = client(live, reviews, "former")
     prior = former.search(pinned)["evidence"][0]["locator"]
+    memos[owner(SECOND)] = _stricter(memos[owner(SECOND)][1])
     current, new = release(2, "next")
     next_api = client(current, new)
     require(next_api.search(pinned)["status"] == "sources")
+    require(next_api.ask(SHARED, source=SECOND) == dict(status="abstained", disposition="blocked"))
+    require(next_api.ask("XY T8 | X Dry (kg)/Low in kg | Y West/Lime", source=SECOND)
+            == dict(status="abstained", disposition="unresolved"))
+    require(next_api.ask(SHARED)["status"] == "ambiguous")
     for issued in links:
         _deny(next_api, issued)
     _deny(former, prior)
     _deny(client(current, new, "former"), prior)
     require(former.search(pinned) == dict(status="withheld"))
-    return dict(counts, distinct=len(links), withdrawn=len(links), rotated=len(links),
+    return dict(counts, grid=coverage, blocked=1, unresolved=1, distinct=len(links), withdrawn=len(links), rotated=len(links),
                 page_pairs=2, attach_pairs=1, originals=len(plan.members))
 
 
